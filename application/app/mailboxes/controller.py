@@ -71,6 +71,7 @@ def table(rows: list[Mailbox]) -> Table:
             "check": row.last_status or "Not tested",
             "actions": Actions([Action("Edit", "la-edit", href=f"{PATH}/{row.id}"),
                                 Action("Rules", "la-filter", href=f"{PATH}/{row.id}/filters"),
+                                Action("Run now", "la-play", post=f"/mailboxes/{row.id}/run", target="body"),
                                 Action("Test connection", "la-plug", post=f"{PATH}/{row.id}/test", target="body"),
                                 toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),

@@ -1,0 +1,27 @@
+from service_kit.repository import Repository
+from sqlalchemy.exc import IntegrityError
+
+from app.pipeline.models import PipelineResult
+
+
+class ResultRepository(Repository):
+    async def existing_ids(self, mailbox_id: str, message_ids: list[str]) -> set[str]:
+        if not message_ids:
+            return set()
+        rows = await self.find(PipelineResult, PipelineResult.mailbox_id == mailbox_id,
+                               PipelineResult.message_id.in_(message_ids))
+        return {row.message_id for row in rows}
+
+    async def store(self, rows: list[PipelineResult]) -> None:
+        """Each row on its own, so one already stored by a parallel run cannot lose the others."""
+        for row in rows:
+            try:
+                await self.add(row)
+            except IntegrityError:
+                continue
+
+    async def for_mailboxes(self, mailbox_ids: list[str]) -> list[PipelineResult]:
+        if not mailbox_ids:
+            return []
+        return await self.find(PipelineResult, PipelineResult.mailbox_id.in_(mailbox_ids),
+                               order=PipelineResult.created_at.desc())

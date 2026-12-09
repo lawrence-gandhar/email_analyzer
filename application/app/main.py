@@ -6,6 +6,7 @@ from pathlib import Path
 import base64
 from collections.abc import Callable
 
+from ai_kit.jobs import CeleryQueue, JobQueue
 from litestar import Litestar
 from service_kit.app import build_resources, create_web_app
 from service_kit.auth.limiter import LoginLimiter
@@ -28,6 +29,9 @@ from app.mailboxes.controller import MailboxController
 from app.mailboxes.hosts import Resolver, system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
+from app.celery_app import create_celery_app
+from app.pipeline.controller import ResultsController
+from app.pipeline.repository import ResultRepository
 from app.product import build_product
 
 APP_DIR = Path(__file__).parent
@@ -42,6 +46,7 @@ def create_app(
     health_checks: dict | None = None,
     provider_factory: Callable = build_provider,
     resolve: Resolver = system_resolver,
+    queue: JobQueue | None = None,
 ) -> Litestar:
     resources = build_resources(settings)
     staff_repository = StaffRepository(resources.sessions)
@@ -55,6 +60,8 @@ def create_app(
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
         "mailbox_service": mailboxes,
+        "result_repository": ResultRepository(resources.sessions),
+        "queue": queue or CeleryQueue(create_celery_app(settings)),
         # The filters package never imports mailboxes: it is handed the ownership check.
         "filter_service": FilterService(FilterRepository(resources.sessions), resources.audit,
                                         mailboxes.get_for_staff),
@@ -65,7 +72,7 @@ def create_app(
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
-        handlers=[dashboard, StaffController, MailboxController, FilterController],
+        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

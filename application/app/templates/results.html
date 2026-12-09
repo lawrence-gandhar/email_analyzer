@@ -1,0 +1,12 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Results", "Every email read from your mailboxes, with its sentiment and category.") }}
+{% call page_stack() %}
+  {% call card("Analyzed emails") %}{{ table(result_table) }}{{ pagination(pages) }}{% endcall %}
+{% endcall %}
+{% endblock %}

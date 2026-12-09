@@ -1,0 +1,18 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{% call page_header(row.subject or "(no subject)", "From " ~ row.sender) %}<a class="btn btn-light" href="/results">Back to results</a>{% endcall %}
+{% call page_stack() %}
+  {% call card("Analysis") %}
+  <dl class="p-3 mb-0">
+    <dt>Mailbox</dt><dd>{{ mailbox.name }}</dd>
+    <dt>Received</dt><dd>{{ received }}</dd>
+    <dt>Status</dt><dd>{{ row.status }}{% if row.failure_code %} ({{ row.failure_code }}){% endif %}</dd>
+    <dt>Sentiment</dt><dd>{{ row.sentiment_label or "—" }}{% if row.sentiment_score is not none %} ({{ "%.2f"|format(row.sentiment_score) }}){% endif %}</dd>
+    <dt>Category</dt><dd>{{ row.category or "—" }}{% if row.confidence is not none %} ({{ "%.0f"|format(row.confidence * 100) }}% sure){% endif %}</dd>
+  </dl>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

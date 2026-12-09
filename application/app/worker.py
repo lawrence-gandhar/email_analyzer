@@ -1,0 +1,75 @@
+"""The background worker and its clock: `celery -A app.worker:celery_app worker` and `... beat`."""
+
+import asyncio
+import base64
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from ai_kit.graph.checkpoint import open_checkpointer
+from ai_kit.jobs import TASK_NAME, CeleryQueue
+from ai_kit.llm.base import ModelError
+from ai_kit.llm.live import GatewayConfig, LiveGatewayClient
+from service_kit.app import build_resources
+from service_kit.crypto import AesGcmCipher
+
+from app.celery_app import create_celery_app
+from app.config import load_settings
+from app.filters.repository import FilterRepository
+from app.mail_providers.base import build_provider
+from app.mailboxes.hosts import system_resolver
+from app.mailboxes.repository import MailboxRepository
+from app.mailboxes.service import MailboxService
+from app.pipeline import jobs
+from app.pipeline.repository import ResultRepository
+from app.pipeline.service import PipelineService
+from app.wiring import PipelineSources
+
+settings = load_settings()
+celery_app = create_celery_app(settings)
+
+
+def _gateway() -> GatewayConfig:
+    if not settings.llm_url:
+        raise ModelError("model_not_configured")
+    return GatewayConfig(settings.llm_url, settings.llm_key.get_secret_value(), settings.llm_model,
+                         settings.llm_timeout)
+
+
+@asynccontextmanager
+async def _service() -> AsyncIterator[PipelineService]:
+    # Fresh connections each time: every job has its own event loop.
+    resources = build_resources(settings)
+    try:
+        key_id = settings.encryption_key_id
+        cipher = AesGcmCipher({key_id: base64.b64decode(settings.encryption_key.get_secret_value())}, key_id)
+        mailboxes = MailboxRepository(resources.sessions)
+        mailbox_service = MailboxService(mailboxes, cipher, resources.audit, resolve=system_resolver,
+                                         allowed_hosts=settings.allowed_mail_host_list)
+        sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions))
+        database_url = settings.database_url.get_secret_value()
+        yield PipelineService(
+            sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(_gateway),
+            settings.category_list, max_concurrency=settings.max_concurrency,
+            saver=lambda: open_checkpointer(database_url))
+    finally:
+        await resources.close()
+
+
+async def _run(kind: str, item_id: str) -> None:
+    async with _service() as service:
+        await jobs.handle(service, kind, item_id)
+
+
+async def _schedule() -> int:
+    async with _service() as service:
+        return await jobs.schedule_due(service, CeleryQueue(celery_app))
+
+
+@celery_app.task(name=TASK_NAME)
+def deliver(kind: str, item_id: str) -> None:
+    asyncio.run(_run(kind, item_id))
+
+
+@celery_app.task(name=jobs.SCHEDULE_TASK)
+def schedule_due() -> int:
+    return asyncio.run(_schedule())

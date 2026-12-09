@@ -46,13 +46,26 @@ def providers():
     return FakeProviders()
 
 
+class FakeQueue:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+
+    async def enqueue(self, kind: str, item_id: str) -> None:
+        self.sent.append((kind, item_id))
+
+
 @pytest.fixture
-def web(settings, providers):
+def queue():
+    return FakeQueue()
+
+
+@pytest.fixture
+def web(settings, providers, queue):
     """The application on an empty SQLite database, with in-memory sessions and login limits."""
     engine = create_engine(settings.database_url.get_secret_value().replace("+aiosqlite", ""))
     Base.metadata.create_all(engine)
     app = create_app(settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
-                     health_checks={"database": ok, "redis": ok}, provider_factory=providers, resolve=resolver(PUBLIC))
+                     health_checks={"database": ok, "redis": ok}, provider_factory=providers, resolve=resolver(PUBLIC), queue=queue)
     with TestClient(app) as client:
         client.db_url = str(engine.url)
         yield client

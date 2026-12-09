@@ -1,0 +1,32 @@
+"""Where the mailbox and filter features are handed to the pipeline, which knows neither."""
+
+from datetime import datetime
+
+from app.filters.rules import matches
+from app.filters.repository import FilterRepository
+from app.mailboxes.models import Mailbox
+from app.mailboxes.repository import MailboxRepository
+from app.mailboxes.service import MailboxService
+
+
+class PipelineSources:
+    def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository) -> None:
+        self._mailboxes, self._service, self._filters = mailboxes, service, filters
+
+    async def get(self, mailbox_id: str):
+        return await self._mailboxes.get(Mailbox, mailbox_id)
+
+    async def connection(self, row):
+        return await self._service.connection_for(row)
+
+    async def rules(self, mailbox_id: str):
+        return await self._filters.enabled_rules(mailbox_id)
+
+    async def record(self, mailbox_id: str, **values) -> None:
+        await self._mailboxes.change(Mailbox, mailbox_id, **values)
+
+    async def due(self, now: datetime):
+        return await self._mailboxes.find(Mailbox, Mailbox.is_active.is_(True))
+
+    def matches(self, email, rules) -> bool:
+        return matches(email, rules)

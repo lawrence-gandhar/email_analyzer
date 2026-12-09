@@ -1,0 +1,27 @@
+"""What the pipeline learned about one email."""
+
+from datetime import datetime
+
+from service_kit.columns import created, owner, primary_id
+from service_kit.db import Base
+from sqlalchemy import DateTime, Float, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class PipelineResult(Base):
+    __tablename__ = "pipeline_result"
+    __table_args__ = (UniqueConstraint("mailbox_id", "message_id", name="uq_pipeline_result_message"),)
+
+    id: Mapped[str] = primary_id()
+    mailbox_id: Mapped[str] = owner("mailbox")
+    message_id: Mapped[str] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text, default="")
+    sender: Mapped[str] = mapped_column(Text, default="")
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sentiment_label: Mapped[str] = mapped_column(Text, default="")
+    sentiment_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    category: Mapped[str] = mapped_column(Text, default="")
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(Text)  # done | failed
+    failure_code: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = created()
