@@ -1,0 +1,17 @@
+"""The state of one email as it moves through its subgraph."""
+
+import operator
+from typing import Annotated, TypedDict
+
+from ai_kit.graph.outcome import Outcome, collect
+
+
+class EmailState(TypedDict, total=False):
+    raw: dict  # a RawEmail as a dict
+    item_id: str  # the message id, which names the email in outcomes
+    subject: str
+    body: str
+    sentiment: dict
+    category: dict
+    failed: Annotated[bool, operator.or_]
+    outcomes: Annotated[list[Outcome], collect]
