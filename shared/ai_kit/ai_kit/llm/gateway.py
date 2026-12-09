@@ -30,24 +30,24 @@ class GatewayClient:
 
     def __init__(self, url: str, key: str, model: str, timeout: int,
                  transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self._url, self._key, self.model = url.rstrip("/"), key, model
+        self._url, self._key, self.model = url.strip(), key, model
         self._timeout, self._transport = timeout, transport
 
-    async def _call(self, method: str, path: str, body: dict | None = None, timeout: int | None = None) -> dict:
+    async def _call(self, body: dict, timeout: int | None = None) -> dict:
         if not self._url or not self._key:
             raise ModelError("model_not_configured")
         try:
-            async with httpx.AsyncClient(base_url=self._url, transport=self._transport,
+            async with httpx.AsyncClient(transport=self._transport,
                                          headers={"Authorization": f"Bearer {self._key}"},
                                          timeout=httpx.Timeout(timeout or self._timeout, connect=10)) as client:
-                response = await client.request(method, path, json=body)
+                response = await client.post(self._url, json=body)
         except httpx.TimeoutException:
             raise ModelError("model_timeout") from None
         except (httpx.HTTPError, httpx.InvalidURL):
             raise ModelError("model_unreachable") from None
         if response.status_code >= 400:
             # The status only: replies can repeat the prompt, which holds email text.
-            logger.warning("Model server error", extra={"context": {"path": path, "status": response.status_code}})
+            logger.warning("Model server error", extra={"context": {"status": response.status_code}})
             raise ModelError(_FAILURES.get(response.status_code, "model_error"))
         try:
             return response.json()
@@ -60,7 +60,7 @@ class GatewayClient:
         strict = _require_everything(schema.model_json_schema())
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for attempt in (1, 2):
-            data = await self._call("POST", "/v1/chat/completions", {
+            data = await self._call({
                 "model": self.model, "temperature": 0,
                 "response_format": {"type": "json_schema", "json_schema": {
                     "name": schema.__name__, "strict": True, "schema": strict}},
@@ -79,14 +79,9 @@ class GatewayClient:
         raise ModelError("model_bad_reply")  # unreachable: the loop returns or raises
 
     async def check(self) -> None:
-        """The server must answer and list the configured model."""
-        data = await self._call("GET", "/v1/models", timeout=5)
-        try:
-            names = {item.get("id") for item in data["data"]}
-        except (KeyError, TypeError, AttributeError):
-            raise ModelError("model_bad_reply") from None
-        if self.model not in names:
-            raise ModelError("model_missing")
+        """One tiny request to the configured endpoint: it proves the address, key and model together."""
+        await self._call({"model": self.model, "temperature": 0, "max_tokens": 1,
+                          "messages": [{"role": "user", "content": "ok"}]})
 
 
 def gateway_client(settings: AISettings) -> GatewayClient:

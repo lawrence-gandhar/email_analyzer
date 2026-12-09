@@ -22,8 +22,9 @@ def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_
     key_help = ("The stored key can no longer be read. Enter it again." if key_unreadable else
                 "Stored encrypted and never shown again. Leave empty to keep the current key.")
     return [
-        Field("llm_url", "Gateway address", value=data.get("llm_url", ""), placeholder="https://gateway.example.com",
-              error=errors.get("llm_url", ""), help="An OpenAI-compatible server."),
+        Field("llm_url", "Gateway endpoint", value=data.get("llm_url", ""),
+              placeholder="https://gateway.example.com/v1/chat/completions",
+              error=errors.get("llm_url", ""), help="The complete chat endpoint of an OpenAI-compatible server, used exactly as written."),
         Field("llm_key", "Gateway key", "password", error=errors.get("llm_key", ""), autocomplete="new-password",
               help=(f"Current: {data['llm_key']}. " if data.get("llm_key") else "") + key_help),
         Field("llm_model", "Model", value=data.get("llm_model", ""), error=errors.get("llm_model", "")),

@@ -5,7 +5,7 @@ from collections.abc import Mapping
 MESSAGES = {
     "queue_unavailable": "The job queue is unavailable. Try again.",
     "model_keys_unreadable": "The stored API key cannot be read. Enter them again in Settings.",
-    "model_not_configured": "The AI gateway is not set up. Set the gateway address, key and model in Settings.",
+    "model_not_configured": "The AI gateway is not set up. Set the gateway endpoint, key and model in Settings.",
     "model_unreachable": "The AI gateway cannot be reached. Check the address and that it is running.",
     "model_missing": "The gateway does not offer the configured model. Start it in the portal and grant it to this user.",
     "model_unauthorized": "The gateway refused the API key. Check the key and that its user has the model.",

@@ -14,7 +14,7 @@ class Answer(BaseModel):
     word: str
 
 
-def client(handler, url="http://gateway:8000", key="the-key") -> GatewayClient:
+def client(handler, url="http://gateway:8000/chat/endpoint", key="the-key") -> GatewayClient:
     return GatewayClient(url, key, "chat-model", timeout=5, transport=httpx.MockTransport(handler))
 
 
@@ -26,7 +26,7 @@ def test_generation_requests_a_fixed_json_shape():
         return httpx.Response(200, json={"choices": [{"message": {"content": '{"word": "hi"}'}}]})
 
     assert asyncio.run(client(handler).generate("sys", "user", Answer)).word == "hi"
-    assert seen["path"] == "/v1/chat/completions" and seen["auth"] == "Bearer the-key"
+    assert seen["path"] == "/chat/endpoint" and seen["auth"] == "Bearer the-key"
     assert seen["model"] == "chat-model" and seen["temperature"] == 0
     assert seen["response_format"] == {"type": "json_schema", "json_schema": {
         "name": "Answer", "strict": True, "schema": Answer.model_json_schema()}}
@@ -69,21 +69,21 @@ def test_no_address_is_reported_as_not_configured():
     assert error.value.code == "model_not_configured"
 
 
-def status_handler(models):
+def test_check_sends_one_small_request_to_the_configured_endpoint():
+    seen = []
+
     def handler(request):
-        assert request.url.path == "/v1/models" and request.headers["authorization"] == "Bearer the-key"
-        return httpx.Response(200, json={"data": [{"id": n} for n in models]})
-    return handler
+        seen.append((request.method, str(request.url), json.loads(request.content)))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    asyncio.run(client(handler).check())
+    assert [(m, u) for m, u, _ in seen] == [("POST", "http://gateway:8000/chat/endpoint")]
+    assert seen[0][2]["model"] == "chat-model" and seen[0][2]["max_tokens"] == 1
 
 
-def test_check_passes_when_the_model_is_listed():
-    asyncio.run(client(status_handler(["chat-model"])).check())
-
-
-@pytest.mark.parametrize("models", [[], ["other"]])
-def test_check_fails_when_the_model_is_not_listed(models):
+def test_check_reports_an_unknown_model():
     with pytest.raises(ModelError) as error:
-        asyncio.run(client(status_handler(models)).check())
+        asyncio.run(client(lambda r: httpx.Response(404)).check())
     assert error.value.code == "model_missing"
 
 
