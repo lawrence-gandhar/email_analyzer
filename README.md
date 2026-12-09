@@ -25,7 +25,7 @@ docker compose up --build
 drawn as small boxes in a scrollable frame (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Summary,
 Store), what each is doing, and the full log, with how long each box took and the whole run (a box still working counts up). For a long email the Read
 box says how many paragraphs there are and each step shows how many are processed ("5 of 9 paragraphs"). When a run ends
-the Results and Mailboxes lists update by themselves; no page refresh is needed. While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
+the Results and Mailboxes lists update by themselves; no page refresh is needed (the list wrappers set `hx-disinherit="*"`, because htmx would otherwise pass their `hx-select`/`hx-swap` to the buttons inside and the side panel would load empty). While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
 when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
 **View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that
 email again (it is fetched from the mail server by its Message-ID).
