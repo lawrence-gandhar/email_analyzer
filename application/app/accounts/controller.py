@@ -1,0 +1,72 @@
+"""The Admin's Staff page."""
+
+from ai_kit.errors import Rejected
+from litestar import Controller, Request, Response, get, post
+from litestar.response import Template
+from service_kit.auth.guards import require
+from service_kit.permissions import Actor
+from service_kit.web import FormData, app_page, page, redirect
+from ui_kit import Action, Actions, Badge, Column, Field, Table
+
+from app.accounts.service import StaffService
+
+PATH = "/staff"
+MANAGE = "manage_staff"
+
+
+def service(request: Request) -> StaffService:
+    return request.app.state.staff_service
+
+
+def admin(request: Request) -> Actor:
+    return Actor(request.session["user"], is_admin=True)
+
+
+def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | None = None) -> list[Field]:
+    data, errors = data or {}, errors or {}
+    return [
+        Field("username", "Username", value=data.get("username", ""), required=True, error=errors.get("username", ""),
+              help="Lower case letters, digits, dots, dashes, underscores.", autocomplete="off"),
+        Field("display_name", "Name", value=data.get("display_name", ""), required=True,
+              error=errors.get("display_name", "")),
+        Field("password", "Password", "password", required=True, error=errors.get("password", ""),
+              help="At least 12 characters.", autocomplete="new-password"),
+    ]
+
+
+class StaffController(Controller):
+    path = PATH
+    guards = [require(MANAGE, "staff")]
+
+    @get()
+    async def index(self, request: Request) -> Template:
+        rows = []
+        for staff in await service(request).list(admin(request)):
+            action = Action("Disable" if staff.is_active else "Enable", "la-user-slash" if staff.is_active else "la-user-check",
+                            post=f"{PATH}/{staff.id}/{'disable' if staff.is_active else 'enable'}", target="body")
+            rows.append({"username": staff.username, "name": staff.display_name,
+                         "status": Badge("Active", "success") if staff.is_active else Badge("Disabled", "danger"),
+                         "actions": Actions([action])})
+        table = Table("staff", [Column("username", "Username"), Column("name", "Name"), Column("status", "Status"),
+                                Column("actions", "")], rows, "No Staff yet. Add the first one above.")
+        return app_page(request, "staff.html", PATH, title="Staff", staff_table=table, fields=form_fields())
+
+    @post(status_code=200)
+    async def add(self, request: Request, data: FormData) -> Response | Template:
+        settings = request.app.state.settings
+        try:
+            await service(request).add(admin(request), data.get("username", ""), data.get("display_name", ""),
+                                       data.get("password", ""), reserved={settings.admin_username})
+        except Rejected as refusal:
+            return page(request, "staff_form.html", fields=form_fields(data, refusal.errors))
+        return redirect(PATH)
+
+    @post("/{staff_id:str}/disable", status_code=200)
+    async def disable(self, request: Request, staff_id: str) -> Response:
+        await service(request).set_active(admin(request), staff_id, False)
+        return redirect(PATH)
+
+    @post("/{staff_id:str}/enable", status_code=200)
+    async def enable(self, request: Request, staff_id: str) -> Response:
+        await service(request).set_active(admin(request), staff_id, True)
+        return redirect(PATH)

@@ -1,0 +1,65 @@
+"""What the Admin may do with Staff accounts."""
+
+import asyncio
+import re
+from collections.abc import Collection
+
+from ai_kit.errors import Rejected
+from service_kit.audit.service import AuditService
+from service_kit.columns import new_id
+from service_kit.permissions import Actor
+
+from app.accounts.models import Staff
+from app.accounts.passwords import hash_password
+from app.accounts.repository import StaffRepository
+
+MIN_PASSWORD = 12
+MAX_PASSWORD = 200
+USERNAME = re.compile(r"[a-z0-9._-]{2,40}")
+
+
+def normalise_username(username: str) -> str:
+    return username.strip().lower()
+
+
+class StaffService:
+    def __init__(self, repository: StaffRepository, audit: AuditService) -> None:
+        self._repository, self._audit = repository, audit
+
+    @staticmethod
+    def _admin_only(actor: Actor) -> None:
+        if not actor.is_admin:
+            raise PermissionError("Only the Admin manages Staff")
+
+    async def list(self, actor: Actor) -> list[Staff]:
+        self._admin_only(actor)
+        return await self._repository.all_staff()
+
+    async def add(self, actor: Actor, username: str, display_name: str, password: str,
+                  reserved: Collection[str] = ()) -> Staff:
+        self._admin_only(actor)
+        name, shown = normalise_username(username), display_name.strip()
+        errors: dict[str, str] = {}
+        if not USERNAME.fullmatch(name):
+            errors["username"] = "Use 2 to 40 letters, digits, dots, dashes or underscores."
+        elif name in {item.lower() for item in reserved} or await self._repository.by_username(name):
+            errors["username"] = "This username is taken."
+        if not shown or len(shown) > 100:
+            errors["display_name"] = "Enter a name of up to 100 characters."
+        if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
+            errors["password"] = f"Use {MIN_PASSWORD} to {MAX_PASSWORD} characters."
+        if errors:
+            await self._audit.record(actor.name, "staff.added", name or "?", "refused", {"fields": sorted(errors)})
+            raise Rejected("invalid", errors)
+        row = Staff(username=name, display_name=shown, password_hash=await asyncio.to_thread(hash_password, password))
+        await self._repository.add(row)
+        await self._audit.record(actor.name, "staff.added", name, "success")
+        return row
+
+    async def set_active(self, actor: Actor, staff_id: str, active: bool) -> None:
+        self._admin_only(actor)
+        row = await self._repository.get_staff(staff_id)
+        if row is None:
+            raise LookupError(staff_id)
+        await self._repository.change(Staff, staff_id, is_active=active, session_stamp=new_id())
+        await self._audit.record(actor.name, "staff.enabled" if active else "staff.disabled", row.username, "success")

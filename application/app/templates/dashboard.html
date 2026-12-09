@@ -1,0 +1,14 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% block content %}
+{{ page_header("Dashboard", "Welcome, " ~ actor_name ~ ".") }}
+{% if services %}
+{% call page_stack() %}
+  {% call card("Services") %}{{ table(services) }}{% endcall %}
+  {% call card("Recent activity", "View audit log", "/audit") %}{{ table(activity) }}{% endcall %}
+{% endcall %}
+{% endif %}
+{% endblock %}

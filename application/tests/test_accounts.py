@@ -1,0 +1,117 @@
+"""Admin adds Staff; passwords are only ever stored as hashes."""
+
+import asyncio
+from pathlib import Path
+
+import pytest
+from ai_kit.errors import Rejected
+from service_kit.audit.repository import SqlAuditRepository
+from service_kit.audit.service import AuditService
+from service_kit.db import Base, create_engine_and_sessions
+from service_kit.permissions import Actor
+from sqlalchemy import create_engine, text
+
+from app.accounts.repository import StaffRepository
+from app.accounts.service import StaffService
+from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME, STAFF_PASSWORD, post, sign_in
+
+ADMIN = Actor("admin", is_admin=True)
+STAFF = Actor("sam", staff=True)
+
+
+@pytest.fixture
+def parts(tmp_path):
+    url = f"sqlite:///{tmp_path}/accounts.db"
+    Base.metadata.create_all(create_engine(url))
+    engine, sessions = create_engine_and_sessions(url.replace("sqlite:", "sqlite+aiosqlite:"))
+    audit = AuditService(SqlAuditRepository(sessions))
+    repository = StaffRepository(sessions)
+    yield StaffService(repository, audit), repository, audit, url
+    asyncio.run(engine.dispose())
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def set_active_directly(web, username, active):
+    """Changes a Staff account the way the Admin's page would, without a browser."""
+    engine, sessions = create_engine_and_sessions(web.db_url.replace("sqlite:", "sqlite+aiosqlite:"))
+    service = StaffService(StaffRepository(sessions), AuditService(SqlAuditRepository(sessions)))
+
+    async def change():
+        row = (await service.list(ADMIN))[0] if username == "sam" else None
+        await service.set_active(ADMIN, row.id, active)
+        await engine.dispose()
+
+    run(change())
+
+
+def test_admin_adds_staff_with_a_hashed_password(parts):
+    service, repository, _, url = parts
+    row = run(service.add(ADMIN, "Sam", "Sam Jones", STAFF_PASSWORD))
+    assert row.username == "sam" and row.display_name == "Sam Jones" and row.is_active
+    assert row.password_hash.startswith("scrypt$") and STAFF_PASSWORD not in row.password_hash
+    with create_engine(url).connect() as connection:
+        raw = connection.execute(text("select password_hash from staff")).scalar_one()
+    assert STAFF_PASSWORD not in raw
+
+
+def test_adding_staff_is_audited(parts):
+    service, _, audit, _ = parts
+    run(service.add(ADMIN, "sam", "Sam", STAFF_PASSWORD))
+    events = run(audit.recent(10))
+    assert [(e.actor, e.action, e.target, e.outcome) for e in events] == [("admin", "staff.added", "sam", "success")]
+    assert STAFF_PASSWORD not in str(events[0].detail)
+
+
+def test_staff_cannot_add_staff(parts):
+    service, *_ = parts
+    with pytest.raises(PermissionError):
+        run(service.add(STAFF, "eve", "Eve", STAFF_PASSWORD))
+
+
+def test_duplicate_usernames_are_rejected_whatever_the_case(parts):
+    service, *_ = parts
+    run(service.add(ADMIN, "sam", "Sam", STAFF_PASSWORD))
+    with pytest.raises(Rejected) as refused:
+        run(service.add(ADMIN, "SAM", "Other Sam", STAFF_PASSWORD))
+    assert "username" in refused.value.errors
+
+
+@pytest.mark.parametrize(("username", "password", "field"), [
+    ("sam", "short", "password"), ("", STAFF_PASSWORD, "username"), ("has space", STAFF_PASSWORD, "username")])
+def test_weak_or_malformed_input_is_rejected(parts, username, password, field):
+    service, *_ = parts
+    with pytest.raises(Rejected) as refused:
+        run(service.add(ADMIN, username, "Sam", password))
+    assert field in refused.value.errors
+
+
+def test_the_admin_name_from_the_environment_cannot_be_taken_by_staff(parts):
+    service, *_ = parts
+    with pytest.raises(Rejected) as refused:
+        run(service.add(ADMIN, "admin", "Fake Admin", STAFF_PASSWORD, reserved={"admin"}))
+    assert "username" in refused.value.errors
+
+
+def test_disabling_staff_changes_their_session_stamp(parts):
+    service, repository, _, _ = parts
+    row = run(service.add(ADMIN, "sam", "Sam", STAFF_PASSWORD))
+    before = row.session_stamp
+    run(service.set_active(ADMIN, row.id, False))
+    after = run(repository.get_staff(row.id))
+    assert not after.is_active and after.session_stamp != before
+
+
+def test_only_the_admin_changes_active(parts):
+    service, *_ = parts
+    row = run(service.add(ADMIN, "sam", "Sam", STAFF_PASSWORD))
+    with pytest.raises(PermissionError):
+        run(service.set_active(STAFF, row.id, False))
+
+
+def test_the_admin_password_from_the_environment_is_never_stored(web):
+    sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
+    post(web, "/staff", {"username": "sam", "display_name": "Sam", "password": STAFF_PASSWORD})
+    assert ADMIN_PASSWORD.encode() not in Path(web.db_url.removeprefix("sqlite:///")).read_bytes()

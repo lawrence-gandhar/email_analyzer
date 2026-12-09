@@ -1,0 +1,29 @@
+"""The product: its name, menus and sign-in page."""
+
+from service_kit.app import LoginPage, Product
+from ui_kit import Brand, Step
+
+STEPS = (("connect", "Connect"), ("filter", "Filter"), ("analyze", "Analyze"), ("results", "Results"))
+AUDIT_ACTIONS = {
+    "staff.added": "Added a Staff account",
+    "staff.enabled": "Enabled a Staff account",
+    "staff.disabled": "Disabled a Staff account",
+}
+
+
+def build_product(extra_staff_navigation: tuple = (), extra_actions: dict | None = None) -> Product:
+    return Product(
+        brand=Brand("Email Analyzer", "Mailbox intelligence", "la-envelope-open-text"),
+        cookie_prefix="app",
+        navigation=(
+            ("Dashboard", "/", "la-th-large", ""),
+            ("Staff", "/staff", "la-users", "Administration"),
+            ("Audit log", "/audit", "la-history", "Administration"),
+        ),
+        staff_navigation=(("Dashboard", "/", "la-th-large", ""), *extra_staff_navigation),
+        audit_actions=AUDIT_ACTIONS | (extra_actions or {}),
+        login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",
+                        "Your mailboxes", "Sentiment and category",
+                        "Mailbox passwords are encrypted before they are stored.",
+                        tuple(Step(key, label) for key, label in STEPS)),
+    )

@@ -1,0 +1,7 @@
+from service_kit.audit import models as audit_models  # noqa: F401  registers tables
+from service_kit.db import Base
+from service_kit.migrations import run_migrations
+
+from app.accounts import models as account_models  # noqa: F401
+
+run_migrations(Base.metadata)

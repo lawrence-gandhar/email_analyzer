@@ -1,0 +1,12 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% block content %}
+{{ page_header("Staff", "Staff sign in with the username and password you set here.") }}
+{% call page_stack() %}
+  {% include "staff_form.html" %}
+  {% call card("Staff accounts") %}{{ table(staff_table) }}{% endcall %}
+{% endcall %}
+{% endblock %}
