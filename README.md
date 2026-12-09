@@ -1,5 +1,5 @@
 # email_analyzer
-AI powered Email Analyzer: an Admin adds Staff; Staff connect mailboxes (IMAP first), choose which
+AI powered Email Analyzer: an Admin adds Staff; Staff connect mailboxes (IMAP or POP3), choose which
 subjects and senders to read, and a LangGraph pipeline reads, sentiment-scores and classifies each
 matching email in parallel.
 

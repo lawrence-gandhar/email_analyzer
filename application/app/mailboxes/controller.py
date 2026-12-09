@@ -14,6 +14,7 @@ from app.mailboxes.service import CONNECTION_WORKS, MailboxService
 
 PATH = "/mailboxes"
 USE = "use_mailboxes"
+PROTOCOL_OPTIONS = (("imap", "IMAP (recommended: keeps your mail on the server)"), ("pop3", "POP3"))
 SECURITY_OPTIONS = (("ssl", "SSL/TLS (usually port 993)"), ("starttls", "STARTTLS (usually port 143)"),
                     ("none", "None (not encrypted)"))
 
@@ -30,19 +31,24 @@ def to_int(value: str, default: int = 0) -> int:
 
 
 def values(data: dict[str, str]) -> dict:
-    return dict(name=data.get("name", ""), host=data.get("host", ""), port=to_int(data.get("port", "")),
+    return dict(provider_kind=data.get("provider_kind", "imap"), name=data.get("name", ""),
+                host=data.get("host", ""), port=to_int(data.get("port", "")),
                 security=data.get("security", ""), username=data.get("username", ""),
                 secret=data.get("secret", ""), interval_minutes=to_int(data.get("interval_minutes", "15")))
 
 
 def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | None = None, *,
                 editing: bool = False) -> list[Field]:
-    data, errors = data or {"port": "993", "security": "ssl", "interval_minutes": "15"}, errors or {}
+    data = data or {"provider_kind": "imap", "port": "993", "security": "ssl", "interval_minutes": "15"}
+    errors = errors or {}
     return [
+        Field("provider_kind", "Protocol", "select", value=data.get("provider_kind", "imap"),
+              options=PROTOCOL_OPTIONS, error=errors.get("provider_kind", "")),
         Field("name", "Name", value=data.get("name", ""), required=True, error=errors.get("name", "")),
-        Field("host", "Mail server", value=data.get("host", ""), required=True, placeholder="imap.example.com",
+        Field("host", "Mail server", value=data.get("host", ""), required=True, placeholder="mail.example.com",
               error=errors.get("host", "")),
-        Field("port", "Port", "number", value=data.get("port", ""), required=True, error=errors.get("port", "")),
+        Field("port", "Port", "number", value=data.get("port", ""), required=True, error=errors.get("port", ""),
+              help="With SSL/TLS: 993 for IMAP, 995 for POP3."),
         Field("security", "Security", "select", value=data.get("security", "ssl"), options=SECURITY_OPTIONS,
               error=errors.get("security", "")),
         Field("username", "Username", value=data.get("username", ""), required=True, autocomplete="off",
@@ -56,7 +62,8 @@ def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | Non
 
 
 def form_data(row: Mailbox) -> dict[str, str]:
-    return {"name": row.name, "host": row.host, "port": str(row.port), "security": row.security,
+    return {"provider_kind": row.provider_kind, "name": row.name, "host": row.host, "port": str(row.port),
+            "security": row.security,
             "username": row.username, "interval_minutes": str(row.interval_minutes)}
 
 
@@ -66,7 +73,8 @@ def table(rows: list[Mailbox]) -> Table:
         toggle = Action("Disable" if row.is_active else "Enable", "la-toggle-on" if row.is_active else "la-toggle-off",
                         post=f"{PATH}/{row.id}/{'disable' if row.is_active else 'enable'}", target="body")
         out.append({
-            "name": Stacked(row.name, f"{row.host}:{row.port}"), "username": row.username,
+            "name": Stacked(row.name, f"{row.provider_kind.upper()} · {row.host}:{row.port}"),
+            "username": row.username,
             "status": Badge("Active", "success") if row.is_active else Badge("Disabled", "danger"),
             "check": row.last_status or "Not tested",
             "actions": Actions([Action("Edit", "la-edit", href=f"{PATH}/{row.id}"),
@@ -102,14 +110,14 @@ class MailboxController(Controller):
             await service(request).add(await current_actor(request), **values(data))
         except Rejected as refusal:
             return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors), action=PATH,
-                        problem=refusal.errors.get("connection", ""), heading="Add a mailbox")
+                        problem=refusal.errors.get("connection", ""))
         return redirect(PATH)
 
     @get("/{mailbox_id:str}")
     async def edit(self, request: Request, mailbox_id: str) -> Template:
         row = await owned(request, mailbox_id)
         return app_page(request, "mailbox_edit.html", PATH, title=row.name, fields=form_fields(form_data(row),
-                        editing=True), action=f"{PATH}/{row.id}", problem="", heading="Edit mailbox")
+                        editing=True), action=f"{PATH}/{row.id}", problem="")
 
     @post("/{mailbox_id:str}", status_code=200)
     async def update(self, request: Request, mailbox_id: str, data: FormData) -> Response | Template:
@@ -119,7 +127,7 @@ class MailboxController(Controller):
         except Rejected as refusal:
             return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors, editing=True),
                         action=f"{PATH}/{mailbox_id}", problem=refusal.errors.get("connection", ""),
-                        heading="Edit mailbox")
+                        cancel_href=PATH)
         return redirect(PATH)
 
     @post("/{mailbox_id:str}/test", status_code=200)

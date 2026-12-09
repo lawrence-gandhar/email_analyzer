@@ -16,6 +16,7 @@ from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 
 SECURITY = ("ssl", "starttls", "none")
+PROTOCOLS = ("imap", "pop3")
 HOSTNAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
 CONNECTION_WORKS = "Connection works."
 ProviderFactory = Callable[[str, Connection], MailProvider]
@@ -51,12 +52,13 @@ class MailboxService:
         return Connection(row.host, row.port, row.security, row.username, await self.open_secret(row))
 
     async def add(self, actor: Actor, *, name: str, host: str, port: int, security: str, username: str,
-                  secret: str, interval_minutes: int = 15) -> Mailbox:
+                  secret: str, interval_minutes: int = 15, provider_kind: str = "imap") -> Mailbox:
         owner = _staff(actor)
-        values = await self._validated(name, host, port, security, username, secret, interval_minutes, need_secret=True)
-        await self._check_connection(Connection(values["host"], values["port"], values["security"],
-                                                values["username"], secret))
-        row = Mailbox(id=new_id(), owner_username=owner, provider_kind="imap", **values)
+        values = await self._validated(name, host, port, security, username, secret, interval_minutes, provider_kind,
+                                       need_secret=True)
+        await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
+                                                               values["username"], secret))
+        row = Mailbox(id=new_id(), owner_username=owner, **values)
         sealed = self._cipher.encrypt(secret, context=row.id)
         row.secret_token, row.secret_key_id = sealed.token, sealed.key_id
         await self._repository.add(row)
@@ -64,14 +66,15 @@ class MailboxService:
         return row
 
     async def update(self, actor: Actor, mailbox_id: str, *, name: str, host: str, port: int, security: str,
-                     username: str, secret: str = "", interval_minutes: int = 15) -> Mailbox:
+                     username: str, secret: str = "", interval_minutes: int = 15,
+                     provider_kind: str = "imap") -> Mailbox:
         """An empty secret keeps the stored one. The connection is tested before anything changes."""
         row = await self.get_for_staff(actor, mailbox_id)
-        values = await self._validated(name, host, port, security, username, secret, interval_minutes,
+        values = await self._validated(name, host, port, security, username, secret, interval_minutes, provider_kind,
                                        need_secret=False)
         effective = secret or await self.open_secret(row)
-        await self._check_connection(Connection(values["host"], values["port"], values["security"],
-                                                values["username"], effective))
+        await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
+                                                               values["username"], effective))
         if secret:
             sealed = self._cipher.encrypt(secret, context=row.id)
             values |= {"secret_token": sealed.token, "secret_key_id": sealed.key_id}
@@ -88,26 +91,28 @@ class MailboxService:
         """Try the saved connection and record the outcome on the mailbox."""
         row = await self.get_for_staff(actor, mailbox_id)
         try:
-            await self._check_connection(await self.connection_for(row))
+            await self._check_connection(row.provider_kind, await self.connection_for(row))
         except Rejected as refusal:
             await self._repository.change(Mailbox, row.id, last_status=refusal.errors["connection"])
             raise
         await self._repository.change(Mailbox, row.id, last_status=CONNECTION_WORKS)
 
-    async def _check_connection(self, connection: Connection) -> None:
+    async def _check_connection(self, kind: str, connection: Connection) -> None:
         try:
-            await asyncio.to_thread(self._provider("imap", connection).test_connection)
+            await asyncio.to_thread(self._provider(kind, connection).test_connection)
         except ProviderError as error:
             raise Rejected("connection_failed", {"connection": str(error)}) from None
 
     async def _validated(self, name: str, host: str, port: int, security: str, username: str, secret: str,
-                         interval_minutes: int, *, need_secret: bool) -> dict:
+                         interval_minutes: int, provider_kind: str, *, need_secret: bool) -> dict:
         name, host, username = name.strip(), host.strip(), username.strip()
         errors: dict[str, str] = {}
+        if provider_kind not in PROTOCOLS:
+            errors["provider_kind"] = "Choose IMAP or POP3."
         if not name or len(name) > 100:
             errors["name"] = "Enter a name of up to 100 characters."
         if not host or not HOSTNAME.fullmatch(host):
-            errors["host"] = "Enter the mail server's host name, for example imap.example.com."
+            errors["host"] = "Enter the mail server's host name, for example mail.example.com."
         if not isinstance(port, int) or not 1 <= port <= 65535:
             errors["port"] = "Enter a port from 1 to 65535."
         if security not in SECURITY:
@@ -124,4 +129,4 @@ class MailboxService:
         if errors:
             raise Rejected("invalid", errors)
         return dict(name=name, host=host, port=port, security=security, username=username,
-                    interval_minutes=interval_minutes)
+                    interval_minutes=interval_minutes, provider_kind=provider_kind)

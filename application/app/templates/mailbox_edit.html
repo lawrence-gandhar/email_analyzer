@@ -1,7 +1,8 @@
 {% extends "layout/layout.html" %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
 {% block content %}
 {% call page_header(title, "Change the connection details. Leave the password empty to keep the current one.") %}<a class="btn btn-light" href="/mailboxes">Back</a>{% endcall %}
-{% call page_stack() %}{% include "mailbox_form.html" %}{% endcall %}
+{% call page_stack() %}{% call card("Edit mailbox") %}{% set cancel_href = "/mailboxes" %}{% include "mailbox_form.html" %}{% endcall %}{% endcall %}
 {% endblock %}
