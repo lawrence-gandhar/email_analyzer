@@ -2,9 +2,30 @@
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
+{% from "email_highlight/email_highlight.html" import email_highlight %}
 {% block content %}
 {% call page_header(row.subject or "(no subject)", "From " ~ row.sender) %}<a class="btn btn-light" href="/results">Back to results</a>{% endcall %}
 {% call page_stack() %}
+  {% call card("Summary") %}
+  <div class="p-3">
+    {% if analyzed %}
+    <p class="mb-3">{{ row.summary or "No summary was written for this email." }}</p>
+    <dl class="mb-0">
+      <dt>Sentiment: {{ row.sentiment_label or "—" }}{% if row.sentiment_score is not none %} ({{ "%.2f"|format(row.sentiment_score) }}){% endif %}</dt>
+      <dd>{{ row.sentiment_reason or "No reason was given." }}</dd>
+      <dt>Category: {{ row.category or "—" }}{% if row.confidence is not none %} ({{ "%.0f"|format(row.confidence * 100) }}% sure){% endif %}</dt>
+      <dd class="mb-0">{{ row.category_reason or "No reason was given." }}</dd>
+    </dl>
+    {% else %}
+    <p class="mb-0 text-muted">This email was analyzed before summaries and highlights existed. Use <strong>Analyze again</strong> below to get them.</p>
+    {% endif %}
+  </div>
+  {% endcall %}
+  {% if analyzed %}
+  {% call card("Email") %}
+  <div class="p-3">{{ email_highlight(evidence) }}</div>
+  {% endcall %}
+  {% endif %}
   {% call card("Analysis") %}
   <dl class="p-3 mb-0">
     <dt>Mailbox</dt><dd>{{ mailbox.name }}</dd>
@@ -13,6 +34,10 @@
     <dt>Sentiment</dt><dd>{{ row.sentiment_label or "—" }}{% if row.sentiment_score is not none %} ({{ "%.2f"|format(row.sentiment_score) }}){% endif %}</dd>
     <dt>Category</dt><dd>{{ row.category or "—" }}{% if row.confidence is not none %} ({{ "%.0f"|format(row.confidence * 100) }}% sure){% endif %}</dd>
   </dl>
+  <div class="px-3 pb-3 d-flex gap-2">
+    <button class="btn btn-primary" hx-post="/results/{{ row.uuid }}/reanalyze" hx-target="#panel-body" hx-swap="innerHTML">Analyze again</button>
+    {% if row.run_id %}<button class="btn btn-light" hx-get="/runs/{{ row.run_id }}" hx-target="#panel-body" hx-swap="innerHTML">View pipeline run</button>{% endif %}
+  </div>
   {% endcall %}
 {% endcall %}
 {% endblock %}

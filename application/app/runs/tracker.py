@@ -20,10 +20,13 @@ class Counts:
     def __init__(self) -> None:
         self.running = self.done = self.failed = 0
         self.total = 0
+        self.paragraphs: dict[str, tuple[int, int]] = {}  # email -> (paragraphs processed, paragraphs in all)
 
     def caption(self) -> str:
         text = f"{self.done} of {self.total} done" if self.total else f"{self.done} done"
-        return text + (f", {self.failed} failed" if self.failed else "")
+        text += f", {self.failed} failed" if self.failed else ""
+        done, total = (sum(found) for found in zip(*self.paragraphs.values(), strict=True)) if self.paragraphs else (0, 0)
+        return text + (f" · {done} of {total} paragraphs" if total else "")
 
     def state(self) -> str:
         if self.done + self.failed < self.total or self.running:
@@ -53,13 +56,17 @@ class RunTracker:
         await self._write(run_id, RUN, "running", "Run started.")
 
     async def event(self, run_id: str, node: str, state: str, text: str = "", item: str = "",
-                    total: int | None = None) -> None:
+                    total: int | None = None, progress: tuple[str, int, int] | None = None) -> None:
         node_state, caption = state, text
         counts = self._counts.get(run_id, {}).get(node)
         if counts is not None:
             if total is not None:
                 counts.total = total
-            if state == "running":
+            if progress is not None:
+                counts.paragraphs[progress[0]] = (progress[1], progress[2])
+            if state == "progress":
+                pass  # still working: only the caption's paragraph count moves
+            elif state == "running":
                 counts.running += 1
             else:
                 counts.running = max(counts.running - 1, 0)

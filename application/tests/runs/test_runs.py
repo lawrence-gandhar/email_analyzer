@@ -64,7 +64,7 @@ def test_a_run_moves_from_redis_to_the_database_and_leaves_nothing_behind(sessio
     assert [event["node"] for event in log if event["state"] == "running"][:3] == ["run", "connect", "fetch"]
     assert {box: entry["state"] for box, entry in json.loads(stored.graph).items()} == {
         "connect": "done", "fetch": "done", "filter": "done", "dedupe": "done", "read": "done",
-        "sentiment": "done", "classify": "done", "store": "done"}
+        "sentiment": "done", "classify": "done", "summary": "done", "store": "done"}
     assert sources.mailbox.last_run_id == stored.uuid
     assert "1 of 1 done" in json.dumps(log)  # the per-email boxes count their emails
 
@@ -255,3 +255,19 @@ def test_analyze_again_opens_a_single_email_run(web, queue, redis):
     sign_out(web)
     sign_in(web, "bob", STAFF_PASSWORD)
     assert post(web, f"/results/{result}/reanalyze", {}).status_code == 404
+
+
+def test_a_long_email_shows_its_paragraphs_in_the_log_and_the_boxes(sessions):
+    from dataclasses import replace
+
+    long = replace(mail(1), text="\n\n".join(f"Paragraph {n}. " + "word " * 200 for n in range(9)))
+    service, _ = tracked(sessions, FakeSources(), FetchingProvider([long]))
+    run(service.run_mailbox("m1"))
+    [stored] = stored_runs(sessions)
+    log = json.loads(stored.log)
+    read = next(e for e in log if e["node"] == "read" and e["state"] == "done")
+    assert "9 paragraphs" in read["text"] and "parts" in read["text"]
+    lines = [e["text"] for e in log if e["node"] == "sentiment" and e["state"] == "progress"]
+    assert lines[0] == "0 of 9 paragraphs processed." and lines[-1] == "9 of 9 paragraphs processed."
+    final = next(e for e in log if e["node"] == "sentiment" and e["state"] == "done")
+    assert final["caption"] == "1 of 1 done · 9 of 9 paragraphs"

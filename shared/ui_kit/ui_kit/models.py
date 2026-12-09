@@ -162,10 +162,10 @@ class PipelineGraph:
     nodes: Sequence[GraphNode]
     edges: Sequence[GraphEdge]
     stream_url: str
-    width: int = 940
-    height: int = 380
-    node_width: int = 200
-    node_height: int = 92
+    width: int = 710
+    height: int = 356
+    node_width: int = 150
+    node_height: int = 76
 
     def paths(self) -> list[tuple[str, str]]:
         """Each arrow as (key, SVG path): straight along a row, otherwise an elbow between the two boxes."""
@@ -184,6 +184,22 @@ class PipelineGraph:
                 path = f"M{a.x + w // 2},{a.y + h} V{mid} H{b.x + w // 2} V{b.y}"
             out.append((f"{edge.src}-{edge.dst}", path))
         return out
+
+
+@dataclass(frozen=True)
+class EmailSegment:
+    """A stretch of an email's text. `kinds` is what it supports: "sentiment", "category", both, or neither."""
+
+    text: str
+    kinds: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class HighlightedEmail:
+    """An email's whole text cut into segments, and the (kind, quote) pairs that could not be found in it."""
+
+    segments: Sequence[EmailSegment]
+    missing: Sequence[tuple[str, str]] = ()
 
 
 @dataclass(frozen=True)

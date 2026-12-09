@@ -26,9 +26,13 @@ class Handler(BaseHTTPRequestHandler):
         if "BOOM" in text and name == "SentimentReply":
             return self._send(500, {})
         if name == "SentimentReply":
-            reply = {"label": "negative" if "refund" in text.lower() else "positive", "score": -0.6}
+            reply = {"label": "negative" if "refund" in text.lower() else "positive", "score": -0.6,
+                     "reason": "The sender asks for money back.", "evidence": ["refund", "this quote is not in the email"]}
+        elif name == "SummaryReply":
+            reply = {"summary": "A stub summary of the email."}
         else:
-            reply = {"category": "billing" if "invoice" in text.lower() else "support", "confidence": 0.9}
+            reply = {"category": "billing" if "invoice" in text.lower() else "support", "confidence": 0.9,
+                     "reason": "It mentions an invoice.", "evidence": ["invoice"]}
         self._send(200, {"choices": [{"message": {"content": json.dumps(reply)}}]})
 
 

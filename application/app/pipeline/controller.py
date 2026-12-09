@@ -1,5 +1,6 @@
 """The Staff pages for results and for running a mailbox now. Another Staff member's data is a 404."""
 
+import json
 from typing import Annotated
 
 from litestar import Controller, Request, Response, get, post
@@ -7,11 +8,12 @@ from litestar.exceptions import NotFoundException
 from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
-from service_kit.paging import paged
+from service_kit.paging import link, paged
 from service_kit.web import app_page, page, redirect, refused, when
 from ui_kit import Action, Actions, Badge, Column, Stacked, Table
 
 from app.auth import current_actor
+from app.pipeline.evidence import highlights
 from app.pipeline.jobs import KIND_TRACK
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
@@ -45,6 +47,15 @@ def sentiment_badge(row: PipelineResult):
 
 def category_badge(row: PipelineResult):
     return Badge(row.category, "neutral") if row.category else "—"
+
+
+def quotes(text: str) -> list[str]:
+    """The stored quotes. A damaged value gives none rather than failing the page."""
+    try:
+        found = json.loads(text or "[]")
+    except ValueError:
+        return []
+    return [quote for quote in found if isinstance(quote, str)] if isinstance(found, list) else []
 
 
 def result_actions(row: PipelineResult) -> list[Action]:
@@ -98,7 +109,9 @@ class ResultsController(Controller):
         rows = await results(request).for_mailboxes([m.uuid for m in mailboxes])
         shown, pages = paged(rows, page_number, "/results")
         return app_page(request, "results.html", "/results", title="Results",
-                        result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}), pages=pages)
+                        result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}), pages=pages,
+                        refresh=link("/results", page=page_number),
+                        running=any(in_progress(m.last_status, m.last_run_at) for m in mailboxes))
 
     @get("/results/{result_id:str}")
     async def detail(self, request: Request, result_id: str) -> Template:
@@ -106,8 +119,10 @@ class ResultsController(Controller):
         mailboxes = {m.uuid: m for m in await my_mailboxes(request)}
         if row is None or row.mailbox_id not in mailboxes:
             raise NotFoundException()
+        evidence = highlights(row.body, quotes(row.sentiment_evidence), quotes(row.category_evidence))
         return app_page(request, "result.html", "/results", title=row.subject or "Email", row=row,
-                        mailbox=mailboxes[row.mailbox_id], received=when(row.received_at))
+                        mailbox=mailboxes[row.mailbox_id], received=when(row.received_at), evidence=evidence,
+                        analyzed=bool(row.body or row.summary))
 
     @post("/mailboxes/{mailbox_id:str}/run", status_code=200)
     async def run_now(self, request: Request, mailbox_id: str) -> Response | Template:

@@ -11,11 +11,11 @@ from tests.conftest import STAFF_PASSWORD, get, post, sign_in
 from tests.mailboxes.test_mailboxes_web import FORM, mailbox_id, sign_out, two_staff
 
 
-def add_result(web, mailbox, message_id="<1@x>", subject="Refund please") -> str:
+def add_result(web, mailbox, message_id="<1@x>", subject="Refund please", **extra) -> str:
     with Session(create_engine(web.db_url.replace("+aiosqlite", ""))) as session:
         row = PipelineResult(mailbox_id=mailbox, message_id=message_id, subject=subject, sender="bob@example.com",
                              sentiment_label="negative", sentiment_score=-0.5, category="billing", confidence=0.8,
-                             status="done", failure_code="")
+                             status="done", failure_code="", **extra)
         session.add(row)
         session.commit()
         return row.uuid
@@ -56,3 +56,43 @@ def test_results_show_badges_and_the_admin_is_refused(web):
     from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME
     sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
     assert get(web, "/results").status_code == 403
+
+
+def test_the_result_page_shows_the_summary_and_highlights_what_supports_the_answers(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/mailboxes", FORM)
+    ident = mailbox_id(web)
+    result = add_result(web, ident, summary="Bob wants his money back.", sentiment_reason="He is angry.",
+                        category_reason="It is about an invoice.",
+                        body="Hi <b>team</b>,\nI am furious about the invoice.\nRefund me.",
+                        sentiment_evidence='["I am furious"]', category_evidence='["the invoice", "made up"]')
+    text = get(web, f"/results/{result}").text
+    assert "Bob wants his money back." in text and "He is angry." in text and "It is about an invoice." in text
+    assert '<mark class="ui-hl__mark ui-hl__mark--sentiment">I am furious</mark>' in text
+    assert '<mark class="ui-hl__mark ui-hl__mark--category">the invoice</mark>' in text
+    assert "&lt;b&gt;team&lt;/b&gt;" in text and "<b>team</b>" not in text  # the email's own HTML is shown as text
+    assert "Not found in the email" in text and "made up" in text
+
+
+def test_an_older_result_without_a_stored_text_says_to_analyze_again(web):
+    _, result = alice_with_result(web)
+    text = get(web, f"/results/{result}").text
+    assert "analyzed before summaries" in text and "ui-hl__text" not in text
+    assert f"/results/{result}/reanalyze" in text
+
+
+def test_a_damaged_stored_quote_list_does_not_break_the_page(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/mailboxes", FORM)
+    result = add_result(web, mailbox_id(web), body="some text", summary="s", sentiment_evidence="not json",
+                        category_evidence='{"a": 1}')
+    assert get(web, f"/results/{result}").status_code == 200
+
+
+def test_the_results_list_refreshes_itself_when_a_run_ends(web):
+    alice_with_result(web)
+    text = get(web, "/results").text
+    assert 'id="result-list"' in text and 'hx-trigger="refresh-list from:body"' in text and 'hx-get="/results"' in text
+    assert 'hx-disinherit="*"' in text  # the buttons inside must not inherit hx-select/hx-swap, or the side panel loads empty

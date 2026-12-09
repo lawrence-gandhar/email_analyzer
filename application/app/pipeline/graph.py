@@ -22,6 +22,7 @@ def _record(raw: dict, final: dict) -> dict:
     return {"message_id": raw["message_id"], "subject": final.get("subject") or raw.get("subject") or "",
             "sender": raw.get("sender", ""), "date": raw.get("date"), "uid": raw.get("uid"),
             "sentiment": final.get("sentiment"), "category": final.get("category"),
+            "summary": final.get("summary") or "", "body": final.get("body") or "",
             "status": "failed" if failed else "done", "code": code}
 
 

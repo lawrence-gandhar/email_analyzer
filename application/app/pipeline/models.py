@@ -25,5 +25,11 @@ class PipelineResult(Base):
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(Text)  # done | failed
     failure_code: Mapped[str] = mapped_column(Text, default="")
+    body: Mapped[str] = mapped_column(Text, default="")  # the whole text the AI read
+    summary: Mapped[str] = mapped_column(Text, default="")
+    sentiment_reason: Mapped[str] = mapped_column(Text, default="")
+    sentiment_evidence: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of quotes from the body
+    category_reason: Mapped[str] = mapped_column(Text, default="")
+    category_evidence: Mapped[str] = mapped_column(Text, default="[]")
     run_id: Mapped[str | None] = mapped_column(Text, nullable=True)  # the run that produced it, to View
     created_at: Mapped[datetime] = created()

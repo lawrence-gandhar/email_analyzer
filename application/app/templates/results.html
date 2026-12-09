@@ -9,6 +9,8 @@
   <button type="button" class="btn btn-primary" hx-post="/results/analyze" hx-target="#panel-body" hx-swap="innerHTML" hx-disabled-elt="this"><i class="las la-bolt"></i> Analyze Now</button>
 {% endcall %}
 {% call page_stack() %}
-  {% call card("Analyzed emails") %}{{ table(result_table) }}{{ pagination(pages) }}{% endcall %}
+  <div id="result-list" hx-get="{{ refresh }}" hx-trigger="refresh-list from:body{% if running %}, every 4s{% endif %}" hx-select="#result-list" hx-target="#result-list" hx-swap="outerHTML" hx-disinherit="*">
+    {% call card("Analyzed emails") %}{{ table(result_table) }}{{ pagination(pages) }}{% endcall %}
+  </div>
 {% endcall %}
 {% endblock %}

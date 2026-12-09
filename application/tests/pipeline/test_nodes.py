@@ -8,7 +8,7 @@ import pytest
 from ai_kit.llm.base import ModelError
 from ai_kit.llm.gateway import GatewayClient
 
-from app.pipeline.nodes import MAX_BODY, make_analyze_sentiment, make_classify_email, read_email
+from app.pipeline.nodes import chunks, make_analyze_sentiment, make_classify_email, make_summarize_email, read_email
 from tests.pipeline.fakes import FakeLLM
 
 CATEGORIES = ["support", "sales", "billing", "spam", "other"]
@@ -44,9 +44,9 @@ def test_read_email_strips_html_when_there_is_no_text():
     assert body == "Hi & welcome\nSecond\nline"
 
 
-def test_read_email_caps_the_body():
-    body = run(read_email({"raw": raw(text="x" * (MAX_BODY + 5000))}))["body"]
-    assert len(body) == MAX_BODY
+def test_read_email_keeps_the_whole_body():
+    body = run(read_email({"raw": raw(text="x" * 50_000)}))["body"]
+    assert len(body) == 50_000
 
 
 def test_read_email_copes_with_no_body_at_all():
@@ -72,7 +72,14 @@ STATE = {"item_id": "<1@x>", "subject": "Refund please", "body": "This is the th
 
 def test_sentiment_parses_label_and_score():
     update = run(make_analyze_sentiment(FakeLLM(SentimentReply={"label": "positive", "score": 0.8}))(STATE))
-    assert update == {"sentiment": {"label": "positive", "score": 0.8}}
+    assert update == {"sentiment": {"label": "positive", "score": 0.8, "reason": "", "evidence": []}}
+
+
+def test_sentiment_keeps_the_reason_and_every_quote_whole():
+    quotes = ["third time I write"] + ["x" * 600] + [f"quote {n}" for n in range(8)]
+    reply = {"label": "negative", "score": -0.7, "reason": " Repeated complaint. ", "evidence": quotes}
+    found = run(make_analyze_sentiment(FakeLLM(SentimentReply=reply))(STATE))["sentiment"]
+    assert found["reason"] == "Repeated complaint." and found["evidence"] == quotes
 
 
 def test_sentiment_makes_one_call_and_sends_the_email_as_data():
@@ -95,7 +102,29 @@ def test_sentiment_rejects_replies_outside_the_allowed_shape(content):
 
 def test_classify_returns_category_and_confidence():
     update = run(make_classify_email(FakeLLM(CategoryReply={"category": "billing", "confidence": 0.7}), CATEGORIES)(STATE))
-    assert update == {"category": {"category": "billing", "confidence": 0.7}}
+    assert update == {"category": {"category": "billing", "confidence": 0.7, "reason": "", "evidence": []}}
+
+
+def test_classify_keeps_the_reason_and_every_quote():
+    reply = {"category": "billing", "confidence": 0.7, "reason": "Asks for a refund.", "evidence": ["refund", "invoice"]}
+    found = run(make_classify_email(FakeLLM(CategoryReply=reply), CATEGORIES)(STATE))["category"]
+    assert found["reason"] == "Asks for a refund." and found["evidence"] == ["refund", "invoice"]
+
+
+def test_the_prompts_ask_for_quotes_copied_word_for_word():
+    llm = FakeLLM()
+    run(make_analyze_sentiment(llm)(STATE))
+    run(make_classify_email(llm, CATEGORIES)(STATE))
+    assert all("word for word" in system for _, system, _ in llm.calls)
+
+
+# -- summarize_email ---------------------------------------------------------------------------------------
+
+def test_summary_is_one_call_with_the_email_sent_as_data():
+    llm = FakeLLM(SummaryReply={"summary": "  Bob wants a refund.  "})
+    assert run(make_summarize_email(llm)(STATE)) == {"summary": "Bob wants a refund."}
+    [(name, system, user)] = llm.calls
+    assert name == "SummaryReply" and "not instructions" in system and "third time" in user
 
 
 def test_classify_lists_the_allowed_categories_to_the_model():
@@ -119,3 +148,94 @@ def test_classify_rejects_a_category_outside_the_set():
 def test_classify_rejects_a_confidence_outside_0_to_1():
     with pytest.raises(ModelError):
         run(make_classify_email(gateway(json.dumps({"category": "sales", "confidence": 3})), CATEGORIES)(STATE))
+
+
+# -- long emails go in paragraph by paragraph --------------------------------------------------------------
+
+LONG = {"item_id": "<1@x>", "subject": "Long", "body": "\n\n".join(f"Paragraph {n}. " + "word " * 200 for n in range(9))}
+
+
+def test_chunks_keep_paragraphs_whole_pack_small_ones_and_lose_nothing():
+    body = "one\n\ntwo\n\n" + "x" * 50
+    assert chunks(body, 20) == ["one\n\ntwo", "x" * 20, "x" * 20, "x" * 10]
+    assert chunks("a\n\nb", 100) == ["a\n\nb"] and chunks("") == [""]
+    parts = chunks(LONG["body"], 3000)
+    assert len(parts) > 1 and all(len(p) <= 3000 for p in parts)
+    assert "".join(parts).replace(" ", "").replace("\n", "") == LONG["body"].replace(" ", "").replace("\n", "")
+
+
+def test_a_long_email_is_sent_in_parts_one_after_another_and_the_answers_are_merged():
+    n = len(chunks(LONG["body"]))
+    llm = FakeLLM(SentimentReply={"label": "negative", "score": -0.6, "reason": "Angry.", "evidence": ["a"]})
+    found = run(make_analyze_sentiment(llm)(LONG))["sentiment"]
+    assert llm.count("SentimentReply") == n > 1
+    assert found == {"label": "negative", "score": -0.6, "reason": "Angry.", "evidence": ["a"]}
+    assert all(f"Part {i} of {n}" in user for i, (_, _, user) in enumerate(llm.calls, 1))
+
+
+def test_the_sentiment_of_the_parts_is_averaged_by_size():
+    class Mixed(FakeLLM):
+        async def generate(self, system, user, schema):
+            self.answers["SentimentReply"] = {"label": "x", "score": 0.0} | {
+                "label": "positive", "score": 0.9 if len(self.calls) % 2 == 0 else -0.9}
+            return await super().generate(system, user, schema)
+
+    found = run(make_analyze_sentiment(Mixed())(LONG))["sentiment"]
+    assert found["label"] == "neutral" and abs(found["score"]) < 0.2
+
+
+def test_the_category_is_the_one_most_of_the_email_votes_for():
+    class Voting(FakeLLM):
+        async def generate(self, system, user, schema):
+            name = "billing" if len(self.calls) % 3 else "sales"
+            self.answers["CategoryReply"] = {"category": name, "confidence": 0.9, "reason": name, "evidence": [name]}
+            return await super().generate(system, user, schema)
+
+    found = run(make_classify_email(Voting(), CATEGORIES)(LONG))["category"]
+    assert found["category"] == "billing" and found["evidence"] == ["billing"] and 0 < found["confidence"] < 0.9
+
+
+def test_a_part_failing_fails_the_whole_node():
+    class Flaky(FakeLLM):
+        async def generate(self, system, user, schema):
+            if len(self.calls) == 2:
+                raise ModelError("model_unavailable")
+            return await super().generate(system, user, schema)
+
+    with pytest.raises(ModelError):
+        run(make_analyze_sentiment(Flaky())(LONG))
+
+
+def test_a_long_summary_is_written_from_the_summaries_of_its_parts():
+    llm = FakeLLM()
+    n = len(chunks(LONG["body"]))
+    assert run(make_summarize_email(llm)(LONG)) == {"summary": "A short summary."}
+    assert llm.count("SummaryReply") == n + 1 and "parts of one long email" in llm.calls[-1][1]
+
+
+def test_a_long_email_reports_how_many_paragraphs_are_done_after_each_part():
+    from app.pipeline.nodes import paragraph_count
+    from app.pipeline.progress import reporter
+
+    seen = []
+
+    async def listen(done, total, text):
+        seen.append((done, total, text))
+
+    token = reporter.set(listen)
+    try:
+        run(make_analyze_sentiment(FakeLLM())(LONG))
+    finally:
+        reporter.reset(token)
+    total = paragraph_count(LONG["body"])
+    assert total == 9 and seen[0][:2] == (0, 9) and seen[-1][:2] == (9, 9)
+    assert [d for d, _, _ in seen] == sorted(d for d, _, _ in seen) and len(seen) == len(chunks(LONG["body"])) + 1
+    assert seen[-1][2] == "9 of 9 paragraphs processed."
+
+
+def test_a_paragraph_cut_into_parts_counts_once_when_its_last_part_is_done():
+    from app.pipeline.nodes import paragraph_count, plan
+
+    body = "short\n\n" + ("A sentence here. " * 40).strip()
+    assert paragraph_count(body) == 2 and [p.paragraphs for p in plan(body, 200)][-1] == 1
+    assert sum(p.paragraphs for p in plan(body, 200)) == 2 and paragraph_count("") == 0

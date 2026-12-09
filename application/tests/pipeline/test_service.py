@@ -136,3 +136,20 @@ def test_a_broken_run_notifies_as_a_problem_and_a_broken_notifier_does_not_fail_
 
     assert run(PipelineService(FakeSources(), ResultRepository(sessions), FetchingProvider([mail(1)]), FakeLLM(),
                                CATEGORIES, notify=broken).run_mailbox("m1")).done == 1
+
+
+def test_a_result_keeps_the_whole_text_the_summary_and_the_evidence(sessions):
+    import json
+
+    llm = FakeLLM(SentimentReply={"label": "negative", "score": -0.6, "reason": "Angry.", "evidence": ["money back"]},
+                  CategoryReply={"category": "billing", "confidence": 0.8, "reason": "Refund.", "evidence": ["refund"]},
+                  SummaryReply={"summary": "Wants a refund."})
+    run(service(sessions, FakeSources(), FetchingProvider([mail(1)]), llm).run_mailbox("m1"))
+
+    async def rows():
+        async with sessions() as s:
+            return list(await s.scalars(select(PipelineResult)))
+    [row] = run(rows())
+    assert row.body and row.summary == "Wants a refund."
+    assert row.sentiment_reason == "Angry." and json.loads(row.sentiment_evidence) == ["money back"]
+    assert row.category_reason == "Refund." and json.loads(row.category_evidence) == ["refund"]

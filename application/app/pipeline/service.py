@@ -1,6 +1,7 @@
 """One run of one mailbox: fetch, filter, skip what is stored, analyze in parallel, store, move the bookmark."""
 
 import asyncio
+import json
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
@@ -56,9 +57,10 @@ class _Log:
     def __init__(self, tracker: RunTracker | None, run_id: str) -> None:
         self._tracker, self._run_id = tracker, run_id
 
-    async def __call__(self, node: str, state: str, text: str = "", item: str = "", total: int | None = None) -> None:
+    async def __call__(self, node: str, state: str, text: str = "", item: str = "", total: int | None = None,
+                       progress: tuple[str, int, int] | None = None) -> None:
         if self._tracker and self._run_id:
-            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total))
+            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress))
 
     async def guard(self, call) -> None:
         try:
@@ -207,8 +209,8 @@ class PipelineService:
 
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
                        total: int = 0) -> list[dict]:
-        async def trace(box: str, state: str, text: str, subject: str) -> None:
-            await log(box, state, text, subject, total=total)
+        async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
+            await log(box, state, text, subject, total=total, progress=progress)
 
         subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None)
         async with self._saver() as saver:
@@ -242,7 +244,9 @@ class PipelineService:
             sender=record["sender"], received_at=record.get("date"), sentiment_label=sentiment.get("label", ""),
             sentiment_score=sentiment.get("score"), category=category.get("category", ""),
             confidence=category.get("confidence"), status=record["status"], failure_code=record["code"],
-            run_id=run_id or None)
+            run_id=run_id or None, body=record.get("body", ""), summary=record.get("summary", ""),
+            sentiment_reason=sentiment.get("reason", ""), sentiment_evidence=json.dumps(sentiment.get("evidence") or []),
+            category_reason=category.get("reason", ""), category_evidence=json.dumps(category.get("evidence") or []))
 
     async def run_due(self, enqueue: Callable[[str], Any]) -> int:
         """Queue every active mailbox whose interval has passed; returns how many."""

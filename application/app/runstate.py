@@ -16,10 +16,11 @@ def in_progress(status: str, at: datetime | None) -> bool:
     return datetime.now(UTC) - (at if at.tzinfo else at.replace(tzinfo=UTC)) < STALE_AFTER
 
 
-# The boxes of the pipeline picture, in order. The last three work on each email, so they report counts.
+# The boxes of the pipeline picture, in order. The middle four work on each email, so they report counts.
 NODES = (("connect", "Connect"), ("fetch", "Fetch"), ("filter", "Filter"), ("dedupe", "Skip known"),
-         ("read", "Read"), ("sentiment", "Sentiment"), ("classify", "Category"), ("store", "Store"))
-PER_EMAIL = ("read", "sentiment", "classify")
+         ("read", "Read"), ("sentiment", "Sentiment"), ("classify", "Category"),
+         ("summary", "Summary"), ("store", "Store"))
+PER_EMAIL = ("read", "sentiment", "classify", "summary")
 RUN = "run"  # the node name of lines about the run as a whole
 KIND_MAILBOX, KIND_EMAIL = "mailbox", "email"
 
@@ -31,5 +32,5 @@ class RunTracker(Protocol):
     async def begin(self, run_id: str, *, owner: str, mailbox_id: str, mailbox_name: str, kind: str,
                     target: str = "") -> None: ...
     async def event(self, run_id: str, node: str, state: str, text: str = "", item: str = "",
-                    total: int | None = None) -> None: ...
+                    total: int | None = None, progress: tuple[str, int, int] | None = None) -> None: ...
     async def finish(self, run_id: str, status: str, summary: str) -> None: ...

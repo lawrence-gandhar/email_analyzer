@@ -12,7 +12,7 @@ NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout"
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph", "email_highlight"]
 
 
 def render(source: str, **data) -> str:
@@ -532,5 +532,28 @@ def test_pipeline_graph_draws_boxes_arrows_and_follows_a_stream():
     html = render(use("pipeline_graph") + "{{ pipeline_graph(g) }}", g=graph)
     assert 'data-stream="/runs/1/stream"' in html and 'data-node="a"' in html and "ui-run__node--running" in html
     assert "&lt;b&gt;A" in html and "2 of 3" in html and html.count('class="ui-run__edge"') == 2
-    assert dict(graph.paths())["a-b"] == "M210,62 H250"  # along a row
-    assert dict(graph.paths())["b-c"].startswith("M350,108 V149")  # back to the left and down
+    assert dict(graph.paths())["a-b"] == "M160,54 H250"  # along a row
+    assert dict(graph.paths())["b-c"].startswith("M325,92 V141")  # back to the left and down
+
+
+def test_pipeline_graph_sits_in_a_scrollable_box_at_its_own_size():
+    from ui_kit import PipelineGraph
+
+    html = render(use("pipeline_graph") + "{{ pipeline_graph(g) }}", g=PipelineGraph("run-1", [], [], "/s"))
+    assert '<div class="ui-run__graph"><svg' in html and 'width="710" height="356"' in html
+    css = (COMPONENT_DIR / "pipeline_graph" / "pipeline_graph.css").read_text()
+    assert 'class="ui-run__time"' in html or "ui-run__time" in css
+    assert "overflow: auto" in css.split(".ui-run__graph")[1].split("}")[0]
+
+
+def test_email_highlight_marks_supporting_text_and_escapes_the_email():
+    from ui_kit import EmailSegment, HighlightedEmail
+
+    email = HighlightedEmail([EmailSegment("Hi <b>you</b>, "), EmailSegment("I am furious", ("sentiment",)),
+                              EmailSegment(" and want a refund", ("category", "sentiment")), EmailSegment(".")],
+                             [("sentiment", "made up <i>")])
+    html = render(use("email_highlight") + "{{ email_highlight(e) }}", e=email)
+    assert "Hi &lt;b&gt;you&lt;/b&gt;, " in html and "<b>" not in html
+    assert '<mark class="ui-hl__mark ui-hl__mark--sentiment">I am furious</mark>' in html
+    assert "ui-hl__mark--category-sentiment" in html and "Not found in the email" in html and "made up &lt;i&gt;" in html
+    assert "Not found" not in render(use("email_highlight") + "{{ email_highlight(e) }}", e=HighlightedEmail([EmailSegment("x")]))

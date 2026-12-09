@@ -1,11 +1,14 @@
 .ui-run { display: grid; gap: 1rem; }
-.ui-run__svg { width: 100%; height: auto; }
+.ui-run__graph { max-height: 18rem; overflow: auto; border: 1px solid var(--ui-border); border-radius: 0.5rem; background: var(--ui-surface); }
+.ui-run__svg { display: block; max-width: none; }
 .ui-run__edge { fill: none; stroke: var(--ui-border); stroke-width: 2; }
 .ui-run__arrow-head { fill: var(--ui-muted); }
 .ui-run__node rect { fill: var(--ui-surface); stroke: var(--ui-border); stroke-width: 1.5; }
-.ui-run__body { height: 100%; box-sizing: border-box; padding: 0.55rem 0.75rem; display: flex; flex-direction: column; gap: 0.2rem; overflow: hidden; font-size: 0.8rem; line-height: 1.25; }
-.ui-run__label { font-size: 0.9rem; }
-.ui-run__caption { color: var(--ui-muted); }
+.ui-run__body { height: 100%; box-sizing: border-box; padding: 0.35rem 0.55rem; display: flex; flex-direction: column; gap: 0.1rem; overflow: hidden; font-size: 0.7rem; line-height: 1.2; }
+.ui-run__label { font-size: 0.8rem; }
+.ui-run__time { color: var(--ui-accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+.ui-run__total { font-weight: 600; margin-right: 0.6rem; color: var(--ui-text, inherit); }
+.ui-run__caption { color: var(--ui-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ui-run__node--pending rect { stroke-dasharray: 4 3; }
 .ui-run__node--pending .ui-run__label { color: var(--ui-muted); }
 .ui-run__node--running rect { stroke: var(--ui-accent); fill: var(--ui-accent-soft); animation: ui-run-pulse 1.2s ease-in-out infinite; }
@@ -16,7 +19,7 @@
 @keyframes ui-run-pulse { 50% { stroke-width: 3; } }
 .ui-run__head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--ui-border); padding-bottom: 0.4rem; }
 .ui-run__status { color: var(--ui-muted); font-size: 0.85rem; }
-.ui-run__log { list-style: none; margin: 0; padding: 0; max-height: 18rem; overflow-y: auto; font: 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ui-run__log { list-style: none; margin: 0; padding: 0; max-height: 14rem; overflow-y: auto; font: 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .ui-run__log li { display: grid; grid-template-columns: 5.5rem 6.5rem 1fr; gap: 0.5rem; padding: 0.1rem 0; }
 .ui-run__log time, .ui-run__tag { color: var(--ui-muted); }
 .ui-run__log .is-failed .ui-run__text { color: var(--bs-danger, #dc3545); }
