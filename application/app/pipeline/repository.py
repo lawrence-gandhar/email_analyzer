@@ -12,6 +12,13 @@ class ResultRepository(Repository):
                                PipelineResult.message_id.in_(message_ids))
         return {row.message_id for row in rows}
 
+    async def find_by_hash(self, mailbox_id: str, body_hash: str) -> PipelineResult | None:
+        """The newest finished result for this exact text in the mailbox, if one has a summary to reuse."""
+        rows = await self.find(PipelineResult, PipelineResult.mailbox_id == mailbox_id,
+                               PipelineResult.body_hash == body_hash, PipelineResult.status == "done",
+                               PipelineResult.summary != "", order=PipelineResult.created_at.desc())
+        return rows[0] if rows else None
+
     async def store(self, rows: list[PipelineResult]) -> None:
         """Each row on its own, so one already stored by a parallel run cannot lose the others."""
         for row in rows:

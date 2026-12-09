@@ -6,8 +6,8 @@ from ai_kit.graph.isolated import isolated
 from ai_kit.llm.base import LanguageModel
 from langgraph.graph import END, START, StateGraph
 
-from app.pipeline.nodes import (chunks, make_analyze_sentiment, make_classify_email, make_summarize_email,
-                                paragraph_count, read_email)
+from app.pipeline.nodes import (Lookup, chunks, make_analyze_sentiment, make_classify_email, make_read_email,
+                                make_summarize_email, paragraph_count)
 from app.pipeline.progress import reporter
 from app.pipeline.state import EmailState
 
@@ -22,7 +22,11 @@ def _described(box: str, update: dict) -> str:
     if box == "read":
         body = update.get("body", "")
         parts = len(chunks(body))
-        return (f"Read {len(body)} characters: {paragraph_count(body)} paragraphs, "
+        if update.get("reused"):
+            return f"Read {len(body)} characters: the same text was analyzed before, so its results are reused."
+        left_out = len(update.get("quoted", ""))
+        earlier = f" ({left_out} characters of earlier messages left out)" if left_out else ""
+        return (f"Read {len(body)} characters{earlier}: {paragraph_count(body)} paragraphs, "
                 f"to be sent in {parts} part{'s' if parts != 1 else ''}.")
     if box == "sentiment":
         found = update.get("sentiment", {})
@@ -62,9 +66,10 @@ def traced(box: str, step, trace: Trace | None):
     return run
 
 
-def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace | None = None):
+def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace | None = None,
+                         lookup: Lookup | None = None):
     graph = StateGraph(EmailState)
-    steps = {"read_email": read_email, "analyze_sentiment": make_analyze_sentiment(llm),
+    steps = {"read_email": make_read_email(lookup), "analyze_sentiment": make_analyze_sentiment(llm),
              "classify_email": make_classify_email(llm, categories), "summarize_email": make_summarize_email(llm)}
     for name, step in steps.items():
         graph.add_node(name, traced(BOXES[name], isolated(step, item_key="item_id"), trace))

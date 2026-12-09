@@ -10,7 +10,10 @@ class EmailState(TypedDict, total=False):
     raw: dict  # a RawEmail as a dict
     item_id: str  # the message id, which names the email in outcomes
     subject: str
-    body: str
+    body: str  # what the sender newly wrote
+    quoted: str  # the earlier messages the mail carried, set aside
+    body_hash: str
+    reused: dict  # results already stored for the same text; the AI steps use them instead of asking the model
     sentiment: dict
     category: dict
     summary: str

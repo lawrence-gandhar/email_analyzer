@@ -75,6 +75,18 @@ def test_the_result_page_shows_the_summary_and_highlights_what_supports_the_answ
     assert "Not found in the email" in text and "made up" in text
 
 
+def test_the_earlier_messages_of_a_thread_are_kept_out_of_view_but_not_hidden(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/mailboxes", FORM)
+    result = add_result(web, mailbox_id(web), body="I will pay.", summary="s", quoted="Please pay <i>now</i>.")
+    text = get(web, f"/results/{result}").text
+    assert "Earlier messages in this thread" in text and "Please pay &lt;i&gt;now&lt;/i&gt;." in text
+    assert "<i>now</i>" not in text
+    plain = add_result(web, mailbox_id(web), message_id="<2@x>", body="No history.", summary="s")
+    assert "Earlier messages in this thread" not in get(web, f"/results/{plain}").text
+
+
 def test_an_older_result_without_a_stored_text_says_to_analyze_again(web):
     _, result = alice_with_result(web)
     text = get(web, f"/results/{result}").text
