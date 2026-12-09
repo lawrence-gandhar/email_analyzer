@@ -1,2 +1,26 @@
 # email_analyzer
-AI powered Email Analyzer
+AI powered Email Analyzer: an Admin adds Staff; Staff connect mailboxes (IMAP first), choose which
+subjects and senders to read, and a LangGraph pipeline reads, sentiment-scores and classifies each
+matching email in parallel.
+
+Design: [docs/superpowers/specs/2026-12-09-email-analyzer-portal-design.md](docs/superpowers/specs/2026-12-09-email-analyzer-portal-design.md)
+Plan: [docs/superpowers/plans/2026-12-09-email-analyzer-portal.md](docs/superpowers/plans/2026-12-09-email-analyzer-portal.md)
+
+## Setup
+
+```bash
+python3 scripts/init_env.py      # creates .env with random secrets; the admin login is inside it
+docker compose up --build
+```
+
+## Test
+
+```bash
+uv venv --python 3.12 .venv
+.venv/bin/pip install -e shared/ui_kit -e shared/service_kit -e shared/ai_kit -e "application[test]"
+.venv/bin/pytest shared application/tests
+```
+
+## Git workflow
+
+See [.claude/skills/git-workflow/SKILL.md](.claude/skills/git-workflow/SKILL.md): linear history, a branch per change, fast-forward merges only.

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "email-analyzer"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "ai-kit",
+  "service-kit",
+  "nh3>=0.2,<1",
+  "imap-tools>=1.7,<2",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "aiosqlite>=0.20"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+"*" = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

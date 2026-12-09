@@ -1,0 +1,126 @@
+name: email-analyzer
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/email_analyzer
+
+x-app-env: &app-env
+  <<: *database-url
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set in .env}@redis:6379/0
+  ENVIRONMENT: ${ENVIRONMENT:-production}
+  ADMIN_USERNAME: ${ADMIN_USERNAME:?set in .env}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set in .env}
+  SECRET_KEY: ${SECRET_KEY:?set in .env}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set in .env}
+  ENCRYPTION_KEY_ID: ${ENCRYPTION_KEY_ID:?set in .env}
+  ALLOWED_MAIL_HOSTS: ${ALLOWED_MAIL_HOSTS:-}
+  # First-start defaults for the Settings page; once saved there, the database is used.
+  LLM_URL: ${LLM_URL:-}
+  LLM_KEY: ${LLM_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+
+x-app: &app
+  image: email-analyzer/app:dev
+  build: .
+
+x-web-healthcheck: &web-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+  interval: 10s
+  retries: 6
+
+# Lets the app reach services running on this computer, such as a local model server.
+x-hosts: &hosts
+  - "host.docker.internal:host-gateway"
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: email_analyzer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - app_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP check: the temporary server used during first start does not listen on TCP.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "email_analyzer"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set in .env}
+    command: ["sh", "-c", 'exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "alembic upgrade head && python -m app.checkpoints"]
+    environment: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seeder:
+    <<: *app
+    command: ["python", "-m", "app.seed"]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    <<: *app
+    restart: unless-stopped
+    environment: *app-env
+    extra_hosts: *hosts
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8000}:8000"
+    depends_on:
+      seeder:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck: *web-healthcheck
+
+  worker:
+    <<: *app
+    restart: unless-stopped
+    command: ["celery", "-A", "app.worker:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    environment: *app-env
+    extra_hosts: *hosts
+    depends_on:
+      seeder:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker:celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 15s
+      start_period: 20s
+      retries: 3
+
+  # Enqueues mailboxes that are due for a run.
+  beat:
+    <<: *app
+    restart: unless-stopped
+    command: ["celery", "-A", "app.worker:celery_app", "beat", "--loglevel=INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    environment: *app-env
+    depends_on:
+      seeder:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  app_postgres_data:
+  redis_data:
