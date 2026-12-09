@@ -71,16 +71,16 @@ def table(rows: list[Mailbox]) -> Table:
     out = []
     for row in rows:
         toggle = Action("Disable" if row.is_active else "Enable", "la-toggle-on" if row.is_active else "la-toggle-off",
-                        post=f"{PATH}/{row.id}/{'disable' if row.is_active else 'enable'}", target="body")
+                        post=f"{PATH}/{row.uuid}/{'disable' if row.is_active else 'enable'}", target="body")
         out.append({
             "name": Stacked(row.name, f"{row.provider_kind.upper()} · {row.host}:{row.port}"),
             "username": row.username,
             "status": Badge("Active", "success") if row.is_active else Badge("Disabled", "danger"),
             "check": row.last_status or "Not tested",
-            "actions": Actions([Action("Edit", "la-edit", href=f"{PATH}/{row.id}"),
-                                Action("Rules", "la-filter", href=f"{PATH}/{row.id}/filters"),
-                                Action("Run now", "la-play", post=f"/mailboxes/{row.id}/run", target="body"),
-                                Action("Test connection", "la-plug", post=f"{PATH}/{row.id}/test", target="body"),
+            "actions": Actions([Action("Edit", "la-edit", href=f"{PATH}/{row.uuid}"),
+                                Action("Rules", "la-filter", href=f"{PATH}/{row.uuid}/filters"),
+                                Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", target="body"),
+                                Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test", target="body"),
                                 toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
                                Column("check", "Last check"), Column("actions", "")], out,
@@ -117,7 +117,7 @@ class MailboxController(Controller):
     async def edit(self, request: Request, mailbox_id: str) -> Template:
         row = await owned(request, mailbox_id)
         return app_page(request, "mailbox_edit.html", PATH, title=row.name, fields=form_fields(form_data(row),
-                        editing=True), action=f"{PATH}/{row.id}", problem="")
+                        editing=True), action=f"{PATH}/{row.uuid}", problem="")
 
     @post("/{mailbox_id:str}", status_code=200)
     async def update(self, request: Request, mailbox_id: str, data: FormData) -> Response | Template:

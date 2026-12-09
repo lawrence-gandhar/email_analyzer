@@ -41,7 +41,7 @@ def set_active_directly(web, username, active):
 
     async def change():
         row = (await service.list(ADMIN))[0] if username == "sam" else None
-        await service.set_active(ADMIN, row.id, active)
+        await service.set_active(ADMIN, row.uuid, active)
         await engine.dispose()
 
     run(change())
@@ -99,8 +99,8 @@ def test_disabling_staff_changes_their_session_stamp(parts):
     service, repository, _, _ = parts
     row = run(service.add(ADMIN, "sam", "Sam", STAFF_PASSWORD))
     before = row.session_stamp
-    run(service.set_active(ADMIN, row.id, False))
-    after = run(repository.get_staff(row.id))
+    run(service.set_active(ADMIN, row.uuid, False))
+    after = run(repository.get_staff(row.uuid))
     assert not after.is_active and after.session_stamp != before
 
 
@@ -108,7 +108,7 @@ def test_only_the_admin_changes_active(parts):
     service, *_ = parts
     row = run(service.add(ADMIN, "sam", "Sam", STAFF_PASSWORD))
     with pytest.raises(PermissionError):
-        run(service.set_active(STAFF, row.id, False))
+        run(service.set_active(STAFF, row.uuid, False))
 
 
 def test_the_admin_password_from_the_environment_is_never_stored(web):

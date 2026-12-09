@@ -17,14 +17,14 @@ class FakeSources:
     """The few things the run service needs from mailboxes and filters, kept in memory."""
 
     def __init__(self, rules=None, **mailbox) -> None:
-        self.mailbox = SimpleNamespace(id="m1", owner_username="alice", provider_kind="imap", last_uid=None,
+        self.mailbox = SimpleNamespace(uuid="m1", owner_username="alice", provider_kind="imap", last_uid=None,
                                        last_status="", last_run_at=None, is_active=True, interval_minutes=15,
                                        **mailbox)
         self.rule_rows = [SimpleNamespace(field="subject", match="contains", value="refund", is_enabled=True)] \
             if rules is None else rules
 
     async def get(self, mailbox_id):
-        return self.mailbox if mailbox_id == self.mailbox.id else None
+        return self.mailbox if mailbox_id == self.mailbox.uuid else None
 
     async def connection(self, row):
         return Connection("imap.example.com", 993, "ssl", "u", "p")

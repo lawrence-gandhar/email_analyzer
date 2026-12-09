@@ -87,15 +87,15 @@ class PipelineService:
         summary.fetched = len(fetched)
         wanted = [mail for mail in fetched if self._sources.matches(mail, rules)]
         summary.matched = len(wanted)
-        known = await self._results.existing_ids(row.id, [mail.message_id for mail in wanted])
+        known = await self._results.existing_ids(row.uuid, [mail.message_id for mail in wanted])
         fresh = [mail for mail in wanted if mail.message_id not in known]
         summary.skipped = len(wanted) - len(fresh)
-        records = await self._analyze(row.id, fresh) if fresh else []
-        await self._results.store([self._row(row.id, record) for record in records])
+        records = await self._analyze(row.uuid, fresh) if fresh else []
+        await self._results.store([self._row(row.uuid, record) for record in records])
         summary.done = sum(r["status"] == "done" for r in records)
         summary.failed = len(records) - summary.done
         if fetched:  # only now: a run that broke above is fetched again next time
-            await self._sources.record(row.id, last_uid=max(mail.uid for mail in fetched))
+            await self._sources.record(row.uuid, last_uid=max(mail.uid for mail in fetched))
         return (f"Read {summary.fetched} new email{'s' if summary.fetched != 1 else ''}: {summary.done} analyzed, "
                 f"{summary.failed} failed, {summary.skipped} already known.")
 
@@ -122,6 +122,6 @@ class PipelineService:
         for row in await self._sources.due(now):
             last = row.last_run_at and _aware(row.last_run_at)
             if last is None or now - last >= timedelta(minutes=row.interval_minutes):
-                await enqueue(row.id)
+                await enqueue(row.uuid)
                 queued += 1
         return queued

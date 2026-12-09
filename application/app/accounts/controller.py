@@ -43,7 +43,7 @@ class StaffController(Controller):
         rows = []
         for staff in await service(request).list(admin(request)):
             action = Action("Disable" if staff.is_active else "Enable", "la-user-slash" if staff.is_active else "la-user-check",
-                            post=f"{PATH}/{staff.id}/{'disable' if staff.is_active else 'enable'}", target="body")
+                            post=f"{PATH}/{staff.uuid}/{'disable' if staff.is_active else 'enable'}", target="body")
             rows.append({"username": staff.username, "name": staff.display_name,
                          "status": Badge("Active", "success") if staff.is_active else Badge("Disabled", "danger"),
                          "actions": Actions([action])})

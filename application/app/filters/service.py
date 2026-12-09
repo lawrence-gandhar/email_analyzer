@@ -55,13 +55,13 @@ class FilterService:
     async def toggle(self, actor: Actor, mailbox_id: str, rule_id: str) -> None:
         box = await self._owns(actor, mailbox_id)
         rule = await self._rule(mailbox_id, rule_id)
-        await self._repository.change(FilterRule, rule.id, is_enabled=not rule.is_enabled)
+        await self._repository.change(FilterRule, rule.uuid, is_enabled=not rule.is_enabled)
         await self._audit.record(actor.name, "filter.toggled", box.name, "success")
 
     async def remove(self, actor: Actor, mailbox_id: str, rule_id: str) -> None:
         box = await self._owns(actor, mailbox_id)
         rule = await self._rule(mailbox_id, rule_id)
-        await self._repository.remove(FilterRule, FilterRule.id == rule.id)
+        await self._repository.remove(FilterRule, FilterRule.uuid == rule.uuid)
         await self._audit.record(actor.name, "filter.removed", box.name, "success")
 
     async def _rule(self, mailbox_id: str, rule_id: str) -> FilterRule:

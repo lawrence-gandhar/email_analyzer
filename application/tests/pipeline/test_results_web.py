@@ -18,7 +18,7 @@ def add_result(web, mailbox, message_id="<1@x>", subject="Refund please") -> str
                              status="done", failure_code="")
         session.add(row)
         session.commit()
-        return row.id
+        return row.uuid
 
 
 def alice_with_result(web):

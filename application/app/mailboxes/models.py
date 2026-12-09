@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from service_kit.columns import created, primary_id
+from service_kit.columns import created, primary_id, reference_id
 from service_kit.db import Base
 from sqlalchemy import Boolean, DateTime, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -11,7 +11,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 class Mailbox(Base):
     __tablename__ = "mailbox"
 
-    id: Mapped[str] = primary_id()
+    id: Mapped[int] = primary_id()
+    uuid: Mapped[str] = reference_id()
     # The Staff username: unique and never changed, unlike the session stamp. No foreign key: Staff are only disabled.
     owner_username: Mapped[str] = mapped_column(Text, index=True)
     name: Mapped[str] = mapped_column(Text)

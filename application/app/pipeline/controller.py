@@ -49,7 +49,7 @@ def category_badge(row: PipelineResult):
 def result_table(rows: list[PipelineResult], names: dict[str, str]) -> Table:
     out = [{"subject": Stacked(row.subject or "(no subject)", row.sender), "mailbox": names.get(row.mailbox_id, ""),
             "sentiment": sentiment_badge(row), "category": category_badge(row), "received": when(row.received_at),
-            "detail": Badge("Open", "neutral", href=f"/results/{row.id}")}
+            "detail": Badge("Open", "neutral", href=f"/results/{row.uuid}")}
            for row in rows]
     return Table("results", [Column("subject", "Email"), Column("mailbox", "Mailbox"), Column("sentiment", "Sentiment"),
                              Column("category", "Category"), Column("received", "Received"), Column("detail", "")],
@@ -63,15 +63,15 @@ class ResultsController(Controller):
     @get("/results")
     async def index(self, request: Request, page_number: Annotated[int, Parameter(query="page")] = 1) -> Template:
         mailboxes = await my_mailboxes(request)
-        rows = await results(request).for_mailboxes([m.id for m in mailboxes])
+        rows = await results(request).for_mailboxes([m.uuid for m in mailboxes])
         shown, pages = paged(rows, page_number, "/results")
         return app_page(request, "results.html", "/results", title="Results",
-                        result_table=result_table(shown, {m.id: m.name for m in mailboxes}), pages=pages)
+                        result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}), pages=pages)
 
     @get("/results/{result_id:str}")
     async def detail(self, request: Request, result_id: str) -> Template:
         row = await results(request).get(PipelineResult, result_id)
-        mailboxes = {m.id: m for m in await my_mailboxes(request)}
+        mailboxes = {m.uuid: m for m in await my_mailboxes(request)}
         if row is None or row.mailbox_id not in mailboxes:
             raise NotFoundException()
         return app_page(request, "result.html", "/results", title=row.subject or "Email", row=row,
@@ -84,7 +84,7 @@ class ResultsController(Controller):
             return refused(request, "This mailbox is disabled.")
         queue: JobQueue = request.app.state.queue
         try:
-            await queue.enqueue(KIND, row.id)
+            await queue.enqueue(KIND, row.uuid)
         except Exception:  # noqa: BLE001 - the queue being down is told to the person, not raised
             return refused(request, "The job queue is not available. Try again in a moment.")
         response = page(request, "messages.html", messages=[("Run started. Results appear on the Results page.", "success")])

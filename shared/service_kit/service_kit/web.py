@@ -34,6 +34,13 @@ def page(request: Request, template_name: str, status_code: int = 200, **context
     return Template(template_name=template_name, context=context, status_code=status_code)
 
 
+def shown_name(request: Request, staff: bool) -> str:
+    """The person's name for the top bar. The session's own key is a stamp for Staff, never shown."""
+    if name := request.session.get("name"):
+        return name
+    return "Staff" if staff else request.session.get("user")  # a Staff session from before names were kept
+
+
 def app_page(request: Request, template_name: str, active: str, **context) -> Template:
     """A full page inside the signed-in frame."""
     product = request.app.state.product
@@ -42,7 +49,7 @@ def app_page(request: Request, template_name: str, active: str, **context) -> Te
     menus = product.staff_menus if staff else product.menus
     nav = [NavItem(label, href, icon, href == active, group, menus.get(group, ""))
            for label, href, icon, group in items]
-    return page(request, template_name, nav=nav, actor_name=request.session.get("user"), **context)
+    return page(request, template_name, nav=nav, actor_name=shown_name(request, staff), **context)
 
 
 def pdf_response(filename: str, data: bytes) -> Response:
