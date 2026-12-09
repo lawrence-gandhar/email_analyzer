@@ -1,0 +1,10 @@
+{% macro pagination(page) %}
+{% set link = page.base_url ~ ('&' if '?' in page.base_url else '?') ~ page.param ~ '=' %}
+{% if page.total > 1 %}
+<nav class="ui-pagination" aria-label="Pages">
+  {% if page.current > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ link }}{{ page.current - 1 }}">Previous</a>{% endif %}
+  <span>Page {{ page.current }} of {{ page.total }}</span>
+  {% if page.current < page.total %}<a class="btn btn-sm btn-outline-secondary" href="{{ link }}{{ page.current + 1 }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,13 @@
+{% from "connection_route/connection_route.html" import connection_route %}
+{% macro auth_card(title, brand, story) %}
+<div class="ui-auth">
+  <aside class="ui-auth__story">
+    <div class="ui-auth__product"><i class="las {{ brand.icon }}"></i>{{ brand.name }}</div>
+    <p class="ui-auth__promise">{{ story.promise }}</p>
+    {{ connection_route(story.source, story.destination, story.steps, story.note) }}
+  </aside>
+  <main class="ui-auth__main">
+    <section class="ui-auth__card"><h1 class="ui-auth__title">{{ title }}</h1>{{ caller() }}</section>
+  </main>
+</div>
+{% endmacro %}

@@ -1,0 +1,7 @@
+{# The form the tick boxes of a result list belong to. It opens `action` with the ticked people. #}
+{% macro compare_bar(action) %}
+<form id="compare-form" class="ui-compare-bar" method="get" action="{{ action }}">
+  <button type="submit" id="compare-button" class="btn btn-light ui-button" disabled><i class="las la-columns"></i>Compare selected</button>
+  <span class="ui-compare-bar__hint">Tick 2 to 5 candidates to compare them side by side.</span>
+</form>
+{% endmacro %}

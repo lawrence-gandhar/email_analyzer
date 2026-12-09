@@ -1,0 +1,9 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Audit log", "Who did what, and when. Passwords and row data are never recorded.") }}
+{{ table(table_data) }}
+{{ pagination(pages) }}
+{% endblock %}

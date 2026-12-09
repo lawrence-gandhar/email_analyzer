@@ -1,0 +1,9 @@
+.ui-quiz { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: 1rem 1.25rem; }
+.ui-quiz__text { float: left; width: 100%; margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.ui-quiz__number { color: var(--ui-muted); }
+.ui-quiz__marks { clear: left; margin: 0.2rem 0 0.75rem; font-size: 0.8125rem; color: var(--ui-muted); }
+.ui-quiz__option { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: var(--ui-radius-small); cursor: pointer; overflow-wrap: anywhere; }
+.ui-quiz__option:hover, .ui-quiz__option:has(:checked) { background: var(--ui-accent-soft); }
+.ui-quiz__option input { flex-shrink: 0; }
+.ui-quiz__status { min-height: 1.2rem; margin: 0.35rem 0 0; font-size: 0.8125rem; color: var(--ui-success); }
+.ui-quiz__status--failed { color: var(--ui-danger); font-weight: 600; }

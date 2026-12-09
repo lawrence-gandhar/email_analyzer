@@ -1,0 +1,9 @@
+{% macro offcanvas(id, title) %}
+<div class="offcanvas offcanvas-end ui-offcanvas" tabindex="-1" id="{{ id }}" aria-labelledby="{{ id }}-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title ui-offcanvas__title" id="{{ id }}-title">{{ title }}</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body">{{ caller() }}</div>
+</div>
+{% endmacro %}

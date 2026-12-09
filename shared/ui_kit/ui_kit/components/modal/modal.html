@@ -1,0 +1,13 @@
+{% macro modal(id, title) %}
+<div class="modal fade ui-modal" tabindex="-1" id="{{ id }}" aria-labelledby="{{ id }}-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title ui-modal__title" id="{{ id }}-title">{{ title }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">{{ caller() }}</div>
+    </div>
+  </div>
+</div>
+{% endmacro %}

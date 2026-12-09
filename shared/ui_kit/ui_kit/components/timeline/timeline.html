@@ -1,0 +1,8 @@
+{% macro timeline(events) %}{% if events %}
+<ol class="ui-timeline">{% for event in events %}
+  <li class="ui-timeline__item ui-timeline__item--{{ event.tone }}">
+    <div class="ui-timeline__head"><strong class="ui-timeline__title">{{ event.title }}</strong><span class="ui-timeline__meta">{{ event.who }} &middot; {{ event.when }}</span></div>
+    {% if event.detail %}<p class="ui-timeline__detail">{{ event.detail }}</p>{% endif %}
+  </li>{% endfor %}
+</ol>
+{% endif %}{% endmacro %}

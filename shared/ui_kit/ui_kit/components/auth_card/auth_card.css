@@ -1,0 +1,9 @@
+.ui-auth { display: grid; grid-template-columns: 1fr 1fr; flex: 1; }
+.ui-auth__story { display: flex; flex-direction: column; justify-content: center; gap: 2rem; padding: 4rem 5rem; background: var(--ui-rail); color: #fff; }
+.ui-auth__story .ui-route { max-width: 34rem; border: 1px solid #2c3f70; }
+.ui-auth__product { display: flex; align-items: center; gap: 0.6rem; font-size: 1.125rem; font-weight: 600; }
+.ui-auth__product .las { font-size: 1.75rem; }
+.ui-auth__promise { max-width: 34rem; margin: 0; font-size: 2.25rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
+.ui-auth__main { display: flex; align-items: center; justify-content: center; background: var(--ui-surface); }
+.ui-auth__card { width: 22rem; }
+.ui-auth__title { margin-bottom: 1.5rem; font-size: 1.5rem; font-weight: 600; }

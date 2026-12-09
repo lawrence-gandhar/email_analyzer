@@ -1,0 +1,22 @@
+{% macro cv_document(name, email, content) %}
+<article class="ui-cv">
+  <header class="ui-cv__header">
+    <h1 class="ui-cv__name">{{ name }}</h1>
+    {% if content.headline %}<p class="ui-cv__headline">{{ content.headline }}</p>{% endif %}
+    {% if email %}<p class="ui-cv__contact">{{ email }}</p>{% endif %}
+  </header>
+  {% if content.summary %}<section><h2 class="ui-cv__heading">Summary</h2><p>{{ content.summary }}</p></section>{% endif %}
+  {% if content.skills %}<section><h2 class="ui-cv__heading">Skills</h2><p>{{ content.skills | join(", ") }}</p></section>{% endif %}
+  {% if content.experience %}<section><h2 class="ui-cv__heading">Experience</h2>
+    {% for job in content.experience %}
+    <div class="ui-cv__entry">
+      <h3 class="ui-cv__role">{{ job.title }}, {{ job.employer }}</h3>
+      {% if job.start or job.end %}<p class="ui-cv__dates">{{ job.start }}{% if job.start and job.end %} to {% endif %}{{ job.end }}</p>{% endif %}
+      {% if job.highlights %}<ul>{% for line in job.highlights %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% endfor %}</section>{% endif %}
+  {% if content.education %}<section><h2 class="ui-cv__heading">Education</h2>
+    {% for item in content.education %}<p>{{ item.qualification }}{% if item.institution %}, {{ item.institution }}{% endif %}{% if item.year %} ({{ item.year }}){% endif %}</p>{% endfor %}</section>{% endif %}
+  {% if content.certifications %}<section><h2 class="ui-cv__heading">Certifications</h2><ul>{% for item in content.certifications %}<li>{{ item }}</li>{% endfor %}</ul></section>{% endif %}
+</article>
+{% endmacro %}

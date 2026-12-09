@@ -1,0 +1,6 @@
+{% macro copy_field(data) %}
+<div class="ui-copy">
+  <input class="form-control form-control-sm ui-copy__value" type="text" readonly value="{{ data.value }}" aria-label="Value to copy">
+  <button type="button" class="btn btn-sm btn-light ui-button ui-copy__button" data-copy><i class="las la-copy"></i><span>{{ data.label }}</span></button>
+</div>
+{% endmacro %}

@@ -1,0 +1,1 @@
+.ui-pagination { display: flex; align-items: center; justify-content: flex-end; gap: var(--ui-space); padding: var(--ui-space) 0; }

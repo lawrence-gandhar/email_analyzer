@@ -1,0 +1,11 @@
+{% macro file_upload(action, target, hint) %}
+<form class="ui-upload" hx-post="{{ action }}" hx-encoding="multipart/form-data" hx-target="{{ target }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+  <label class="ui-upload__drop">
+    <i class="las la-cloud-upload-alt ui-upload__icon" aria-hidden="true"></i>
+    <span class="ui-upload__title">Choose PDF files or drop them here</span>
+    <span class="ui-upload__hint">{{ hint }}</span>
+    <input class="ui-upload__input" type="file" name="files" accept="application/pdf,.pdf" multiple>
+  </label>
+  <button type="submit" class="btn btn-primary ui-button"><i class="las la-upload"></i>Upload</button>
+</form>
+{% endmacro %}

@@ -1,0 +1,35 @@
+{% macro form_field(field) %}
+{% set fid = field.id or field.name %}
+{% set invalid = " is-invalid" if field.error else "" %}
+<div class="ui-field">
+  {% if field.type == "checkbox" %}
+  <div class="form-check">
+    <input class="form-check-input{{ invalid }}" id="{{ fid }}" name="{{ field.name }}" type="checkbox" value="{{ field.value or '1' }}"
+           {% if field.error %}aria-invalid="true" aria-describedby="{{ fid }}-error"{% endif %}
+           {% if field.checked %}checked{% endif %}>
+    <label class="form-check-label" for="{{ fid }}">{{ field.label }}</label>
+  </div>
+  {% else %}
+  <label class="form-label ui-field__label" for="{{ fid }}">{{ field.label }}</label>
+  {% endif %}
+  {% if field.type == "file" %}
+  <input class="form-control{{ invalid }}" id="{{ fid }}" name="{{ field.name }}" type="file"{% if field.accept %} accept="{{ field.accept }}"{% endif %}
+         {% if field.error %}aria-invalid="true" aria-describedby="{{ fid }}-error"{% endif %}
+         {% if field.required %}required{% endif %}>
+  {% elif field.type == "select" %}
+  <select class="form-select{{ invalid }}" id="{{ fid }}" name="{{ field.name }}">
+    {% for value, label in field.options %}<option value="{{ value }}"{% if value == field.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% elif field.type == "textarea" %}
+  <textarea class="form-control{{ invalid }}" id="{{ fid }}" name="{{ field.name }}" rows="4" placeholder="{{ field.placeholder }}" spellcheck="false">{{ field.value }}</textarea>
+  {% elif field.type != "checkbox" %}
+  <input class="form-control{{ invalid }}" id="{{ fid }}" name="{{ field.name }}" type="{{ field.type }}"
+         autocomplete="{{ field.autocomplete }}" placeholder="{{ field.placeholder }}"
+         {% if field.type != "password" %}value="{{ field.value }}"{% endif %}
+         {% if field.error %}aria-invalid="true" aria-describedby="{{ fid }}-error"{% endif %}
+         {% if field.required %}required{% endif %}>
+  {% endif %}
+  {% if field.error %}<div class="invalid-feedback d-block" id="{{ fid }}-error">{{ field.error }}</div>
+  {% elif field.help %}<div class="ui-field__help">{{ field.help }}</div>{% endif %}
+</div>
+{% endmacro %}

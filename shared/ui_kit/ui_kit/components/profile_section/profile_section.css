@@ -1,0 +1,9 @@
+.ui-profile__rows { margin: 0; padding: 0; list-style: none; }
+.ui-profile__row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ui-space); padding: 0.7rem 1.25rem; border-bottom: 1px solid var(--ui-border); }
+.ui-profile__row:last-child { border-bottom: 0; }
+.ui-profile__main { min-width: 0; overflow-wrap: anywhere; }
+.ui-profile__primary { margin: 0; font-weight: 500; }
+.ui-profile__secondary { margin: 0; color: var(--ui-muted); font-size: 0.8125rem; }
+.ui-profile__lines { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.875rem; }
+.ui-profile__empty { margin: 0; padding: 0.9rem 1.25rem; color: var(--ui-muted); }
+.ui-profile__add { padding: 0.6rem 1.25rem 0.9rem; }

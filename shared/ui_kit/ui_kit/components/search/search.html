@@ -1,0 +1,6 @@
+{% macro search(action, query, placeholder, label) %}
+<form class="ui-search" method="get" action="{{ action }}" role="search">
+  <i class="las la-search ui-search__icon" aria-hidden="true"></i>
+  <input class="form-control ui-search__input" type="search" name="q" value="{{ query }}" placeholder="{{ placeholder }}" aria-label="{{ label }}">
+</form>
+{% endmacro %}

@@ -1,0 +1,30 @@
+{% from "badge/badge.html" import badge %}
+{% from "table/table.html" import cell %}
+{% macro pick_list(data) %}
+<form class="ui-pick" id="{{ data.id }}" hx-post="{{ data.action }}" hx-sync="this:drop"
+  {% if data.target %}hx-target="{{ data.target }}" hx-swap="outerHTML"{% else %}hx-swap="none"{% endif %}>
+  {% for name, value in data.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% if data.rows %}
+  <label class="ui-pick__all"><input type="checkbox" class="form-check-input" data-pick-all> Select all</label>
+  <ul class="ui-pick__rows">
+    {% for row in data.rows %}
+    <li class="ui-pick__row">
+      <label class="ui-pick__label">
+        <input type="checkbox" class="form-check-input" name="ids" value="{{ row.value }}"{% if row.checked %} checked{% endif %}>
+        <span class="ui-pick__main">
+          <span class="ui-pick__title">{{ row.title }}</span>
+          {% if row.detail %}<span class="ui-pick__detail">{{ row.detail }}</span>{% endif %}
+          {% if row.badges %}<span class="ui-pick__badges">{% for item in row.badges %}{{ badge(item) }}{% endfor %}</span>{% endif %}
+        </span>
+      </label>
+      {% if row.actions %}{{ cell(row.actions) }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="ui-pick__buttons">
+    <button type="submit" class="btn btn-primary ui-button">{{ data.button }}</button>
+    {% if data.all_button %}<button type="submit" class="btn btn-light ui-button" name="all" value="1">{{ data.all_button }}</button>{% endif %}
+  </div>
+  {% else %}<p class="ui-pick__empty">{{ data.empty }}</p>{% endif %}
+</form>
+{% endmacro %}

@@ -1,0 +1,10 @@
+{% macro tile(data) %}
+<section class="ui-tile ui-tile--{{ data.tone }}">
+  <i class="las {{ data.icon }} ui-tile__icon"></i>
+  <div><div class="ui-tile__label">{{ data.label }}</div><div class="ui-tile__value">{{ data.value }}</div></div>
+</section>
+{% endmacro %}
+
+{% macro tile_grid(tiles) %}
+<div class="ui-tile-grid">{% for data in tiles %}{{ tile(data) }}{% endfor %}</div>
+{% endmacro %}

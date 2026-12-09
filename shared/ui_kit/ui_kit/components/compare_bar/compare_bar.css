@@ -1,0 +1,2 @@
+.ui-compare-bar { display: flex; align-items: center; gap: 0.75rem; }
+.ui-compare-bar__hint { color: var(--ui-muted); font-size: 0.8125rem; }

@@ -1,0 +1,32 @@
+@font-face { font-family: "Plex"; font-weight: 400; font-display: swap; src: url("/static/vendor/plex/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plex"; font-weight: 500; font-display: swap; src: url("/static/vendor/plex/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Plex"; font-weight: 600; font-display: swap; src: url("/static/vendor/plex/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
+
+:root {
+  --ui-bg: #f3f5f9;
+  --ui-surface: #ffffff;
+  --ui-border: #dfe4ee;
+  --ui-text: #18223a;
+  --ui-muted: #5b6784;
+  --ui-accent: #2b55d9;
+  --ui-accent-strong: #1f42b0;
+  --ui-accent-soft: #e8eefd;
+  --ui-success: #0b7261;
+  --ui-success-soft: #e0f3ee;
+  --ui-danger: #b42d25;
+  --ui-danger-soft: #fdeceb;
+  --ui-warning: #945206;
+  --ui-warning-soft: #fdf0da;
+  --ui-rail: #132247;
+  --ui-rail-text: #b9c4e0;
+  --ui-scroll-thumb: rgba(185, 196, 224, 0.28);
+  --ui-scroll-thumb-hover: rgba(185, 196, 224, 0.5);
+  --ui-space: 1rem;
+  --ui-radius: 0.625rem;
+  --ui-radius-small: 0.375rem;
+  --ui-sidebar-width: 15.5rem;
+  --ui-min-width: 1280px;
+  --bs-body-font-family: "Plex", system-ui, sans-serif;
+  --bs-body-font-size: 0.9375rem;
+  --bs-body-color: var(--ui-text);
+}

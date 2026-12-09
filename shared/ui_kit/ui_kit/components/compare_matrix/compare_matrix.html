@@ -1,0 +1,23 @@
+{% from "verdict_badge/verdict_badge.html" import verdict_badge %}
+{% macro compare_matrix(m) %}
+<div class="ui-compare__scroll">
+<table class="ui-compare">
+  <thead><tr>
+    <th scope="col">Criterion</th>
+    {% for column in m.columns %}<th scope="col"><a href="{{ column.href }}">{{ column.name }}</a>
+      <ul class="ui-compare__facts">{% for fact in column.facts %}<li>{{ fact }}</li>{% endfor %}</ul></th>{% endfor %}
+  </tr></thead>
+  <tbody>
+    {% for line in m.lines %}<tr>
+      <th scope="row">{{ line.criterion }}{% if line.kind == "nice" %} <small>(nice to have)</small>{% endif %}</th>
+      {% for cell in line.cells %}<td>{% if cell.quote %}<details class="ui-compare__cell"><summary>{{ verdict_badge(cell.verdict) }}</summary><blockquote class="ui-compare__quote">{{ cell.quote }}</blockquote></details>{% else %}{{ verdict_badge(cell.verdict) }}{% endif %}</td>{% endfor %}
+    </tr>{% endfor %}
+    <tr class="ui-compare__summary">
+      <th scope="row">Only this candidate meets</th>
+      {% for names in m.only_this %}<td>{{ names | join(", ") or "—" }}</td>{% endfor %}
+    </tr>
+  </tbody>
+</table>
+</div>
+{% if m.nobody %}<p class="ui-compare__nobody">No one in this group meets: {{ m.nobody | join(", ") }}.</p>{% endif %}
+{% endmacro %}

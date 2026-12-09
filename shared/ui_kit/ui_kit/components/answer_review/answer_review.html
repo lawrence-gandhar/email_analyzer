@@ -1,0 +1,17 @@
+{% macro answer_review(data) %}
+<article class="ui-answer">
+  <header class="ui-answer__header">
+    <h3 class="ui-answer__text">{{ data.number }}. {{ data.text }}</h3>
+    <span class="ui-answer__marks">{% if data.chosen is none %}Not answered · {% endif %}{{ data.marks }}</span>
+  </header>
+  <ol class="ui-answer__options">
+    {% for option in data.options %}
+    <li class="ui-answer__option{% if loop.index0 == data.correct %} ui-answer__option--correct{% elif loop.index0 == data.chosen %} ui-answer__option--wrong{% endif %}">
+      <span>{{ option }}</span>
+      {% if loop.index0 == data.chosen %}<span class="ui-answer__tag ui-answer__tag--chosen"><i class="las la-hand-pointer" aria-hidden="true"></i> Chosen</span>{% endif %}
+      {% if loop.index0 == data.correct %}<span class="ui-answer__tag ui-answer__tag--correct"><i class="las la-check" aria-hidden="true"></i> Correct</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</article>
+{% endmacro %}

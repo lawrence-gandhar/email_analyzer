@@ -1,0 +1,15 @@
+{% macro progress_card(data) %}
+<a class="ui-progress-card" href="{{ data.href }}">
+  <h3 class="ui-progress-card__title">{{ data.title }}</h3>
+  <dl class="ui-progress-card__figures">
+    <div><dt>Attempts</dt><dd>{{ data.attempts }}</dd></div>
+    <div><dt>Latest</dt><dd>{{ data.latest }}</dd></div>
+    <div><dt>Best</dt><dd>{{ data.best }}</dd></div>
+  </dl>
+  {% if data.points %}<svg class="ui-progress-card__trend" viewBox="0 0 120 32" role="img" aria-label="Ratings over time"><polyline points="{{ data.points }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>{% endif %}
+</a>
+{% endmacro %}
+
+{% macro progress_card_grid(cards) %}
+<div class="ui-progress-card-grid">{% for data in cards %}{{ progress_card(data) }}{% endfor %}</div>
+{% endmacro %}

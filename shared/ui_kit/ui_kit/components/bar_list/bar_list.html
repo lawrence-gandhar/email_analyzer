@@ -1,0 +1,10 @@
+{# Labelled bars sized against the largest value. rows: {label, value, hint?}; `empty` shows when nothing is above zero. #}
+{% macro bar_list(rows, empty) %}{% set peak = rows | map(attribute="value") | max if rows else 0 %}{% if peak %}
+<ul class="ui-bar-list">{% for row in rows %}
+  <li class="ui-bar-list__row">
+    <span class="ui-bar-list__label">{{ row.label }}{% if row.hint %} <small class="ui-bar-list__hint">{{ row.hint }}</small>{% endif %}</span>
+    <progress class="ui-bar-list__bar" value="{{ row.value }}" max="{{ peak }}" aria-hidden="true"></progress>
+    <span class="ui-bar-list__value">{{ row.value }}</span>
+  </li>{% endfor %}
+</ul>
+{% else %}<p class="ui-bar-list__empty">{{ empty }}</p>{% endif %}{% endmacro %}

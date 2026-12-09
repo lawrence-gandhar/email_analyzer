@@ -1,0 +1,23 @@
+{% from "table/table.html" import cell %}
+{% macro content_split() %}<div class="ui-content-split">{{ caller() }}</div>{% endmacro %}
+
+{% macro node_link(node) %}
+<a class="ui-content-tree__link{% if node.current %} ui-content-tree__link--current{% endif %}" href="{{ node.href }}"{% if node.current %} aria-current="page"{% endif %}>
+  <span>{{ node.title }}</span>{% if node.done %}<i class="las la-check ui-content-tree__done" aria-label="Done"></i>{% endif %}
+</a>
+{% endmacro %}
+
+{% macro content_tree(tree) %}
+<nav class="ui-content-tree" id="{{ tree.id }}" aria-label="Contents">
+  {{ node_link(tree.overview) }}
+  {% for node in tree.nodes %}{{ node_link(node) }}{% endfor %}
+  {% for folder in tree.folders %}
+  <details class="ui-content-tree__folder" open>
+    <summary><i class="las la-folder"></i>{{ folder.title }}</summary>
+    {% if folder.tools %}{{ cell(folder.tools) }}{% endif %}
+    <div class="ui-content-tree__children">{% for node in folder.nodes %}{{ node_link(node) }}{% endfor %}</div>
+  </details>
+  {% endfor %}
+  {% if caller %}<div class="ui-content-tree__footer">{{ caller() }}</div>{% endif %}
+</nav>
+{% endmacro %}

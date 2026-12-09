@@ -1,0 +1,18 @@
+{% macro connection_route(source, destination, steps, message="") %}
+{% set failed = steps | selectattr("state", "equalto", "failed") | list %}
+<div class="ui-route{% if failed %} ui-route--failed{% elif steps and (steps | selectattr('state', 'equalto', 'passed') | list | length) == (steps | length) %} ui-route--passed{% endif %}" role="status">
+  <div class="ui-route__ends">
+    <span class="ui-route__end"><i class="las la-server"></i>{{ source }}</span>
+    <span class="ui-route__end ui-route__end--target"><i class="las la-database"></i>{{ destination }}</span>
+  </div>
+  <ol class="ui-route__steps">
+    {% for step in steps %}
+    <li class="ui-route__step" data-step="{{ step.key }}" data-state="{{ step.state }}">
+      <span class="ui-route__dot"><i class="las {{ {'passed': 'la-check', 'failed': 'la-times'}.get(step.state, 'la-minus') }}"></i></span>
+      <span>{{ step.label }}<span class="visually-hidden">: {{ step.state }}</span></span>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="ui-route__message">{{ message or "Test the connection to check each step." }}</p>
+</div>
+{% endmacro %}

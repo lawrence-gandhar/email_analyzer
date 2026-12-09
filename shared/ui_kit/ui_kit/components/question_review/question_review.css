@@ -1,0 +1,13 @@
+.ui-question { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: 1rem 1.25rem; }
+.ui-question__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.ui-question__text { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.ui-question__detail { margin: 0.2rem 0 0; font-size: 0.8125rem; color: var(--ui-muted); }
+.ui-question__side { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
+.ui-question__options { margin: 0.75rem 0; padding-left: 1.5rem; list-style: upper-alpha; }
+.ui-question__option { padding: 0.25rem 0.5rem; border-radius: var(--ui-radius-small); overflow-wrap: anywhere; }
+.ui-question__option--correct { background: var(--ui-success-soft); }
+.ui-question__mark { margin-left: 0.75rem; font-size: 0.8125rem; font-weight: 600; color: var(--ui-success); }
+.ui-question__quote { margin: 0; padding-left: 0.75rem; border-left: 3px solid var(--ui-accent); font-size: 0.875rem; overflow-wrap: anywhere; }
+.ui-question__source { margin: 0.35rem 0; font-size: 0.8125rem; color: var(--ui-muted); }
+.ui-question__passage { font-size: 0.8125rem; }
+.ui-question__passage p { margin: 0.35rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }

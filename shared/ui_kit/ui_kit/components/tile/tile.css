@@ -1,0 +1,8 @@
+.ui-tile { display: flex; align-items: center; gap: 0.9rem; padding: 1.1rem 1.25rem; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
+.ui-tile__icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--ui-radius-small); background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 1.6rem; }
+.ui-tile__label { color: var(--ui-muted); font-size: 0.8125rem; }
+.ui-tile__value { font-size: 1.5rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.ui-tile--success .ui-tile__icon { background: var(--ui-success-soft); color: var(--ui-success); }
+.ui-tile--danger .ui-tile__icon { background: var(--ui-danger-soft); color: var(--ui-danger); }
+.ui-tile--warning .ui-tile__icon { background: var(--ui-warning-soft); color: var(--ui-warning); }
+.ui-tile-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ui-space); margin-bottom: 1.5rem; }

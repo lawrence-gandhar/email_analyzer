@@ -1,0 +1,2 @@
+{% from "toast/toast.html" import toast %}
+{% for text, tone in messages %}<div hx-swap-oob="beforeend:#toasts">{{ toast(text, tone) }}</div>{% endfor %}

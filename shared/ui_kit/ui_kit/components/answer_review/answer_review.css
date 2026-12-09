@@ -1,0 +1,11 @@
+.ui-answer { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: 1rem 1.25rem; }
+.ui-answer__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.ui-answer__text { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.ui-answer__marks { flex-shrink: 0; font-size: 0.8125rem; color: var(--ui-muted); }
+.ui-answer__options { margin: 0.75rem 0 0; padding-left: 1.5rem; list-style: upper-alpha; }
+.ui-answer__option { padding: 0.25rem 0.5rem; border-radius: var(--ui-radius-small); overflow-wrap: anywhere; }
+.ui-answer__option--correct { background: var(--ui-success-soft); }
+.ui-answer__option--wrong { background: var(--ui-danger-soft); }
+.ui-answer__tag { margin-left: 0.75rem; font-size: 0.8125rem; font-weight: 600; }
+.ui-answer__tag--chosen { color: var(--ui-text); }
+.ui-answer__tag--correct { color: var(--ui-success); }

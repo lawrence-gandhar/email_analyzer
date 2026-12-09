@@ -1,0 +1,8 @@
+{% macro empty_state(message, icon="la-inbox", hint="") %}
+<div class="ui-empty">
+  <span class="ui-empty__icon"><i class="las {{ icon }}"></i></span>
+  <p class="ui-empty__message">{{ message }}</p>
+  {% if hint %}<p class="ui-empty__hint">{{ hint }}</p>{% endif %}
+  {% if caller %}{{ caller() }}{% endif %}
+</div>
+{% endmacro %}

@@ -1,0 +1,3 @@
+.ui-search { position: relative; width: 20rem; }
+.ui-search__icon { position: absolute; top: 50%; left: 0.7rem; transform: translateY(-50%); color: var(--ui-muted); font-size: 1.15rem; }
+.ui-search .ui-search__input { padding-left: 2.2rem; border-radius: var(--ui-radius-small); font-size: 0.9rem; }

@@ -1,0 +1,12 @@
+{% macro quiz_question(data) %}
+<fieldset class="ui-quiz">
+  <legend class="ui-quiz__text"><span class="ui-quiz__number">{{ data.number }}.</span> {{ data.text }}</legend>
+  <p class="ui-quiz__marks">{{ data.marks }}</p>
+  {% for option in data.options %}
+  <label class="ui-quiz__option"><input type="radio" class="form-check-input" name="q_{{ data.id }}" value="{{ loop.index0 }}"{% if data.chosen == loop.index0 %} checked{% endif %}
+    hx-post="{{ data.save_url }}" hx-trigger="click" hx-swap="none" hx-params="question,option" hx-sync="closest fieldset:queue last" hx-request='{"timeout": 8000}'
+    hx-vals='{{ {"question": data.id, "option": loop.index0} | tojson }}'><span>{{ option }}</span></label>
+  {% endfor %}
+  <p class="ui-quiz__status" role="status"></p>
+</fieldset>
+{% endmacro %}

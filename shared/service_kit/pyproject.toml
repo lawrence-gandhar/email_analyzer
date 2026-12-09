@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "service-kit"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "ui-kit",
+  "litestar[standard]>=2.25,<3",
+  "litestar-htmx>=0.5,<1",
+  "jinja2>=3.1,<4",
+  "pydantic>=2.9,<3",
+  "pydantic-settings>=2.6,<3",
+  "sqlalchemy[asyncio]>=2.0.40,<2.1",
+  "psycopg[binary]>=3.2,<4",
+  "alembic>=1.14,<2",
+  "celery[redis]>=5.4,<6",
+  "redis>=5,<7",
+  "cryptography>=43",
+]
+
+[tool.setuptools.packages.find]
+include = ["service_kit*"]
+
+[tool.setuptools.package-data]
+service_kit = ["templates/*.html"]

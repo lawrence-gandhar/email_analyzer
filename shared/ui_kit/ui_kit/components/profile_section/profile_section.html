@@ -1,0 +1,24 @@
+{% from "card/card.html" import card %}
+{% from "badge/badge.html" import badge %}
+{% from "table/table.html" import cell %}
+{% macro profile_section(title, rows, add_href="") %}
+{% call card(title) %}
+<div class="ui-profile">
+  {% if rows %}
+  <ul class="ui-profile__rows">
+    {% for row in rows %}
+    <li class="ui-profile__row">
+      <div class="ui-profile__main">
+        <p class="ui-profile__primary">{{ row.primary }}{% if row.badge %} {{ badge(row.badge) }}{% endif %}</p>
+        {% if row.secondary %}<p class="ui-profile__secondary">{{ row.secondary }}</p>{% endif %}
+        {% if row.lines %}<ul class="ui-profile__lines">{% for line in row.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% if row.actions %}{{ cell(row.actions) }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="ui-profile__empty">Nothing listed.</p>{% endif %}
+  {% if add_href %}<div class="ui-profile__add"><button type="button" class="btn btn-sm btn-light ui-button" hx-get="{{ add_href }}" hx-target="#panel-body"><i class="las la-plus"></i>Add</button></div>{% endif %}
+</div>
+{% endcall %}
+{% endmacro %}

@@ -1,0 +1,10 @@
+.ui-timeline { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--ui-border); }
+.ui-timeline__item { position: relative; padding: 0 0 1rem 1rem; --ui-timeline-tone: var(--ui-muted); }
+.ui-timeline__item::before { content: ""; position: absolute; left: -1.5rem; top: 0.3rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--ui-timeline-tone); border: 2px solid var(--ui-surface); }
+.ui-timeline__item--success { --ui-timeline-tone: var(--ui-success); }
+.ui-timeline__item--warning { --ui-timeline-tone: var(--ui-warning); }
+.ui-timeline__item--danger { --ui-timeline-tone: var(--ui-danger); }
+.ui-timeline__head { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+.ui-timeline__title { color: var(--ui-timeline-tone); }
+.ui-timeline__meta { color: var(--ui-muted); font-size: 0.8125rem; }
+.ui-timeline__detail { margin: 0.25rem 0 0; color: var(--ui-text); white-space: pre-line; }

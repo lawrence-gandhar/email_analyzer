@@ -1,0 +1,34 @@
+{% from "sidebar/sidebar.html" import sidebar %}
+{% from "topbar/topbar.html" import topbar %}
+{% from "offcanvas/offcanvas.html" import offcanvas %}
+{% from "toast/toast.html" import toast_area, toast %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "selfRequestsOnly": true}'>
+  <title>{{ title }} | {{ brand.name }}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/vendor/line-awesome/css/line-awesome.min.css">
+  {% for sheet in component_stylesheets() %}
+  <link rel="stylesheet" href="/static/{{ sheet }}">
+  {% endfor %}
+</head>
+<body class="ui-layout" hx-headers='{"x-csrftoken": {{ (csrf_token or "") | tojson }}}'>
+  {% block shell %}
+  {{ sidebar(nav or [], brand) }}
+  <div class="ui-layout__body">
+    {{ topbar(title, actor_name, csrf_token) }}
+    <main class="ui-layout__content">{% block content %}{% endblock %}</main>
+  </div>
+  {% call offcanvas("panel", "") %}<div id="panel-body"></div>{% endcall %}
+  {% endblock %}
+  {% call toast_area() %}{% if notice %}{{ toast(notice) }}{% endif %}{% endcall %}
+  <script src="/static/vendor/bootstrap/js/bootstrap.bundle.min.js" defer></script>
+  <script src="/static/vendor/htmx/htmx.min.js" defer></script>
+  {% for script in component_scripts() %}
+  <script src="/static/{{ script }}" defer></script>
+  {% endfor %}
+</body>
+</html>

@@ -1,0 +1,24 @@
+{% from "badge/badge.html" import badge %}
+{% from "table/table.html" import cell %}
+{% macro question_review(card) %}
+<article class="ui-question" id="question-{{ card.id }}">
+  <header class="ui-question__header">
+    <div>
+      <h3 class="ui-question__text">{{ card.text }}</h3>
+      <p class="ui-question__detail">{{ card.detail }}</p>
+    </div>
+    <div class="ui-question__side">{{ badge(card.badge) }}{{ cell(card.actions) }}</div>
+  </header>
+  <ol class="ui-question__options">
+    {% for option in card.options %}
+    <li class="ui-question__option{% if loop.index0 == card.correct %} ui-question__option--correct{% endif %}">
+      <span>{{ option }}</span>
+      {% if loop.index0 == card.correct %}<span class="ui-question__mark"><i class="las la-check" aria-hidden="true"></i> Correct</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <blockquote class="ui-question__quote">{{ card.quote }}</blockquote>
+  <p class="ui-question__source">From {{ card.source }}</p>
+  <details class="ui-question__passage"><summary>Show the passage</summary><p>{{ card.passage }}</p></details>
+</article>
+{% endmacro %}

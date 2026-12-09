@@ -1,0 +1,6 @@
+{% macro countdown(data) %}
+<div class="ui-countdown" data-seconds="{{ data.seconds }}" data-form="{{ data.form_id }}"{% if data.sync_url %} data-sync="{{ data.sync_url }}"{% endif %}>
+  <div role="timer"><span class="ui-countdown__label">Time left</span> <strong class="ui-countdown__time">{{ data.shown }}</strong></div>
+  <button type="submit" form="{{ data.form_id }}" class="btn btn-primary ui-button" data-confirm="Submit your answers? You can't change them afterwards."><i class="las la-paper-plane"></i>Submit</button>
+</div>
+{% endmacro %}

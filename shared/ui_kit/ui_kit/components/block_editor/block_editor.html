@@ -1,0 +1,16 @@
+{% macro block_editor(editor, csrf_token) %}
+<meta property="csp-nonce" nonce="{{ editor.nonce }}">
+<div class="ui-block-editor" data-save="{{ editor.save }}" data-upload="{{ editor.upload }}" data-video="{{ editor.video }}" data-video-mb="{{ editor.video_mb }}" data-csrf="{{ csrf_token }}"
+     data-content='{{ editor.content | tojson }}' data-resources='{{ editor.resources | tojson }}'>
+  <p class="text-muted small">Type on the page. Press <kbd>/</kbd> or the <strong>+</strong> button to add a block; start a line with <code>#</code>, <code>##</code> or <code>###</code> for a heading.</p>
+  <div class="ui-block-editor__holder"></div>
+  <div class="ui-block-editor__bar">
+    <span class="ui-block-editor__state" role="status"></span>
+    <button type="button" class="btn btn-primary ui-button" data-editor-save><i class="las la-save"></i>Save page</button>
+  </div>
+</div>
+{# The nonce script comes first: it lets the editor's own styles through the content security policy. #}
+<script src="/static/components/block_editor/block_editor_nonce.js" defer></script>
+{% for name in ["editorjs", "header", "list", "code", "image"] %}<script src="/static/vendor/editorjs/{{ name }}.js" defer></script>
+{% endfor %}
+{% endmacro %}

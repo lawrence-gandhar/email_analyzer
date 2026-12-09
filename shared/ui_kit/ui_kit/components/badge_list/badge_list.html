@@ -1,0 +1,5 @@
+{% from "badge/badge.html" import badge %}
+{% macro badge_list(data) -%}
+{% if data["items"] %}<ul class="ui-badge-list">{% for item in data["items"] %}<li>{{ badge(item) }}</li>{% endfor %}</ul>
+{%- elif data.empty %}<span class="ui-badge-list__empty">{{ data.empty }}</span>{% endif %}
+{%- endmacro %}

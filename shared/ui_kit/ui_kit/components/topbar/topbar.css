@@ -1,0 +1,4 @@
+.ui-topbar { display: flex; align-items: center; justify-content: space-between; height: 3.75rem; padding: 0 2.5rem; background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+.ui-topbar__title { color: var(--ui-muted); font-weight: 500; }
+.ui-topbar__user { display: flex; align-items: center; gap: 0.75rem; margin: 0; }
+.ui-topbar__avatar { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--ui-accent-soft); color: var(--ui-accent-strong); font-weight: 600; }

@@ -1,0 +1,5 @@
+.ui-toast { background: var(--ui-surface); border: 1px solid var(--ui-border); border-left: 0.25rem solid var(--ui-success); border-radius: var(--ui-radius-small); }
+.ui-toast .toast-body { display: flex; align-items: flex-start; gap: 0.5rem; }
+.ui-toast .las { color: var(--ui-success); font-size: 1.35rem; }
+.ui-toast--danger { border-left-color: var(--ui-danger); }
+.ui-toast--danger .las { color: var(--ui-danger); }

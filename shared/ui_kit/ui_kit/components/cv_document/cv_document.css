@@ -1,0 +1,11 @@
+.ui-cv { max-width: 52rem; color: #18223a; font-family: "Plex", "DejaVu Sans", sans-serif; font-size: 10.5pt; line-height: 1.45; }
+.ui-cv__header { margin-bottom: 1.2em; padding-bottom: 0.8em; border-bottom: 2px solid #132247; }
+.ui-cv__name { margin: 0; font-size: 22pt; font-weight: 600; }
+.ui-cv__headline { margin: 0.2em 0 0; font-size: 12pt; }
+.ui-cv__contact { margin: 0.2em 0 0; color: #5b6784; }
+.ui-cv__heading { margin: 1.1em 0 0.4em; color: #1f42b0; font-size: 12pt; font-weight: 600; break-after: avoid; }
+.ui-cv__entry { margin-bottom: 0.8em; break-inside: avoid; }
+.ui-cv__role { margin: 0; font-size: 10.5pt; font-weight: 600; }
+.ui-cv__dates { margin: 0; color: #5b6784; }
+.ui-cv p { margin: 0 0 0.3em; }
+.ui-cv ul { margin: 0.2em 0; padding-left: 1.3em; }

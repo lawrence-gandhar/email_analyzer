@@ -1,0 +1,35 @@
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "badge/badge.html" import badge %}
+{% from "badge_list/badge_list.html" import badge_list %}
+{% from "copy_field/copy_field.html" import copy_field %}
+{% macro cell(value) %}
+{%- if value.kind is defined and value.kind == "badge" %}{{ badge(value) }}
+{%- elif value.kind is defined and value.kind == "badges" %}{{ badge_list(value) }}
+{%- elif value.kind is defined and value.kind == "copy" %}{{ copy_field(value) }}
+{%- elif value.kind is defined and value.kind == "stacked" %}<span class="ui-table__primary">{{ value.primary }}</span><span class="ui-table__secondary">{{ value.secondary }}</span>
+{%- elif value.kind is defined and value.kind == "actions" %}<div class="ui-table__actions">
+  {% for action in value["items"] %}{% if action.href %}<a class="btn btn-sm btn-light ui-table__action" href="{{ action.href }}"{% if action.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} title="{{ action.label }}" aria-label="{{ action.label }}"><i class="las {{ action.icon }}"></i></a>{% else %}<button type="button" class="btn btn-sm btn-light ui-table__action" title="{{ action.label }}" aria-label="{{ action.label }}"
+    {% if action.get %}hx-get="{{ action.get }}" hx-target="#panel-body"{% endif %}
+    {% if action["values"] %}hx-vals='{{ action["values"] | tojson }}'{% endif %}
+    {% if action.post %}hx-post="{{ action.post }}" hx-target="{{ action.target }}" hx-swap="outerHTML" hx-disabled-elt="this"{% endif %}
+    {% if action.confirm %}hx-confirm="{{ action.confirm }}"{% endif %}><i class="las {{ action.icon }}"></i></button>{% endif %}
+  {% endfor %}</div>
+{%- else %}{{ value }}{% endif -%}
+{% endmacro %}
+
+{% macro table(data) %}
+<div class="ui-table" id="{{ data.id }}">
+  {% if data.rows %}
+  <table class="table mb-0">
+    <thead><tr>{% for column in data.columns %}<th scope="col">{{ column.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in data.rows %}
+      <tr>{% for column in data.columns %}<td>{{ cell(row[column.key]) }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  {{ empty_state(data.empty_message) }}
+  {% endif %}
+</div>
+{% endmacro %}

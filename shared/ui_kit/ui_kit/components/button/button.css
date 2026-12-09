@@ -1,0 +1,7 @@
+.btn { --bs-btn-border-radius: var(--ui-radius-small); --bs-btn-font-weight: 500; --bs-btn-font-size: 0.9rem; }
+.btn-primary { --bs-btn-bg: var(--ui-accent); --bs-btn-border-color: var(--ui-accent); --bs-btn-hover-bg: var(--ui-accent-strong); --bs-btn-hover-border-color: var(--ui-accent-strong); --bs-btn-active-bg: var(--ui-accent-strong); --bs-btn-disabled-bg: var(--ui-accent); --bs-btn-disabled-border-color: var(--ui-accent); }
+.btn-light { --bs-btn-bg: var(--ui-surface); --bs-btn-border-color: var(--ui-border); --bs-btn-color: var(--ui-text); }
+.btn-link-danger { --bs-btn-color: var(--ui-danger); --bs-btn-hover-bg: var(--ui-danger-soft); --bs-btn-hover-color: var(--ui-danger); }
+.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.ui-button .las { font-size: 1.15em; }
+.htmx-request.btn, .htmx-request .btn[type="submit"] { opacity: 0.7; cursor: progress; }

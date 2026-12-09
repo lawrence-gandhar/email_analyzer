@@ -1,0 +1,1 @@
+{% macro badge(data) %}{% if data.href %}<a class="ui-badge ui-badge--{{ data.tone }}" href="{{ data.href }}">{{ data.label }}</a>{% else %}<span class="ui-badge ui-badge--{{ data.tone }}">{{ data.label }}</span>{% endif %}{% endmacro %}

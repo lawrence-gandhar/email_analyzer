@@ -1,0 +1,25 @@
+{% from "job_progress/job_progress.html" import job_progress %}
+{% from "table/table.html" import table %}
+{% macro action(p, name, label, icon, variant) %}
+<button type="button" class="btn btn-{{ variant }} ui-button" hx-post="{{ p.base }}/{{ p.batch_id }}/{{ name }}" hx-vals='{"back": {{ p.back | tojson | forceescape }}}' hx-disabled-elt="this"><i class="las {{ icon }}"></i>{{ label }}</button>
+{% endmacro %}
+{% macro batch_status(p) %}
+<div class="ui-batch" role="status">
+  {% if p.running %}{{ job_progress(p.label, p.done + p.failed, p.total) }}
+  {% else %}<p class="ui-batch__label">{{ p.label }}</p>{% endif %}
+  <p class="ui-batch__counts">{{ p.done }} done · {{ p.failed }} failed · {{ p.waiting }} waiting</p>
+  {% if p.activity %}
+  <div class="ui-batch__activity" aria-label="What the CVs are doing">
+    {{ table(p.activity) }}
+    {% if p.more %}<p class="ui-batch__more">+{{ p.more }} more not listed</p>{% endif %}
+  </div>
+  {% endif %}
+  {% if p.can_pause or p.can_resume or p.can_retry %}
+  <div class="ui-batch__actions">
+    {% if p.can_pause %}{{ action(p, "pause", "Pause", "la-pause", "light") }}{% endif %}
+    {% if p.can_resume %}{{ action(p, "resume", "Resume", "la-play", "primary") }}{% endif %}
+    {% if p.can_retry %}{{ action(p, "retry", "Retry failed", "la-redo", "light") }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

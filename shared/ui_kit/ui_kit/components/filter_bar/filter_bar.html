@@ -1,0 +1,10 @@
+{% from "form_field/form_field.html" import form_field %}
+{% macro filter_bar(fields, action) %}
+<form method="get" action="{{ action }}" novalidate class="ui-filter-bar">
+  {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  <div class="ui-filter-bar__actions">
+    <button type="submit" class="btn btn-primary ui-button"><i class="las la-filter"></i>Filter</button>
+    <a class="btn btn-light ui-button" href="{{ action }}">Clear</a>
+  </div>
+</form>
+{% endmacro %}

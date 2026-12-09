@@ -1,0 +1,9 @@
+{% macro job_progress(label, done, total) %}
+<div class="ui-progress" role="status">
+  <span class="spinner-border text-primary ui-progress__spinner" aria-hidden="true"></span>
+  <div class="ui-progress__body">
+    <p class="ui-progress__label">{{ label }}</p>
+    {% if total %}<progress class="ui-progress__bar" value="{{ done }}" max="{{ total }}"></progress><span>{{ done }} of {{ total }} assessed</span>{% endif %}
+  </div>
+</div>
+{% endmacro %}

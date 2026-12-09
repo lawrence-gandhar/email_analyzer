@@ -1,0 +1,64 @@
+{% from "verdict_badge/verdict_badge.html" import verdict_badge, verdict_dot %}
+
+{% macro _verdicts(items) %}
+<ul class="ui-match__criteria">
+  {% for item in items %}
+  <li>
+    <div class="ui-match__criterion"><span>{{ item.criterion }}{% if item.kind == "nice" %} <small>(nice to have)</small>{% endif %}</span>
+      {{ verdict_badge(item.verdict) }}</div>
+    {% if item.quote %}<blockquote class="ui-match__quote">{{ item.quote }}</blockquote>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro _score(item) %}<span class="ui-match__score"><strong>{{ item.score }}</strong> / 10{% if item.unchecked %} <small>provisional</small>{% endif %}</span>{% endmacro %}
+
+{# People ranked in a table that scrolls sideways: one dot per criterion. Opening a row shows each CV; the caller
+   block holds one CV's actions. Every person is rated on the same criteria, so the first one names the columns. #}
+{% macro match_table(candidates, first, pick=False) %}
+<div class="ui-match__scroll">
+<table class="ui-match-table">
+  <thead><tr>
+    <th scope="col" class="ui-match__who">Candidate</th>
+    <th scope="col" class="ui-match__total">Combined</th>
+    {% for item in candidates[0].verdicts %}<th scope="col" title="{{ item.criterion }}"><span class="ui-match__label">{{ item.criterion }}</span></th>{% endfor %}
+  </tr></thead>
+  {% for candidate in candidates %}
+  <tbody class="ui-match" id="match-{{ candidate.person_id }}">
+    <tr class="ui-match__summary">
+      <td class="ui-match__who">
+        {% if pick %}<input type="checkbox" class="ui-match__pick" form="compare-form" name="people" value="{{ candidate.person_id }}" aria-label="Compare {{ candidate.name }}">{% endif %}
+        <span class="ui-match__rank">{{ first + loop.index0 }}</span>
+        <button type="button" class="ui-match__toggle" aria-expanded="false" aria-controls="detail-{{ candidate.person_id }}">{{ candidate.name }}</button>
+      </td>
+      <td class="ui-match__total">{{ _score(candidate) }}</td>
+      {% for item in candidate.verdicts %}<td class="ui-match__dot">{{ verdict_dot(item.verdict) }}</td>{% endfor %}
+    </tr>
+    <tr class="ui-match__detail" id="detail-{{ candidate.person_id }}" hidden>
+      <td colspan="{{ 2 + candidate.verdicts | length }}">
+        <div class="ui-match__body">
+          <p><a href="/people/{{ candidate.person_id }}">View person</a></p>
+          {{ _verdicts(candidate.verdicts) }}
+          <h3 class="ui-match__heading">CVs</h3>
+          {% for cv in candidate.cvs %}
+          <details class="ui-match__cv" id="cv-{{ cv.resume_id }}">
+            <summary class="ui-match__cvhead">
+              <span class="ui-match__name">{{ cv.filename }}</span>
+              {% if cv.recommended %}<span class="ui-badge ui-badge--success">Recommended</span>{% endif %}
+              {{ _score(cv) }}
+            </summary>
+            <div class="ui-match__cvbody">
+              {{ _verdicts(cv.verdicts) }}
+              <div class="ui-match__actions">{{ caller(candidate, cv) }}</div>
+            </div>
+          </details>
+          {% endfor %}
+        </div>
+      </td>
+    </tr>
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% endmacro %}

@@ -1,0 +1,7 @@
+{# A labelled progress bar. done/total are counts; an empty total renders 0 of 1, and the value never exceeds the max. #}
+{% macro progress(done, total, caption) %}{% set max = total if total > 0 else 1 %}{% set value = [done, max] | min %}
+<div class="ui-progress-block">
+  <progress class="ui-progress" value="{{ value }}" max="{{ max }}"></progress>
+  <span class="ui-progress__caption">{{ caption }}</span>
+</div>
+{% endmacro %}

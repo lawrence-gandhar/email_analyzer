@@ -1,0 +1,2 @@
+.ui-form-actions { display: flex; justify-content: flex-end; gap: 0.75rem; position: sticky; bottom: -1.5rem; margin: 1rem -1.5rem 0; padding: 1rem 1.5rem; border-top: 1px solid var(--ui-border); background: var(--ui-surface); }
+.ui-form-actions__danger { margin-top: 1rem; }

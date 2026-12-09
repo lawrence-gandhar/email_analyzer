@@ -1,0 +1,7 @@
+.ui-batch { padding: 1rem 1.25rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-surface); }
+.ui-batch .ui-progress { padding: 0; border: 0; }
+.ui-batch__label { margin: 0 0 0.25rem; font-weight: 500; }
+.ui-batch__counts { margin: 0.25rem 0 0; color: var(--ui-muted); }
+.ui-batch__actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+.ui-batch__activity { margin-top: 0.75rem; border-top: 1px solid var(--ui-border); padding-top: 0.75rem; }
+.ui-batch__more { margin: 0.5rem 0 0; color: var(--ui-muted); font-size: 0.875rem; }

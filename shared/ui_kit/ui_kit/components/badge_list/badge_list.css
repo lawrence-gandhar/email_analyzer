@@ -1,0 +1,5 @@
+.ui-badge-list { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
+.ui-badge-list li { max-width: 100%; }
+.ui-badge-list .ui-badge { white-space: normal; }
+.ui-badge-list .ui-badge::before { flex: none; }
+.ui-badge-list__empty { color: var(--ui-muted); font-size: 0.8125rem; }

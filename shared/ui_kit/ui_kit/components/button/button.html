@@ -1,0 +1,4 @@
+{% macro button(label, icon="", variant="primary", get="", href="") %}
+{% if href %}<a class="btn btn-{{ variant }} ui-button" href="{{ href }}">{% if icon %}<i class="las {{ icon }}"></i>{% endif %}{{ label }}</a>
+{% else %}<button type="button" class="btn btn-{{ variant }} ui-button"{% if get %} hx-get="{{ get }}" hx-target="#panel-body"{% endif %}>{% if icon %}<i class="las {{ icon }}"></i>{% endif %}{{ label }}</button>{% endif %}
+{% endmacro %}

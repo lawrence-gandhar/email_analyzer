@@ -1,0 +1,14 @@
+{% extends "layout/layout.html" %}
+{% from "auth_card/auth_card.html" import auth_card %}
+{% from "form_field/form_field.html" import form_field %}
+{% block shell %}
+{% call auth_card("Log in", brand, login) %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+    <button class="btn btn-primary w-100 ui-button" type="submit">Log in</button>
+  </form>
+{% endcall %}
+{% endblock %}

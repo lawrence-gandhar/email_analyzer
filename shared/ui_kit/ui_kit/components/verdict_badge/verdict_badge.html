@@ -1,0 +1,6 @@
+{% set marks = {"met": ("✓", "Met", "success"), "partial": ("~", "Partial", "warning"),
+                "not_met": ("✗", "Not met", "danger"), "not_checked": ("?", "Not checked", "neutral")} %}
+{# One verdict as a badge. `label` replaces the word, for a badge that names its criterion. #}
+{% macro verdict_badge(verdict, label="") %}{% set mark, word, tone = marks[verdict] %}<span class="ui-badge ui-badge--{{ tone }} ui-verdict" title="{{ word }}">{{ mark }} {{ label or word }}</span>{% endmacro %}
+{# One verdict as a coloured dot, for a table cell. The word is kept for screen readers and the tooltip. #}
+{% macro verdict_dot(verdict) %}{% set mark, word, tone = marks[verdict] %}<span class="ui-dot ui-dot--{{ tone }}" title="{{ word }}" role="img" aria-label="{{ word }}"></span>{% endmacro %}
