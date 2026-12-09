@@ -9,6 +9,9 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
+from app.runs.repository import RunRepository
+from app.runs.store import RunStore
+from app.runs.tracker import RunTracker
 
 
 class PipelineSources:
@@ -43,6 +46,11 @@ def settings_defaults(settings) -> dict[str, str]:
 
 def pipeline_categories(live) -> list[str]:
     return list(live.categories)
+
+
+def run_tracker(redis, sessions):
+    """What the pipeline reports its activity to: Redis while a run goes, the database once it has ended."""
+    return RunTracker(RunStore(redis), RunRepository(sessions))
 
 
 def notifier(notifications: NotificationRepository):

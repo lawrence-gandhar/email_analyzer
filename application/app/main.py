@@ -34,6 +34,9 @@ from app.wiring import settings_defaults
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
+from app.runs.controller import RunController
+from app.runs.repository import RunRepository
+from app.runs.store import RunStore
 from app.pipeline.repository import ResultRepository
 from app.product import build_product
 from app.settings.controller import SettingsController
@@ -53,6 +56,7 @@ def create_app(
     provider_factory: Callable = build_provider,
     resolve: Resolver = system_resolver,
     queue: JobQueue | None = None,
+    run_store: RunStore | None = None,
 ) -> Litestar:
     resources = build_resources(settings)
     staff_repository = StaffRepository(resources.sessions)
@@ -70,6 +74,8 @@ def create_app(
                                             settings_defaults(settings)),
         "result_repository": ResultRepository(resources.sessions),
         "notification_repository": NotificationRepository(resources.sessions),
+        "run_store": run_store or RunStore(resources.redis),
+        "run_repository": RunRepository(resources.sessions),
         "queue": queue or CeleryQueue(create_celery_app(settings)),
         # The filters package never imports mailboxes: it is handed the ownership check.
         "filter_service": FilterService(FilterRepository(resources.sessions), resources.audit,
@@ -81,7 +87,7 @@ def create_app(
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
-        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, SettingsController],
+        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

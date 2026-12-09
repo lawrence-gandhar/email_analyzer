@@ -21,8 +21,15 @@ docker compose up --build
   **Run now** and reads **Results**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
 
+**Analyze Now** on Results (and **Run now** on Mailboxes) opens a side panel that follows the run live: the pipeline
+drawn as boxes (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Store), what each is doing, and the
+full log. While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
+when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
+**View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that
+email again (it is fetched from the mail server by its Message-ID).
+
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
-migration 0008 adds the `notification` table.
+migration 0008 adds the `notification` table and 0009 the `pipeline_run` table.
 
 How it works: [docs/architecture.md](docs/architecture.md).
 

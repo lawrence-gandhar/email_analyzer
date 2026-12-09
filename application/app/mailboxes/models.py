@@ -28,4 +28,5 @@ class Mailbox(Base):
     last_uid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_status: Mapped[str] = mapped_column(Text, default="")
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)  # the latest tracked run, to View
     created_at: Mapped[datetime] = created()

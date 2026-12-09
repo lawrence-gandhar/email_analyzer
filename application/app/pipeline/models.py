@@ -25,4 +25,5 @@ class PipelineResult(Base):
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(Text)  # done | failed
     failure_code: Mapped[str] = mapped_column(Text, default="")
+    run_id: Mapped[str | None] = mapped_column(Text, nullable=True)  # the run that produced it, to View
     created_at: Mapped[datetime] = created()

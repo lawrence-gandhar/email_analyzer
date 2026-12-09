@@ -53,6 +53,9 @@ def _raw(number: int, data: bytes) -> RawEmail:
                     text=_body(message, "plain"), html=_body(message, "html"))
 
 
+SEARCH_LIMIT = 500  # how many of the newest messages a search looks through
+
+
 class Pop3Provider:
     def __init__(self, connection: Connection, connect: Callable[[Connection], object] = _connect) -> None:
         self._connection, self._connect = connection, connect
@@ -97,6 +100,22 @@ class Pop3Provider:
             return [_raw(n, b"\r\n".join(box.retr(n)[1])) for n in numbers]
         except Exception as error:
             logger.warning("POP3 fetch failed", extra={"context": {"error": type(error).__name__}})
+            raise ProviderError("Could not read the mailbox.") from None
+        finally:
+            self._close(box)
+
+    def find(self, message_id: str) -> RawEmail | None:
+        """POP3 cannot search: the newest messages' headers are read and the match is fetched whole."""
+        box = self._open()
+        try:
+            count = len(box.list()[1])
+            for number in range(count, max(count - SEARCH_LIMIT, 0), -1):
+                head = message_from_bytes(b"\r\n".join(box.top(number, 0)[1]), policy=policy.default)
+                if str(head["message-id"] or "").strip() == message_id:
+                    return _raw(number, b"\r\n".join(box.retr(number)[1]))
+            return None
+        except Exception as error:
+            logger.warning("POP3 search failed", extra={"context": {"error": type(error).__name__}})
             raise ProviderError("Could not read the mailbox.") from None
         finally:
             self._close(box)

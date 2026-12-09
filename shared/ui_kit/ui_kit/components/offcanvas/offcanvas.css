@@ -1,4 +1,5 @@
 .ui-offcanvas { --bs-offcanvas-width: 36rem; }
+.ui-offcanvas:has(.ui-run) { --bs-offcanvas-width: 75vw; }
 .ui-offcanvas .offcanvas-header { padding: 0.75rem 1.5rem; justify-content: flex-end; }
 .ui-offcanvas .offcanvas-body { padding: 0 1.5rem 1.5rem; }
 .ui-offcanvas__title:empty { display: none; }

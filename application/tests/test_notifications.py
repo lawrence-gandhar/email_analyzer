@@ -57,11 +57,12 @@ def test_run_now_turns_the_button_to_pause_until_the_run_ends(web, queue):
     post(web, "/mailboxes", FORM)
     ident = mailbox_id(web)
     assert "la-pause" not in web.get("/mailboxes").text
-    assert post(web, f"/mailboxes/{ident}/run", {}).headers["HX-Redirect"] == "/mailboxes"
+    reply = post(web, f"/mailboxes/{ident}/run", {})
+    assert reply.status_code == 200 and reply.headers["HX-Trigger"] == "refresh-list"
     page = web.get("/mailboxes").text
-    assert "la-pause" in page and 'hx-trigger="every 4s"' in page and f"/mailboxes/{ident}/run" not in page
-    assert "already running" in post(web, f"/mailboxes/{ident}/run", {}).text
-    assert len(queue.sent) == 1
+    assert "la-pause" in page and "every 4s" in page and f"/mailboxes/{ident}/run" not in page
+    again = post(web, f"/mailboxes/{ident}/run", {})  # already going: the same run is shown, not a second one
+    assert again.status_code == 200 and "ui-run" in again.text and len(queue.sent) == 1
     set_status(web, "Read 1 new email: 1 analyzed, 0 failed, 0 already known.")
     page = web.get("/mailboxes").text
     assert "la-pause" not in page and "every 4s" not in page

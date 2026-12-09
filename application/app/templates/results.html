@@ -5,7 +5,9 @@
 {% from "table/table.html" import table %}
 {% from "pagination/pagination.html" import pagination %}
 {% block content %}
-{{ page_header("Results", "Every email read from your mailboxes, with its sentiment and category.") }}
+{% call page_header("Results", "Every email read from your mailboxes, with its sentiment and category.") %}
+  <button type="button" class="btn btn-primary" hx-post="/results/analyze" hx-target="#panel-body" hx-swap="innerHTML" hx-disabled-elt="this"><i class="las la-bolt"></i> Analyze Now</button>
+{% endcall %}
 {% call page_stack() %}
   {% call card("Analyzed emails") %}{{ table(result_table) }}{{ pagination(pages) }}{% endcall %}
 {% endcall %}

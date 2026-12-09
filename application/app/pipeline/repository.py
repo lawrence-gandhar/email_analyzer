@@ -20,6 +20,13 @@ class ResultRepository(Repository):
             except IntegrityError:
                 continue
 
+    async def replace(self, rows: list[PipelineResult]) -> None:
+        """Store these, taking the place of any already stored for the same emails."""
+        for row in rows:
+            await self.remove(PipelineResult, PipelineResult.mailbox_id == row.mailbox_id,
+                              PipelineResult.message_id == row.message_id)
+            await self.add(row)
+
     async def for_mailboxes(self, mailbox_ids: list[str]) -> list[PipelineResult]:
         if not mailbox_ids:
             return []

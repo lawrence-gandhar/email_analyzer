@@ -8,6 +8,8 @@ from service_kit.db import Base
 from sqlalchemy import create_engine
 
 from app.main import create_app
+from app.runs.store import RunStore
+from tests.fakes_redis import FakeRedis
 from tests.fakes import PUBLIC, FakeProviders, resolver
 
 ADMIN_USERNAME = "admin"
@@ -55,17 +57,23 @@ class FakeQueue:
 
 
 @pytest.fixture
+def redis():
+    return FakeRedis()
+
+
+@pytest.fixture
 def queue():
     return FakeQueue()
 
 
 @pytest.fixture
-def web(settings, providers, queue):
+def web(settings, providers, queue, redis):
     """The application on an empty SQLite database, with in-memory sessions and login limits."""
     engine = create_engine(settings.database_url.get_secret_value().replace("+aiosqlite", ""))
     Base.metadata.create_all(engine)
     app = create_app(settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
-                     health_checks={"database": ok, "redis": ok}, provider_factory=providers, resolve=resolver(PUBLIC), queue=queue)
+                     health_checks={"database": ok, "redis": ok}, provider_factory=providers, resolve=resolver(PUBLIC), queue=queue,
+                     run_store=RunStore(redis))
     with TestClient(app) as client:
         client.db_url = str(engine.url)
         yield client

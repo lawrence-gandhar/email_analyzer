@@ -40,6 +40,9 @@ class MailProvider(Protocol):
 
         With no `since_uid` (a first run) the newest `limit` emails, still oldest first."""
 
+    def find(self, message_id: str) -> RawEmail | None:
+        """The email with this Message-ID, or None when it is no longer in the mailbox."""
+
 
 def build_provider(kind: str, connection: Connection) -> MailProvider:
     if kind == "imap":

@@ -1,0 +1,10 @@
+{% from "pipeline_graph/pipeline_graph.html" import pipeline_graph %}
+<div class="ui-run-panel">
+  {% for view in runs %}
+  <section class="mb-4">
+    <h2 class="h5 mb-0">{{ view.title }}</h2>
+    {% if view.subtitle %}<p class="text-muted small">{{ view.subtitle }}</p>{% endif %}
+    {{ pipeline_graph(view.graph) }}
+  </section>
+  {% endfor %}
+</div>

@@ -1,6 +1,7 @@
 """What a mailbox's `last_status` says while a run is waiting or working; shared by the mailbox and pipeline features."""
 
 from datetime import UTC, datetime
+from typing import Protocol
 
 from ai_kit.jobs import STALE_AFTER
 
@@ -13,3 +14,22 @@ def in_progress(status: str, at: datetime | None) -> bool:
     if status not in (QUEUED, RUNNING) or at is None:
         return False
     return datetime.now(UTC) - (at if at.tzinfo else at.replace(tzinfo=UTC)) < STALE_AFTER
+
+
+# The boxes of the pipeline picture, in order. The last three work on each email, so they report counts.
+NODES = (("connect", "Connect"), ("fetch", "Fetch"), ("filter", "Filter"), ("dedupe", "Skip known"),
+         ("read", "Read"), ("sentiment", "Sentiment"), ("classify", "Category"), ("store", "Store"))
+PER_EMAIL = ("read", "sentiment", "classify")
+RUN = "run"  # the node name of lines about the run as a whole
+KIND_MAILBOX, KIND_EMAIL = "mailbox", "email"
+
+
+class RunTracker(Protocol):
+    """Where a run reports what it is doing. The pipeline only knows this shape."""
+
+    async def meta(self, run_id: str) -> dict | None: ...
+    async def begin(self, run_id: str, *, owner: str, mailbox_id: str, mailbox_name: str, kind: str,
+                    target: str = "") -> None: ...
+    async def event(self, run_id: str, node: str, state: str, text: str = "", item: str = "",
+                    total: int | None = None) -> None: ...
+    async def finish(self, run_id: str, status: str, summary: str) -> None: ...
