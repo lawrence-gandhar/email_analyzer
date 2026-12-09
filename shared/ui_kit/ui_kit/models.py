@@ -127,12 +127,63 @@ class Action:
     confirm: str = ""  # asked before posting
     new_tab: bool = False  # href opens in a new tab, safely
     disabled: bool = False  # shown but cannot be pressed
+    panel: bool = False  # `post` answers with something for the side panel instead of refreshing the page
 
 
 @dataclass(frozen=True)
 class Actions:
     items: Sequence[Action]
     kind: str = "actions"
+
+
+@dataclass(frozen=True)
+class GraphNode:
+    """One box of a pipeline picture. `state` is pending, running, done, failed or skipped."""
+
+    key: str
+    label: str
+    x: int
+    y: int
+    state: str = "pending"
+    caption: str = ""
+
+
+@dataclass(frozen=True)
+class GraphEdge:
+    src: str
+    dst: str
+
+
+@dataclass(frozen=True)
+class PipelineGraph:
+    """The boxes and arrows of a pipeline, and where its live events come from (a server-sent events address)."""
+
+    id: str
+    nodes: Sequence[GraphNode]
+    edges: Sequence[GraphEdge]
+    stream_url: str
+    width: int = 940
+    height: int = 380
+    node_width: int = 200
+    node_height: int = 92
+
+    def paths(self) -> list[tuple[str, str]]:
+        """Each arrow as (key, SVG path): straight along a row, otherwise an elbow between the two boxes."""
+        by_key = {node.key: node for node in self.nodes}
+        out = []
+        for edge in self.edges:
+            a, b = by_key[edge.src], by_key[edge.dst]
+            w, h = self.node_width, self.node_height
+            if a.y == b.y:
+                path = f"M{a.x + w},{a.y + h // 2} H{b.x}"
+            elif b.x > a.x:  # to a box further right and on another row
+                mid = a.x + w + (b.x - a.x - w) // 2
+                path = f"M{a.x + w},{a.y + h // 2} H{mid} V{b.y + h // 2} H{b.x}"
+            else:  # back to the left, down to the next row
+                mid = (a.y + h + b.y) // 2
+                path = f"M{a.x + w // 2},{a.y + h} V{mid} H{b.x + w // 2} V{b.y}"
+            out.append((f"{edge.src}-{edge.dst}", path))
+        return out
 
 
 @dataclass(frozen=True)

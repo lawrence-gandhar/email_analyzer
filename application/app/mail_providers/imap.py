@@ -5,7 +5,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime
 
-from imap_tools import MailBox, MailBoxStartTls, MailBoxUnencrypted, MailboxLoginError
+from imap_tools import A, H, MailBox, MailBoxStartTls, MailBoxUnencrypted, MailboxLoginError
 
 from app.mail_providers.base import Connection, ProviderError, RawEmail
 
@@ -73,3 +73,15 @@ class ImapProvider:
         # "n:*" always includes the newest message even when its UID is below n.
         wanted = [m for m in found if since_uid is None or int(m.uid) > since_uid]
         return [_raw(m) for m in sorted(wanted, key=lambda m: int(m.uid))[:limit]]
+
+    def find(self, message_id: str) -> RawEmail | None:
+        if message_id.startswith("hash:"):
+            return None  # no Message-ID header to search for
+        box = self._open()
+        try:
+            with box:
+                found = list(box.fetch(A(header=H("Message-ID", message_id)), mark_seen=False, bulk=False))
+        except Exception as error:
+            logger.warning("IMAP search failed", extra={"context": {"error": type(error).__name__}})
+            raise ProviderError("Could not read the inbox.") from None
+        return next((_raw(m) for m in found if _message_id(m) == message_id), None)

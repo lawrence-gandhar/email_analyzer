@@ -12,7 +12,7 @@ NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout"
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph"]
 
 
 def render(source: str, **data) -> str:
@@ -521,3 +521,16 @@ def test_section_shows_its_title_escaped_and_no_heading_when_the_title_is_empty(
     assert "&lt;b&gt;" in render(source, title="<b>")
     empty = render(source, title="")
     assert "<h2" not in empty and "BODY" in empty and '<section class="ui-section">' in empty
+
+
+def test_pipeline_graph_draws_boxes_arrows_and_follows_a_stream():
+    from ui_kit import GraphEdge, GraphNode, PipelineGraph
+
+    graph = PipelineGraph("run-1", [GraphNode("a", "<b>A</b>", 10, 16), GraphNode("b", "B", 250, 16, "running", "2 of 3"),
+                                    GraphNode("c", "C", 10, 190)],
+                          [GraphEdge("a", "b"), GraphEdge("b", "c")], "/runs/1/stream")
+    html = render(use("pipeline_graph") + "{{ pipeline_graph(g) }}", g=graph)
+    assert 'data-stream="/runs/1/stream"' in html and 'data-node="a"' in html and "ui-run__node--running" in html
+    assert "&lt;b&gt;A" in html and "2 of 3" in html and html.count('class="ui-run__edge"') == 2
+    assert dict(graph.paths())["a-b"] == "M210,62 H250"  # along a row
+    assert dict(graph.paths())["b-c"].startswith("M350,108 V149")  # back to the left and down

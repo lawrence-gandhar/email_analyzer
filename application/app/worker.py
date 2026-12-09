@@ -24,7 +24,7 @@ from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
-from app.wiring import PipelineSources, notifier, pipeline_categories, settings_defaults
+from app.wiring import PipelineSources, notifier, pipeline_categories, run_tracker, settings_defaults
 
 settings = load_settings()
 celery_app = create_celery_app(settings)
@@ -52,7 +52,8 @@ async def _service() -> AsyncIterator[PipelineService]:
         yield PipelineService(
             sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(lambda: _gateway(live)),
             pipeline_categories(live), max_concurrency=live.max_concurrency,
-            saver=lambda: open_checkpointer(database_url), notify=notifier(NotificationRepository(resources.sessions)))
+            saver=lambda: open_checkpointer(database_url), notify=notifier(NotificationRepository(resources.sessions)),
+            tracker=run_tracker(resources.redis, resources.sessions))
     finally:
         await resources.close()
 

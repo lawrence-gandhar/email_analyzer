@@ -88,9 +88,10 @@ class MailboxService:
         await self._repository.change(Mailbox, row.uuid, is_active=active)
         await self._audit.record(actor.name, "mailbox.enabled" if active else "mailbox.disabled", row.name, "success")
 
-    async def mark_queued(self, row: Mailbox) -> None:
+    async def mark_queued(self, row: Mailbox, run_id: str = "") -> None:
         """Shown at once, so the page can say a run is on its way before the worker picks it up."""
-        await self._repository.change(Mailbox, row.uuid, last_status=QUEUED, last_run_at=now())
+        await self._repository.change(Mailbox, row.uuid, last_status=QUEUED, last_run_at=now(),
+                                       **({"last_run_id": run_id} if run_id else {}))
 
     async def test(self, actor: Actor, mailbox_id: str) -> None:
         """Try the saved connection and record the outcome on the mailbox."""

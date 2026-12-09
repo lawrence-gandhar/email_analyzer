@@ -1,6 +1,5 @@
 """The Staff pages for results and for running a mailbox now. Another Staff member's data is a 404."""
 
-from ai_kit.jobs import JobQueue
 from typing import Annotated
 
 from litestar import Controller, Request, Response, get, post
@@ -10,13 +9,14 @@ from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import paged
 from service_kit.web import app_page, page, redirect, refused, when
-from ui_kit import Badge, Column, Stacked, Table
+from ui_kit import Action, Actions, Badge, Column, Stacked, Table
 
 from app.auth import current_actor
-from app.pipeline.jobs import KIND
+from app.pipeline.jobs import KIND_TRACK
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
-from app.runstate import in_progress
+from app.runstate import KIND_EMAIL, KIND_MAILBOX, in_progress
+from app.runview import run_view, subtitle_for
 
 USE = "use_results"
 TONES = {"positive": "success", "neutral": "neutral", "negative": "danger"}
@@ -47,14 +47,45 @@ def category_badge(row: PipelineResult):
     return Badge(row.category, "neutral") if row.category else "—"
 
 
+def result_actions(row: PipelineResult) -> list[Action]:
+    actions = [Action("Open", "la-envelope-open", href=f"/results/{row.uuid}")]
+    if row.run_id:
+        actions.append(Action("View pipeline run", "la-eye", get=f"/runs/{row.run_id}"))
+    actions.append(Action("Analyze again", "la-redo", post=f"/results/{row.uuid}/reanalyze", panel=True))
+    return actions
+
+
 def result_table(rows: list[PipelineResult], names: dict[str, str]) -> Table:
     out = [{"subject": Stacked(row.subject or "(no subject)", row.sender), "mailbox": names.get(row.mailbox_id, ""),
             "sentiment": sentiment_badge(row), "category": category_badge(row), "received": when(row.received_at),
-            "detail": Badge("Open", "neutral", href=f"/results/{row.uuid}")}
+            "detail": Actions(result_actions(row))}
            for row in rows]
     return Table("results", [Column("subject", "Email"), Column("mailbox", "Mailbox"), Column("sentiment", "Sentiment"),
                              Column("category", "Category"), Column("received", "Received"), Column("detail", "")],
                  out, "No emails analyzed yet. Add a rule to a mailbox and press Run now.")
+
+
+async def open_runs(request: Request, rows: list, *, kind: str = KIND_MAILBOX, target: str = "") -> Response | Template:
+    """Start a tracked run for each mailbox (or show the one already going) and answer with the side panel."""
+    store, queue = request.app.state.run_store, request.app.state.queue
+    mailboxes, views = request.app.state.mailbox_service, []
+    for row in rows:
+        if kind == KIND_MAILBOX and in_progress(row.last_status, row.last_run_at) and row.last_run_id:
+            views.append(run_view(row.last_run_id, row.name, subtitle_for(kind)))  # already going: just show it
+            continue
+        run_id = await store.create(owner=row.owner_username, mailbox_id=row.uuid, mailbox_name=row.name, kind=kind,
+                                    target=target)
+        try:
+            await queue.enqueue(KIND_TRACK, run_id)
+        except Exception:  # noqa: BLE001 - the queue being down is told to the person, not raised
+            await store.delete(run_id)
+            return refused(request, "The job queue is not available. Try again in a moment.")
+        if kind == KIND_MAILBOX:
+            await mailboxes.mark_queued(row, run_id)
+        views.append(run_view(run_id, row.name, subtitle_for(kind, target)))
+    response = page(request, "run_panel.html", runs=views)
+    response.headers["HX-Trigger"] = "refresh-list"  # the page behind shows the paused buttons
+    return response
 
 
 class ResultsController(Controller):
@@ -83,15 +114,25 @@ class ResultsController(Controller):
         row = await owned_mailbox(request, mailbox_id)
         if not row.is_active:
             return refused(request, "This mailbox is disabled.")
-        if in_progress(row.last_status, row.last_run_at):
-            return refused(request, "This mailbox is already running.")
-        queue: JobQueue = request.app.state.queue
-        try:
-            await queue.enqueue(KIND, row.uuid)
-        except Exception:  # noqa: BLE001 - the queue being down is told to the person, not raised
-            return refused(request, "The job queue is not available. Try again in a moment.")
-        await request.app.state.mailbox_service.mark_queued(row)
-        return redirect("/mailboxes")  # the list shows the paused button and refreshes itself until the run ends
+        return await open_runs(request, [row])
+
+    @post("/results/analyze", status_code=200)
+    async def analyze_now(self, request: Request) -> Response | Template:
+        rows = [row for row in await my_mailboxes(request) if row.is_active]
+        if not rows:
+            return refused(request, "You have no active mailbox to analyze.")
+        return await open_runs(request, rows)
+
+    @post("/results/{result_id:str}/reanalyze", status_code=200)
+    async def reanalyze(self, request: Request, result_id: str) -> Response | Template:
+        result = await results(request).get(PipelineResult, result_id)
+        mailboxes = {m.uuid: m for m in await my_mailboxes(request)}
+        if result is None or result.mailbox_id not in mailboxes:
+            raise NotFoundException()
+        row = mailboxes[result.mailbox_id]
+        if not row.is_active:
+            return refused(request, "This mailbox is disabled.")
+        return await open_runs(request, [row], kind=KIND_EMAIL, target=result.message_id)
 
     @get("/mailboxes/{mailbox_id:str}/run-status")
     async def run_status(self, request: Request, mailbox_id: str) -> Template:

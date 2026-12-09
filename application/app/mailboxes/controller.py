@@ -75,7 +75,7 @@ def busy(row: Mailbox) -> bool:
 def run_action(row: Mailbox) -> Action:
     if busy(row):
         return Action("Running…", "la-pause", disabled=True)
-    return Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", target="body")
+    return Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", panel=True)
 
 
 def table(rows: list[Mailbox]) -> Table:
@@ -90,6 +90,8 @@ def table(rows: list[Mailbox]) -> Table:
             "check": row.last_status or "Not tested",
             "actions": Actions([Action("Edit", "la-edit", get=f"{PATH}/{row.uuid}"),
                                 Action("Rules", "la-filter", href=f"{PATH}/{row.uuid}/filters"),
+                                *([Action("View pipeline run", "la-eye", get=f"/runs/{row.last_run_id}")]
+                                  if row.last_run_id else []),
                                 run_action(row),
                                 Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test", target="body"),
                                 toggle])})

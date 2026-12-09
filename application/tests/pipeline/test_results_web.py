@@ -43,7 +43,9 @@ def test_results_scoped_to_owner(web):
 def test_run_now_enqueues_job(web, queue):
     mailbox, _ = alice_with_result(web)
     reply = post(web, f"/mailboxes/{mailbox}/run", {})
-    assert reply.status_code == 204 and queue.sent == [("pipeline.run_mailbox", mailbox)]
+    assert reply.status_code == 200 and "ui-run" in reply.text
+    [(kind, run_id)] = queue.sent
+    assert kind == "pipeline.track" and run_id in reply.text
 
 
 def test_results_show_badges_and_the_admin_is_refused(web):

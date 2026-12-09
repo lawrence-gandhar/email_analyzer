@@ -101,3 +101,10 @@ def test_unknown_kind_raises():
 
 def test_build_provider_returns_the_imap_adapter():
     assert isinstance(build_provider("imap", CONN), ImapProvider)
+
+
+def test_find_returns_the_email_with_that_message_id_only():
+    box = FakeMailbox([FakeEmail(1, message_id="<a@x>"), FakeEmail(2, "Second", message_id="<b@x>")])
+    assert provider(box).find("<b@x>").subject == "Second"
+    assert provider(box).find("<none@x>") is None
+    assert provider(box).find("hash:abc") is None  # an email without a Message-ID cannot be searched for
