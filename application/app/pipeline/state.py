@@ -13,5 +13,6 @@ class EmailState(TypedDict, total=False):
     body: str
     sentiment: dict
     category: dict
+    summary: str
     failed: Annotated[bool, operator.or_]
     outcomes: Annotated[list[Outcome], collect]

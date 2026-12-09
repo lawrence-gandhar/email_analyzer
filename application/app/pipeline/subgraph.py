@@ -1,4 +1,4 @@
-"""The per-email subgraph: read, then sentiment and classification side by side."""
+"""The per-email subgraph: read, then sentiment, classification and summary side by side."""
 
 from collections.abc import Awaitable, Callable
 
@@ -6,21 +6,29 @@ from ai_kit.graph.isolated import isolated
 from ai_kit.llm.base import LanguageModel
 from langgraph.graph import END, START, StateGraph
 
-from app.pipeline.nodes import make_analyze_sentiment, make_classify_email, read_email
+from app.pipeline.nodes import (chunks, make_analyze_sentiment, make_classify_email, make_summarize_email,
+                                paragraph_count, read_email)
+from app.pipeline.progress import reporter
 from app.pipeline.state import EmailState
 
 
-BOXES = {"read_email": "read", "analyze_sentiment": "sentiment", "classify_email": "classify"}
-Trace = Callable[[str, str, str, str], Awaitable[None]]  # box, state, text, the email's subject
+BOXES = {"read_email": "read", "analyze_sentiment": "sentiment", "classify_email": "classify", "summarize_email": "summary"}
+# box, state, text, the email's subject; and for a progress line, (email, paragraphs done, paragraphs in all)
+Trace = Callable[..., Awaitable[None]]
 
 
 def _described(box: str, update: dict) -> str:
     """One plain sentence about what a box just did. Subjects and figures only, never the email's text."""
     if box == "read":
-        return f"Read {len(update.get('body', ''))} characters."
+        body = update.get("body", "")
+        parts = len(chunks(body))
+        return (f"Read {len(body)} characters: {paragraph_count(body)} paragraphs, "
+                f"to be sent in {parts} part{'s' if parts != 1 else ''}.")
     if box == "sentiment":
         found = update.get("sentiment", {})
         return f"{found.get('label', '?')} ({found.get('score', 0):+.2f})"
+    if box == "summary":
+        return f"Summary of {len(update.get('summary', ''))} characters."
     found = update.get("category", {})
     return f"{found.get('category', '?')} ({found.get('confidence', 0):.0%} sure)"
 
@@ -35,7 +43,15 @@ def traced(box: str, step, trace: Trace | None):
             return {}
         subject = state.get("subject") or (state.get("raw") or {}).get("subject") or state.get("item_id", "")
         await trace(box, "running", "", subject)
-        update = await step(state)
+
+        async def progress(done: int, total: int, text: str) -> None:
+            await trace(box, "progress", text, subject, progress=(state.get("item_id", subject), done, total))
+
+        token = reporter.set(progress)
+        try:
+            update = await step(state)
+        finally:
+            reporter.reset(token)
         if update.get("failed"):
             code = (update.get("outcomes") or [{}])[0].get("code", "failed")
             await trace(box, "failed", f"Failed ({code}).", subject)
@@ -49,12 +65,14 @@ def traced(box: str, step, trace: Trace | None):
 def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace | None = None):
     graph = StateGraph(EmailState)
     steps = {"read_email": read_email, "analyze_sentiment": make_analyze_sentiment(llm),
-             "classify_email": make_classify_email(llm, categories)}
+             "classify_email": make_classify_email(llm, categories), "summarize_email": make_summarize_email(llm)}
     for name, step in steps.items():
         graph.add_node(name, traced(BOXES[name], isolated(step, item_key="item_id"), trace))
     graph.add_edge(START, "read_email")
     graph.add_edge("read_email", "analyze_sentiment")
     graph.add_edge("read_email", "classify_email")
+    graph.add_edge("read_email", "summarize_email")
     graph.add_edge("analyze_sentiment", END)
     graph.add_edge("classify_email", END)
+    graph.add_edge("summarize_email", END)
     return graph.compile()

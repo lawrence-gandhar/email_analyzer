@@ -22,14 +22,28 @@ docker compose up --build
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
 
 **Analyze Now** on Results (and **Run now** on Mailboxes) opens a side panel that follows the run live: the pipeline
-drawn as boxes (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Store), what each is doing, and the
-full log. While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
+drawn as small boxes in a scrollable frame (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Summary,
+Store), what each is doing, and the full log, with how long each box took and the whole run (a box still working counts up). For a long email the Read
+box says how many paragraphs there are and each step shows how many are processed ("5 of 9 paragraphs"). When a run ends
+the Results and Mailboxes lists update by themselves; no page refresh is needed. While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
 when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
 **View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that
 email again (it is fetched from the mail server by its Message-ID).
 
+**Open** on a Results row shows a summary of the email, the reason for its sentiment and category, and the whole email
+text with the passages the AI quoted as support highlighted (one colour for the sentiment, one for the category). A quote
+the AI gave that is not in the email is listed apart, so wrong output is easy to spot. The whole text of every analyzed
+email is now stored in the `pipeline_result` table, with no length limit. A long email is not cut: it is sent to the
+model in parts of about 3,000 characters (whole paragraphs, long ones split at sentence ends), one part after another,
+and the answers are merged once every part has replied: the sentiment is the size-weighted average, the category is
+the one most of the email votes for, the quotes of all parts are kept, and the summary is written from the parts'
+summaries. If any part fails, that step fails for the email.
+Results stored before
+this change have no text; **Analyze again** fills it in.
+
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
-migration 0008 adds the `notification` table and 0009 the `pipeline_run` table.
+migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
+evidence columns of `pipeline_result`.
 
 How it works: [docs/architecture.md](docs/architecture.md).
 

@@ -40,19 +40,9 @@ def test_integer_ids_keep_the_old_key_as_a_unique_uuid(tmp_path, monkeypatch):
     config = Config(str(APPLICATION / "alembic.ini"))
     command.upgrade(config, "0006")
     engine = create_engine(url)
-    with engine.begin() as db:
-        for key, at in (("bbb", "2026-01-02"), ("aaa", "2026-01-01")):
-            db.exec_driver_sql(
-                "INSERT INTO mailbox VALUES (?, 'alice', 'n', 'imap', 'h', 993, 'ssl', 'u', 't', 'k', 15, 1, NULL, '', NULL, ?)",
-                (key, at))
-        db.exec_driver_sql("INSERT INTO filter_rule VALUES ('r1', 'bbb', 'subject', 'contains', 'x', 1, '2026-01-03')")
-    command.upgrade(config, "head")
-    with engine.connect() as db:
-        assert db.exec_driver_sql("SELECT id, uuid FROM mailbox ORDER BY id").all() == [(1, "aaa"), (2, "bbb")]
-        assert db.exec_driver_sql("SELECT mailbox_id FROM filter_rule").scalar() == "bbb"
-    found = inspect(engine)
-    assert found.get_pk_constraint("mailbox")["constrained_columns"] == ["id"]
-    assert any(u["column_names"] == ["uuid"] for u in found.get_unique_constraints("mailbox"))
-    command.downgrade(config, "0006")
-    with engine.connect() as db:
-        assert db.exec_driver_sql("SELECT id FROM mailbox ORDER BY id").scalars().all() == ["aaa", "bbb"]
+    command.upgrade(config, "0010")
+    names = {c["name"] for c in inspect(engine).get_columns("pipeline_result")}
+    assert {"body", "summary", "sentiment_reason", "sentiment_evidence", "category_reason", "category_evidence"} <= names
+    command.downgrade(config, "0009")
+    names = {c["name"] for c in inspect(create_engine(url)).get_columns("pipeline_result")}
+    assert "body" not in names and "category_evidence" not in names

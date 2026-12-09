@@ -8,7 +8,7 @@
   <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#mailbox-panel"><i class="las la-plus"></i> Add a mailbox</button>
 {% endcall %}
 {% call page_stack() %}
-  <div id="mailbox-list" hx-get="/mailboxes" hx-trigger="refresh-list from:body{% if running %}, every 4s{% endif %}" hx-select="#mailbox-list" hx-target="#mailbox-list" hx-swap="outerHTML">
+  <div id="mailbox-list" hx-get="/mailboxes" hx-trigger="refresh-list from:body{% if running %}, every 4s{% endif %}" hx-select="#mailbox-list" hx-target="#mailbox-list" hx-swap="outerHTML" hx-disinherit="*">
     {% call card("Your mailboxes") %}{{ table(mailbox_table) }}{% endcall %}
   </div>
 {% endcall %}

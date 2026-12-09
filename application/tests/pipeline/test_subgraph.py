@@ -19,16 +19,19 @@ def test_the_graph_has_exactly_the_planned_edges():
     edges = {(e.source, e.target) for e in build_email_subgraph(FakeLLM(), CATEGORIES).get_graph().edges}
     assert edges == {("__start__", "read_email"), ("read_email", "analyze_sentiment"),
                      ("read_email", "classify_email"), ("analyze_sentiment", "__end__"),
-                     ("classify_email", "__end__")}
+                     ("classify_email", "__end__"), ("read_email", "summarize_email"),
+                     ("summarize_email", "__end__")}
 
 
-def test_both_branches_run_after_read_and_each_asks_the_model_once():
+def test_all_three_branches_run_after_read_and_each_asks_the_model_once():
     llm = FakeLLM()
     result = invoke(llm)
     assert result["subject"] == "Refund" and result["body"] == "I want my money back"
-    assert result["sentiment"] == {"label": "negative", "score": -0.6}
-    assert result["category"] == {"category": "support", "confidence": 0.9}
-    assert llm.count() == 2 and llm.count("SentimentReply") == 1 and llm.count("CategoryReply") == 1
+    assert result["sentiment"] == {"label": "negative", "score": -0.6, "reason": "", "evidence": []}
+    assert result["category"] == {"category": "support", "confidence": 0.9, "reason": "", "evidence": []}
+    assert result["summary"] == "A short summary."
+    assert llm.count() == 3 and llm.count("SentimentReply") == 1 and llm.count("CategoryReply") == 1
+    assert llm.count("SummaryReply") == 1
     assert not result.get("failed") and not result.get("outcomes")
 
 
@@ -48,3 +51,9 @@ def test_both_branches_failing_gives_one_outcome_for_the_email():
 def test_an_empty_email_is_still_analyzed():
     result = invoke(FakeLLM(), {**RAW, "text": None, "subject": ""})
     assert result["subject"] == "(no subject)" and result["body"] == "" and not result.get("failed")
+
+
+def test_a_failing_summary_marks_the_email_failed_but_the_other_branches_finish():
+    result = invoke(FakeLLM(SummaryReply=failing("model_error")))
+    assert result["failed"] is True and "summary" not in result
+    assert result["sentiment"]["label"] == "negative" and result["category"]["category"] == "support"
