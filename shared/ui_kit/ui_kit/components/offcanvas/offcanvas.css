@@ -3,3 +3,6 @@
 .ui-offcanvas .offcanvas-body { padding: 0 1.5rem 1.5rem; }
 .ui-offcanvas__title:empty { display: none; }
 .ui-offcanvas__title { margin-right: auto; font-size: 1.125rem; }
+.ui-offcanvas__form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.ui-offcanvas__form .offcanvas-body { flex: 1 1 auto; overflow-y: auto; }
+.offcanvas-footer { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.75rem 1.5rem; border-top: 1px solid var(--ui-border); }

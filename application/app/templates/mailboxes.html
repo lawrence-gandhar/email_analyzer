@@ -4,10 +4,18 @@
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
 {% block content %}
-{{ page_header("Mailboxes", "Connect the mailboxes whose emails should be analyzed. The connection is tested before it is saved.") }}
+{% call page_header("Mailboxes", "Connect the mailboxes whose emails should be analyzed. The connection is tested before it is saved.") %}
+  <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#mailbox-panel"><i class="las la-plus"></i> Add a mailbox</button>
+{% endcall %}
 {% call page_stack() %}
-  {% set heading = "Add a mailbox" %}{% set problem = "" %}
-  {% include "mailbox_form.html" %}
   {% call card("Your mailboxes") %}{{ table(mailbox_table) }}{% endcall %}
 {% endcall %}
+<div class="offcanvas offcanvas-end ui-offcanvas ui-offcanvas--form" tabindex="-1" id="mailbox-panel" data-bs-backdrop="static" aria-labelledby="mailbox-panel-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title ui-offcanvas__title" id="mailbox-panel-title">Add a mailbox</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  {% set problem = "" %}
+  {% include "mailbox_form.html" %}
+</div>
 {% endblock %}

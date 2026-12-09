@@ -1,3 +1,4 @@
 .ui-form-section { margin: 1.25rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--ui-border); }
+.ui-form-section:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
 .ui-form-section__title { float: left; width: 100%; margin-bottom: 0.9rem; font-size: 1rem; font-weight: 600; }
 .ui-form-section__title + * { clear: left; }

@@ -102,14 +102,14 @@ class MailboxController(Controller):
             await service(request).add(await current_actor(request), **values(data))
         except Rejected as refusal:
             return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors), action=PATH,
-                        problem=refusal.errors.get("connection", ""), heading="Add a mailbox")
+                        problem=refusal.errors.get("connection", ""))
         return redirect(PATH)
 
     @get("/{mailbox_id:str}")
     async def edit(self, request: Request, mailbox_id: str) -> Template:
         row = await owned(request, mailbox_id)
         return app_page(request, "mailbox_edit.html", PATH, title=row.name, fields=form_fields(form_data(row),
-                        editing=True), action=f"{PATH}/{row.id}", problem="", heading="Edit mailbox")
+                        editing=True), action=f"{PATH}/{row.id}", problem="")
 
     @post("/{mailbox_id:str}", status_code=200)
     async def update(self, request: Request, mailbox_id: str, data: FormData) -> Response | Template:
@@ -119,7 +119,7 @@ class MailboxController(Controller):
         except Rejected as refusal:
             return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors, editing=True),
                         action=f"{PATH}/{mailbox_id}", problem=refusal.errors.get("connection", ""),
-                        heading="Edit mailbox")
+                        cancel_href=PATH)
         return redirect(PATH)
 
     @post("/{mailbox_id:str}/test", status_code=200)
