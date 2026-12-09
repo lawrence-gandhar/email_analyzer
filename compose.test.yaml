@@ -3,7 +3,7 @@
 # Adds a throwaway mail server (GreenMail) and a stub AI gateway, and points the app at them.
 x-test-env: &test-env
   ALLOWED_MAIL_HOSTS: greenmail
-  LLM_URL: http://stub-gateway:8080
+  LLM_URL: http://stub-gateway:8080/v1/chat/completions
   LLM_KEY: stub-key
   LLM_MODEL: stub
 
