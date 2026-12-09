@@ -19,7 +19,7 @@
   {% block shell %}
   {{ sidebar(nav or [], brand) }}
   <div class="ui-layout__body">
-    {{ topbar(title, actor_name, csrf_token) }}
+    {{ topbar(title, actor_name, csrf_token, notifications_url) }}
     <main class="ui-layout__content">{% block content %}{% endblock %}</main>
   </div>
   {% call offcanvas("panel", "", static=True) %}<div id="panel-body"></div>{% endcall %}

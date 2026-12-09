@@ -126,6 +126,7 @@ class Action:
     href: str = ""  # opens another page
     confirm: str = ""  # asked before posting
     new_tab: bool = False  # href opens in a new tab, safely
+    disabled: bool = False  # shown but cannot be pressed
 
 
 @dataclass(frozen=True)

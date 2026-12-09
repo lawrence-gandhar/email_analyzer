@@ -18,12 +18,13 @@ from app.mail_providers.base import build_provider
 from app.mailboxes.hosts import system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
+from app.notifications.repository import NotificationRepository
 from app.pipeline import jobs
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
-from app.wiring import PipelineSources, pipeline_categories, settings_defaults
+from app.wiring import PipelineSources, notifier, pipeline_categories, settings_defaults
 
 settings = load_settings()
 celery_app = create_celery_app(settings)
@@ -51,7 +52,7 @@ async def _service() -> AsyncIterator[PipelineService]:
         yield PipelineService(
             sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(lambda: _gateway(live)),
             pipeline_categories(live), max_concurrency=live.max_concurrency,
-            saver=lambda: open_checkpointer(database_url))
+            saver=lambda: open_checkpointer(database_url), notify=notifier(NotificationRepository(resources.sessions)))
     finally:
         await resources.close()
 

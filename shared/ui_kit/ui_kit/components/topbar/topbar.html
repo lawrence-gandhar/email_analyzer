@@ -1,13 +1,29 @@
-{% macro topbar(title, actor_name, csrf_token) %}
+{% macro bell_count(url, count, oob=False) %}
+<span id="bell-count" class="badge rounded-pill text-bg-danger ui-bell__count{% if not count %} d-none{% endif %}"
+      hx-get="{{ url }}/count" hx-trigger="every 30s" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>{{ count }}</span>
+{% endmacro %}
+
+{% macro topbar(title, actor_name, csrf_token, notifications_url="") %}
 <header class="ui-topbar">
   <span class="ui-topbar__title">{{ title }}</span>
   {% if actor_name %}
-  <form class="ui-topbar__user" method="post" action="/logout">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    <span class="ui-topbar__avatar" aria-hidden="true">{{ actor_name[:1] | upper }}</span>
-    <span>{{ actor_name }}</span>
-    <button class="btn btn-sm btn-light ui-button" type="submit"><i class="las la-sign-out-alt"></i>Log out</button>
-  </form>
+  <div class="ui-topbar__right">
+    {% if notifications_url %}
+    <div class="dropdown ui-bell">
+      <button class="btn btn-sm btn-light ui-bell__button" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+              aria-label="Notifications" hx-get="{{ notifications_url }}" hx-target="#bell-list" hx-trigger="click"><i class="las la-bell"></i></button>
+      <span id="bell-count" class="badge rounded-pill text-bg-danger ui-bell__count d-none"
+            hx-get="{{ notifications_url }}/count" hx-trigger="load, every 30s" hx-swap="outerHTML"></span>
+      <div class="dropdown-menu dropdown-menu-end ui-bell__menu"><div id="bell-list"></div></div>
+    </div>
+    {% endif %}
+    <form class="ui-topbar__user" method="post" action="/logout">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <span class="ui-topbar__avatar" aria-hidden="true">{{ actor_name[:1] | upper }}</span>
+      <span>{{ actor_name }}</span>
+      <button class="btn btn-sm btn-light ui-button" type="submit"><i class="las la-sign-out-alt"></i>Log out</button>
+    </form>
+  </div>
   {% endif %}
 </header>
 {% endmacro %}

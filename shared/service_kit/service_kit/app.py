@@ -70,6 +70,7 @@ class Product:
     menus: dict[str, str] = field(default_factory=dict)  # Admin group titles shown as dropdowns, with their icon
     staff_menus: dict[str, str] = field(default_factory=dict)  # staff group titles shown as dropdowns, with their icon
     # Keys and their limits for one attempt. The first is the account's own; the rest are shared.
+    notifications_url: str = ""  # when set, staff sessions get a notification bell that loads from here
     login_limits: Callable[[str, str], list[tuple[str, int]]] = by_address
 
 

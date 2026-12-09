@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
@@ -19,11 +19,13 @@ from app.pipeline.graph import build_parent_graph
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.subgraph import build_email_subgraph
+from app.runstate import RUNNING
 
 FETCH_LIMIT = 50
-RUNNING = "Running…"
 NO_RULES = "No filter rules are on, so nothing was read."
 RuleSet = Sequence[Any]
+# Tells a Staff member something: (username, title, text, tone).
+Notify = Callable[[str, str, str, str], Awaitable[None]]
 logger = logging.getLogger(__name__)
 
 
@@ -54,9 +56,11 @@ def _aware(moment: datetime) -> datetime:
 class PipelineService:
     def __init__(self, sources: MailboxSources, results: ResultRepository, provider_factory: Callable,
                  llm: LanguageModel, categories: list[str], *, max_concurrency: int = 2,
-                 saver: Callable[[], AbstractAsyncContextManager] = lambda: nullcontext(None)) -> None:
+                 saver: Callable[[], AbstractAsyncContextManager] = lambda: nullcontext(None),
+                 notify: Notify | None = None) -> None:
         self._sources, self._results, self._provider = sources, results, provider_factory
         self._llm, self._categories, self._concurrency, self._saver = llm, categories, max_concurrency, saver
+        self._notify = notify
 
     async def run_mailbox(self, mailbox_id: str) -> RunSummary:
         """Never raises for a mailbox or model problem: the outcome is written on the mailbox's `last_status`."""
@@ -71,14 +75,25 @@ class PipelineService:
             await self._sources.record(mailbox_id, last_status=NO_RULES, last_run_at=datetime.now(UTC))
             return summary
         await self._sources.record(mailbox_id, last_status=RUNNING, last_run_at=datetime.now(UTC))
+        problem = False
         try:
             status = await self._run(row, rules, summary)
         except ProviderError as error:
-            status = str(error)
+            status, problem = str(error), True
         except Exception as error:  # noqa: BLE001 - the job must end cleanly; the mailbox says what happened
-            status = f"The run failed ({failure_code(error, 'pipeline')}). It will be tried again."
+            status, problem = f"The run failed ({failure_code(error, 'pipeline')}). It will be tried again.", True
         await self._sources.record(mailbox_id, last_status=status, last_run_at=datetime.now(UTC))
+        await self._tell(row, status, "danger" if problem or summary.failed else "success")
         return summary
+
+    async def _tell(self, row, status: str, tone: str) -> None:
+        """A finished run is reported to the mailbox's owner; failing to say so never fails the run."""
+        if self._notify is None:
+            return
+        try:
+            await self._notify(row.owner_username, f"Run finished: {row.name}", status, tone)
+        except Exception:  # noqa: BLE001
+            logger.exception("could not store the notification for mailbox %s", row.uuid)
 
     async def _run(self, row, rules: RuleSet, summary: RunSummary) -> str:
         connection = await self._sources.connection(row)
