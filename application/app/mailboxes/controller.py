@@ -3,7 +3,7 @@
 from ai_kit.errors import Rejected
 from litestar import Controller, Request, Response, get, post
 from litestar.exceptions import NotFoundException
-from litestar.response import Template
+from litestar.response import Redirect, Template
 from service_kit.auth.guards import require
 from service_kit.web import FormData, app_page, page, redirect, refused
 from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
@@ -77,7 +77,7 @@ def table(rows: list[Mailbox]) -> Table:
             "username": row.username,
             "status": Badge("Active", "success") if row.is_active else Badge("Disabled", "danger"),
             "check": row.last_status or "Not tested",
-            "actions": Actions([Action("Edit", "la-edit", href=f"{PATH}/{row.uuid}"),
+            "actions": Actions([Action("Edit", "la-edit", get=f"{PATH}/{row.uuid}"),
                                 Action("Rules", "la-filter", href=f"{PATH}/{row.uuid}/filters"),
                                 Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", target="body"),
                                 Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test", target="body"),
@@ -85,6 +85,11 @@ def table(rows: list[Mailbox]) -> Table:
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
                                Column("check", "Last check"), Column("actions", "")], out,
                  "No mailboxes yet. Use Add a mailbox to connect your first one.")
+
+
+def redirect_to_list() -> Redirect:
+    """The edit form only exists inside the side panel; opened as a page it goes back to the list."""
+    return Redirect(PATH, status_code=303)
 
 
 async def owned(request: Request, mailbox_id: str) -> Mailbox:
@@ -114,10 +119,12 @@ class MailboxController(Controller):
         return redirect(PATH)
 
     @get("/{mailbox_id:str}")
-    async def edit(self, request: Request, mailbox_id: str) -> Template:
+    async def edit(self, request: Request, mailbox_id: str) -> Template | Redirect:
         row = await owned(request, mailbox_id)
-        return app_page(request, "mailbox_edit.html", PATH, title=row.name, fields=form_fields(form_data(row),
-                        editing=True), action=f"{PATH}/{row.uuid}", problem="")
+        if not request.headers.get("HX-Request"):
+            return redirect_to_list()
+        return page(request, "mailbox_edit_panel.html", title="Edit mailbox", fields=form_fields(form_data(row),
+                    editing=True), action=f"{PATH}/{row.uuid}", problem="")
 
     @post("/{mailbox_id:str}", status_code=200)
     async def update(self, request: Request, mailbox_id: str, data: FormData) -> Response | Template:
@@ -126,8 +133,7 @@ class MailboxController(Controller):
             await service(request).update(await current_actor(request), mailbox_id, **values(data))
         except Rejected as refusal:
             return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors, editing=True),
-                        action=f"{PATH}/{mailbox_id}", problem=refusal.errors.get("connection", ""),
-                        cancel_href=PATH)
+                        action=f"{PATH}/{mailbox_id}", problem=refusal.errors.get("connection", ""))
         return redirect(PATH)
 
     @post("/{mailbox_id:str}/test", status_code=200)

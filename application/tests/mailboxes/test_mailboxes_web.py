@@ -82,3 +82,15 @@ def test_disable_then_the_mailbox_shows_as_disabled(web):
     ident = mailbox_id(web)
     assert post(web, f"/mailboxes/{ident}/disable", {}).status_code == 204
     assert "Disabled" in web.get("/mailboxes").text
+
+
+def test_the_edit_form_is_a_panel_fragment_and_never_shows_the_secret(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/mailboxes", FORM)
+    ident = mailbox_id(web)
+    panel = web.get(f"/mailboxes/{ident}", headers={"HX-Request": "true"})
+    assert panel.status_code == 200 and "Support inbox" in panel.text and SECRET not in panel.text
+    assert 'hx-swap-oob="true"' in panel.text and "<html" not in panel.text and 'data-bs-dismiss="offcanvas"' in panel.text
+    opened_as_a_page = get(web, f"/mailboxes/{ident}")
+    assert opened_as_a_page.status_code == 303 and opened_as_a_page.headers["location"] == "/mailboxes"
