@@ -1,14 +1,14 @@
-{% from "card/card.html" import card %}
 {% from "form_section/form_section.html" import form_section %}
 {% from "form_field/form_field.html" import form_field %}
-<div id="staff-form">
-{% call card("Add Staff") %}
-<form class="p-3" hx-post="/staff" hx-target="#staff-form" hx-swap="outerHTML" hx-disabled-elt="find button">
-  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-  {% call form_section("New account") %}
-    {% for field in fields %}{{ form_field(field) }}{% endfor %}
-  {% endcall %}
-  <button class="btn btn-primary" type="submit">Add Staff</button>
+<form id="staff-form" class="ui-offcanvas__form" hx-post="/staff" hx-target="#staff-form" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  <div class="offcanvas-body">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% call form_section("New account") %}
+      {% for field in fields %}{{ form_field(field) }}{% endfor %}
+    {% endcall %}
+  </div>
+  <div class="offcanvas-footer">
+    <button type="button" class="btn btn-light" data-bs-dismiss="offcanvas">Cancel</button>
+    <button class="btn btn-primary" type="submit">Add Staff</button>
+  </div>
 </form>
-{% endcall %}
-</div>

@@ -4,9 +4,17 @@
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
 {% block content %}
-{{ page_header("Staff", "Staff sign in with the username and password you set here.") }}
+{% call page_header("Staff", "Staff sign in with the username and password you set here.") %}
+  <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#staff-panel"><i class="las la-plus"></i> Add Staff</button>
+{% endcall %}
 {% call page_stack() %}
-  {% include "staff_form.html" %}
   {% call card("Staff accounts") %}{{ table(staff_table) }}{% endcall %}
 {% endcall %}
+<div class="offcanvas offcanvas-end ui-offcanvas ui-offcanvas--form" tabindex="-1" id="staff-panel" data-bs-backdrop="static" aria-labelledby="staff-panel-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title ui-offcanvas__title" id="staff-panel-title">Add Staff</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  {% include "staff_form.html" %}
+</div>
 {% endblock %}

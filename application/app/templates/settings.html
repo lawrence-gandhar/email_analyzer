@@ -1,9 +1,25 @@
 {% extends "layout/layout.html" %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
 {% block content %}
-{{ page_header("Settings", "Where emails are sent to be analyzed, and how. Changes apply to the next run.") }}
-{% call page_stack() %}
-  {% include "settings_form.html" %}
+{% call page_header("Settings", "Where emails are sent to be analyzed, and how. Changes apply to the next run.") %}
+  <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#settings-panel"><i class="las la-edit"></i> Edit settings</button>
 {% endcall %}
+{% call page_stack() %}
+  {% call card("AI gateway and analysis") %}
+  <dl class="p-3 mb-0">
+    {% for label, value in summary %}
+    <div class="mb-3"><dt class="fw-semibold">{{ label }}</dt><dd class="mb-0">{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endcall %}
+{% endcall %}
+<div class="offcanvas offcanvas-end ui-offcanvas ui-offcanvas--form" tabindex="-1" id="settings-panel" data-bs-backdrop="static" aria-labelledby="settings-panel-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title ui-offcanvas__title" id="settings-panel-title">Edit settings</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  {% include "settings_form.html" %}
+</div>
 {% endblock %}
