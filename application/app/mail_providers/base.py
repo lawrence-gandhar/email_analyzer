@@ -1,4 +1,4 @@
-"""What every mail provider offers. IMAP today; Gmail and Microsoft 365 add an adapter each."""
+"""What every mail provider offers. IMAP and POP3 today; Gmail and Microsoft 365 add an adapter each."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -46,4 +46,8 @@ def build_provider(kind: str, connection: Connection) -> MailProvider:
         from app.mail_providers.imap import ImapProvider
 
         return ImapProvider(connection)
+    if kind == "pop3":
+        from app.mail_providers.pop3 import Pop3Provider
+
+        return Pop3Provider(connection)
     raise ProviderError(f"The mail provider '{kind}' is not supported yet.")

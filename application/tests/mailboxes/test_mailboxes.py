@@ -193,3 +193,16 @@ def test_test_updates_last_status(parts):
     with pytest.raises(Rejected):
         run(service.test(ALICE, row.id))
     assert run(service.get_for_staff(ALICE, row.id)).last_status == "Login failed. Check the username and password."
+
+
+def test_a_pop3_mailbox_is_tested_and_saved_as_pop3(parts):
+    service, providers, _, _ = parts
+    row = run(service.add(ALICE, **FORM | {"provider_kind": "pop3", "port": 995}))
+    assert row.provider_kind == "pop3" and providers.kinds == ["pop3"]
+
+
+def test_an_unknown_protocol_is_refused(parts):
+    service, providers, _, _ = parts
+    with pytest.raises(Rejected) as refused:
+        run(service.add(ALICE, **FORM | {"provider_kind": "smtp"}))
+    assert "provider_kind" in refused.value.errors and providers.tested == []

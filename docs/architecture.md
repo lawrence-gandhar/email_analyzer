@@ -13,7 +13,7 @@ application/app/
   filters/    Staff choose which subjects and senders are read
   pipeline/   LangGraph graphs, run service, queued job, results pages
   settings/   Admin: gateway address and key, concurrency, categories
-  mail_providers/   the provider seam (base.py, imap.py)
+  mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   wiring.py   hands mailbox and filter data to the pipeline
 ```
 
@@ -48,7 +48,7 @@ parent graph (one run of one mailbox)
 
 - Mailbox passwords and the gateway key are sealed with AES-GCM bound to their record, and never rendered,
   logged or audited. Another Staff member's mailbox or result is a 404.
-- IMAP is opened read-only and nothing is marked as read.
+- IMAP is opened read-only and nothing is marked as read. POP3 only retrieves; nothing is deleted from the server.
 - Mail hosts are checked against `ALLOWED_MAIL_HOSTS` and for private addresses before connecting. The check
   resolves the name once and the connection resolves it again, so a DNS-rebinding window remains; run the
   worker on a network that cannot reach internal services if that matters.
@@ -56,6 +56,9 @@ parent graph (one run of one mailbox)
   as holding mail content.
 - IMAP UIDs are only meaningful while the mailbox's `UIDVALIDITY` is unchanged. If a server resets it, the
   stored `last_uid` can skip or repeat mail; repeats are harmless (message ids are de-duplicated).
+- POP3 has no UIDs, so `last_uid` is the message's number in the maildrop. If another mail program deletes mail
+  from the server, numbers shift: a maildrop smaller than `last_uid` is re-read from the newest messages, but a
+  partial shift can skip new mail. IMAP is the better choice when the provider offers it.
 
 ## Adding Gmail or Microsoft 365
 
