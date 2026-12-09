@@ -34,6 +34,12 @@ def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_
     ]
 
 
+def summary(fields: list[Field], data: dict[str, str], key_unreadable: bool) -> list[tuple[str, str]]:
+    """What the page shows while the form is closed: each setting's label and its current value."""
+    shown = {"llm_key": "Cannot be read. Edit the settings and enter it again." if key_unreadable else data.get("llm_key")}
+    return [(field.label, shown.get(field.name, data.get(field.name)) or "Not set") for field in fields]
+
+
 class SettingsController(Controller):
     path = PATH
     guards = [require(MANAGE, "settings")]
@@ -41,7 +47,9 @@ class SettingsController(Controller):
     @get()
     async def index(self, request: Request) -> Template:
         data, unreadable = await service(request).draft()
-        return app_page(request, "settings.html", PATH, title="Settings", fields=form_fields(data, None, unreadable))
+        fields = form_fields(data, None, unreadable)
+        return app_page(request, "settings.html", PATH, title="Settings", fields=fields,
+                        summary=summary(fields, data, unreadable))
 
     @post(status_code=200)
     async def save(self, request: Request, data: FormData) -> Response | Template:

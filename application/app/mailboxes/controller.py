@@ -84,7 +84,7 @@ def table(rows: list[Mailbox]) -> Table:
                                 toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
                                Column("check", "Last check"), Column("actions", "")], out,
-                 "No mailboxes yet. Add your first one above.")
+                 "No mailboxes yet. Use Add a mailbox to connect your first one.")
 
 
 async def owned(request: Request, mailbox_id: str) -> Mailbox:

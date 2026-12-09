@@ -48,7 +48,7 @@ class StaffController(Controller):
                          "status": Badge("Active", "success") if staff.is_active else Badge("Disabled", "danger"),
                          "actions": Actions([action])})
         table = Table("staff", [Column("username", "Username"), Column("name", "Name"), Column("status", "Status"),
-                                Column("actions", "")], rows, "No Staff yet. Add the first one above.")
+                                Column("actions", "")], rows, "No Staff yet. Use Add Staff to create the first one.")
         return app_page(request, "staff.html", PATH, title="Staff", staff_table=table, fields=form_fields())
 
     @post(status_code=200)
