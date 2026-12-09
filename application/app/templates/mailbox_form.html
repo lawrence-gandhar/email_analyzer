@@ -1,0 +1,15 @@
+{% from "card/card.html" import card %}
+{% from "form_section/form_section.html" import form_section %}
+{% from "form_field/form_field.html" import form_field %}
+<div id="mailbox-form">
+{% call card(heading) %}
+<form class="p-3" hx-post="{{ action }}" hx-target="#mailbox-form" hx-swap="outerHTML" hx-disabled-elt="find button">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+  {% if problem %}<div class="alert alert-danger" role="alert"><i class="las la-exclamation-triangle"></i> {{ problem }}</div>{% endif %}
+  {% call form_section("Connection") %}
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% endcall %}
+  <button class="btn btn-primary" type="submit">Test and save</button>
+</form>
+{% endcall %}
+</div>

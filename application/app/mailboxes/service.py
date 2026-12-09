@@ -1,0 +1,127 @@
+"""Staff add, edit, test and switch off their own mailboxes."""
+
+import asyncio
+import re
+from collections.abc import Callable, Sequence
+
+from ai_kit.errors import Rejected
+from service_kit.audit.service import AuditService
+from service_kit.columns import new_id, now
+from service_kit.crypto import Sealed, SecretCipher
+from service_kit.permissions import Actor
+
+from app.mail_providers.base import Connection, MailProvider, ProviderError, build_provider
+from app.mailboxes.hosts import Resolver, check_host
+from app.mailboxes.models import Mailbox
+from app.mailboxes.repository import MailboxRepository
+
+SECURITY = ("ssl", "starttls", "none")
+HOSTNAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
+CONNECTION_WORKS = "Connection works."
+ProviderFactory = Callable[[str, Connection], MailProvider]
+
+
+def _staff(actor: Actor) -> str:
+    if not actor.staff or actor.is_admin:
+        raise PermissionError("Only Staff use mailboxes")
+    return actor.name
+
+
+class MailboxService:
+    def __init__(self, repository: MailboxRepository, cipher: SecretCipher, audit: AuditService, *,
+                 resolve: Resolver, provider_factory: ProviderFactory = build_provider,
+                 allowed_hosts: Sequence[str] = ()) -> None:
+        self._repository, self._cipher, self._audit = repository, cipher, audit
+        self._provider, self._resolve, self._allowed = provider_factory, resolve, allowed_hosts
+
+    async def list_for_staff(self, actor: Actor) -> list[Mailbox]:
+        return await self._repository.all_owned(_staff(actor))
+
+    async def get_for_staff(self, actor: Actor, mailbox_id: str) -> Mailbox:
+        row = await self._repository.owned(_staff(actor), mailbox_id)
+        if row is None:
+            raise LookupError(mailbox_id)
+        return row
+
+    async def open_secret(self, row: Mailbox) -> str:
+        """Only for connecting: the pipeline and the connection test."""
+        return self._cipher.decrypt(Sealed(row.secret_token, row.secret_key_id), context=row.id)
+
+    async def connection_for(self, row: Mailbox) -> Connection:
+        return Connection(row.host, row.port, row.security, row.username, await self.open_secret(row))
+
+    async def add(self, actor: Actor, *, name: str, host: str, port: int, security: str, username: str,
+                  secret: str, interval_minutes: int = 15) -> Mailbox:
+        owner = _staff(actor)
+        values = await self._validated(name, host, port, security, username, secret, interval_minutes, need_secret=True)
+        await self._check_connection(Connection(values["host"], values["port"], values["security"],
+                                                values["username"], secret))
+        row = Mailbox(id=new_id(), owner_username=owner, provider_kind="imap", **values)
+        sealed = self._cipher.encrypt(secret, context=row.id)
+        row.secret_token, row.secret_key_id = sealed.token, sealed.key_id
+        await self._repository.add(row)
+        await self._audit.record(actor.name, "mailbox.added", row.name, "success", {"host": row.host})
+        return row
+
+    async def update(self, actor: Actor, mailbox_id: str, *, name: str, host: str, port: int, security: str,
+                     username: str, secret: str = "", interval_minutes: int = 15) -> Mailbox:
+        """An empty secret keeps the stored one. The connection is tested before anything changes."""
+        row = await self.get_for_staff(actor, mailbox_id)
+        values = await self._validated(name, host, port, security, username, secret, interval_minutes,
+                                       need_secret=False)
+        effective = secret or await self.open_secret(row)
+        await self._check_connection(Connection(values["host"], values["port"], values["security"],
+                                                values["username"], effective))
+        if secret:
+            sealed = self._cipher.encrypt(secret, context=row.id)
+            values |= {"secret_token": sealed.token, "secret_key_id": sealed.key_id}
+        await self._repository.change(Mailbox, row.id, **values)
+        await self._audit.record(actor.name, "mailbox.updated", values["name"], "success", {"host": values["host"]})
+        return await self.get_for_staff(actor, mailbox_id)
+
+    async def set_active(self, actor: Actor, mailbox_id: str, active: bool) -> None:
+        row = await self.get_for_staff(actor, mailbox_id)
+        await self._repository.change(Mailbox, row.id, is_active=active)
+        await self._audit.record(actor.name, "mailbox.enabled" if active else "mailbox.disabled", row.name, "success")
+
+    async def test(self, actor: Actor, mailbox_id: str) -> None:
+        """Try the saved connection and record the outcome on the mailbox."""
+        row = await self.get_for_staff(actor, mailbox_id)
+        try:
+            await self._check_connection(await self.connection_for(row))
+        except Rejected as refusal:
+            await self._repository.change(Mailbox, row.id, last_status=refusal.errors["connection"])
+            raise
+        await self._repository.change(Mailbox, row.id, last_status=CONNECTION_WORKS)
+
+    async def _check_connection(self, connection: Connection) -> None:
+        try:
+            await asyncio.to_thread(self._provider("imap", connection).test_connection)
+        except ProviderError as error:
+            raise Rejected("connection_failed", {"connection": str(error)}) from None
+
+    async def _validated(self, name: str, host: str, port: int, security: str, username: str, secret: str,
+                         interval_minutes: int, *, need_secret: bool) -> dict:
+        name, host, username = name.strip(), host.strip(), username.strip()
+        errors: dict[str, str] = {}
+        if not name or len(name) > 100:
+            errors["name"] = "Enter a name of up to 100 characters."
+        if not host or not HOSTNAME.fullmatch(host):
+            errors["host"] = "Enter the mail server's host name, for example imap.example.com."
+        if not isinstance(port, int) or not 1 <= port <= 65535:
+            errors["port"] = "Enter a port from 1 to 65535."
+        if security not in SECURITY:
+            errors["security"] = "Choose SSL, STARTTLS or none."
+        if not username or len(username) > 254:
+            errors["username"] = "Enter the mailbox username."
+        if (need_secret and not secret) or len(secret) > 1000:
+            errors["secret"] = "Enter the mailbox password."
+        if not isinstance(interval_minutes, int) or not 1 <= interval_minutes <= 1440:
+            errors["interval_minutes"] = "Enter a number of minutes from 1 to 1440."
+        if "host" not in errors and (reason := await check_host(host, port if "port" not in errors else 993,
+                                                                 self._allowed, self._resolve)):
+            errors["host"] = reason
+        if errors:
+            raise Rejected("invalid", errors)
+        return dict(name=name, host=host, port=port, security=security, username=username,
+                    interval_minutes=interval_minutes)

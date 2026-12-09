@@ -1,0 +1,13 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% block content %}
+{{ page_header("Mailboxes", "Connect the mailboxes whose emails should be analyzed. The connection is tested before it is saved.") }}
+{% call page_stack() %}
+  {% set heading = "Add a mailbox" %}{% set problem = "" %}
+  {% include "mailbox_form.html" %}
+  {% call card("Your mailboxes") %}{{ table(mailbox_table) }}{% endcall %}
+{% endcall %}
+{% endblock %}

@@ -8,6 +8,7 @@ from service_kit.db import Base
 from sqlalchemy import create_engine
 
 from app.main import create_app
+from tests.fakes import PUBLIC, FakeProviders, resolver
 
 ADMIN_USERNAME = "admin"
 ADMIN_PASSWORD = "correct-horse-battery"
@@ -41,12 +42,17 @@ async def ok() -> None:
 
 
 @pytest.fixture
-def web(settings):
+def providers():
+    return FakeProviders()
+
+
+@pytest.fixture
+def web(settings, providers):
     """The application on an empty SQLite database, with in-memory sessions and login limits."""
     engine = create_engine(settings.database_url.get_secret_value().replace("+aiosqlite", ""))
     Base.metadata.create_all(engine)
     app = create_app(settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
-                     health_checks={"database": ok, "redis": ok})
+                     health_checks={"database": ok, "redis": ok}, provider_factory=providers, resolve=resolver(PUBLIC))
     with TestClient(app) as client:
         client.db_url = str(engine.url)
         yield client

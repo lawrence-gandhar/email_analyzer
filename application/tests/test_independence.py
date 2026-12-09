@@ -9,7 +9,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "application" / "app"
 FEATURES = ("accounts", "mailboxes", "filters", "pipeline")
-ALLOWED_APP_IMPORTS = {"mail_providers"}
+# mail_providers is the provider seam; auth is the app-wide sign-in plumbing every feature uses.
+ALLOWED_APP_IMPORTS = {"mail_providers", "auth"}
 
 
 def imported_names(path: Path) -> list[str]:
@@ -29,7 +30,7 @@ def test_kit_never_imports_the_application(kit):
 
 
 @pytest.mark.parametrize("feature", FEATURES)
-def test_feature_imports_only_itself_and_mail_providers(feature):
+def test_feature_imports_only_itself_and_the_shared_app_modules(feature):
     for path in (APP / feature).rglob("*.py") if (APP / feature).exists() else []:
         for name in imported_names(path):
             if name.startswith("app."):

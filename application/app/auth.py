@@ -1,9 +1,12 @@
 """One sign-in for the Admin and for Staff, and what Staff may do."""
 
 from service_kit.auth.service import Authenticator, EnvAdminAuthenticator
+from litestar import Request
 from service_kit.permissions import Actor
 
 STAFF_ALLOWED = frozenset({"view_dashboard", "use_mailboxes", "use_results"})
+# Staff's own work: the Admin has no mailboxes or results of their own, so is refused too.
+STAFF_ONLY = frozenset({"use_mailboxes", "use_results"})
 
 
 class StaffAdminAuthenticator:
@@ -26,10 +29,17 @@ class StaffAdminAuthenticator:
 class RoleChecker:
     """The Admin may do anything; Staff only what is listed; anyone else nothing."""
 
-    def __init__(self, staff_allowed: frozenset[str]) -> None:
-        self._staff_allowed = staff_allowed
+    def __init__(self, staff_allowed: frozenset[str], staff_only: frozenset[str] = STAFF_ONLY) -> None:
+        self._staff_allowed, self._staff_only = staff_allowed, staff_only
 
     def allows(self, actor: Actor | None, permission: str, target: str) -> bool:
         if actor is None:
             return False
+        if permission in self._staff_only:
+            return actor.staff and not actor.is_admin
         return actor.is_admin or (actor.staff and permission in self._staff_allowed)
+
+
+async def current_actor(request: Request) -> Actor:
+    """Who this session belongs to; the guards have already checked they may be here."""
+    return await request.app.state.authenticator.actor_for(request.session["user"])

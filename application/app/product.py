@@ -8,10 +8,14 @@ AUDIT_ACTIONS = {
     "staff.added": "Added a Staff account",
     "staff.enabled": "Enabled a Staff account",
     "staff.disabled": "Disabled a Staff account",
+    "mailbox.added": "Added a mailbox",
+    "mailbox.updated": "Changed a mailbox",
+    "mailbox.enabled": "Enabled a mailbox",
+    "mailbox.disabled": "Disabled a mailbox",
 }
 
 
-def build_product(extra_staff_navigation: tuple = (), extra_actions: dict | None = None) -> Product:
+def build_product() -> Product:
     return Product(
         brand=Brand("Email Analyzer", "Mailbox intelligence", "la-envelope-open-text"),
         cookie_prefix="app",
@@ -20,8 +24,8 @@ def build_product(extra_staff_navigation: tuple = (), extra_actions: dict | None
             ("Staff", "/staff", "la-users", "Administration"),
             ("Audit log", "/audit", "la-history", "Administration"),
         ),
-        staff_navigation=(("Dashboard", "/", "la-th-large", ""), *extra_staff_navigation),
-        audit_actions=AUDIT_ACTIONS | (extra_actions or {}),
+        staff_navigation=(("Dashboard", "/", "la-th-large", ""), ("Mailboxes", "/mailboxes", "la-inbox", "")),
+        audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",
                         "Your mailboxes", "Sentiment and category",
                         "Mailbox passwords are encrypted before they are stored.",

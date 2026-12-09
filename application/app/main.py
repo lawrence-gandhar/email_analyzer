@@ -3,10 +3,14 @@
 import logging
 from pathlib import Path
 
+import base64
+from collections.abc import Callable
+
 from litestar import Litestar
 from service_kit.app import build_resources, create_web_app
 from service_kit.auth.limiter import LoginLimiter
 from service_kit.auth.service import EnvAdminAuthenticator
+from service_kit.crypto import AesGcmCipher
 from service_kit.logs import configure_logging
 
 from app.accounts.authenticator import StaffAuthenticator
@@ -16,6 +20,11 @@ from app.accounts.service import StaffService
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
+from app.mail_providers.base import build_provider
+from app.mailboxes.controller import MailboxController
+from app.mailboxes.hosts import Resolver, system_resolver
+from app.mailboxes.repository import MailboxRepository
+from app.mailboxes.service import MailboxService
 from app.product import build_product
 
 APP_DIR = Path(__file__).parent
@@ -28,13 +37,20 @@ def create_app(
     stores: dict | None = None,
     limiter: LoginLimiter | None = None,
     health_checks: dict | None = None,
+    provider_factory: Callable = build_provider,
+    resolve: Resolver = system_resolver,
 ) -> Litestar:
     resources = build_resources(settings)
     staff_repository = StaffRepository(resources.sessions)
     admin = EnvAdminAuthenticator(settings.admin_username, settings.admin_password.get_secret_value())
+    key_id = settings.encryption_key_id
+    cipher = AesGcmCipher({key_id: base64.b64decode(settings.encryption_key.get_secret_value())}, key_id)
     state = {
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
+        "mailbox_service": MailboxService(
+            MailboxRepository(resources.sessions), cipher, resources.audit, provider_factory=provider_factory,
+            resolve=resolve, allowed_hosts=settings.allowed_mail_host_list),
     }
     return create_web_app(
         settings, resources, build_product(),
@@ -42,7 +58,7 @@ def create_app(
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
-        handlers=[dashboard, StaffController],
+        handlers=[dashboard, StaffController, MailboxController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

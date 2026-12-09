@@ -3,5 +3,6 @@ from service_kit.db import Base
 from service_kit.migrations import run_migrations
 
 from app.accounts import models as account_models  # noqa: F401
+from app.mailboxes import models as mailbox_models  # noqa: F401
 
 run_migrations(Base.metadata)

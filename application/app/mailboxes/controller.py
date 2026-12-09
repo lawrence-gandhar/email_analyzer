@@ -1,0 +1,144 @@
+"""The Staff pages for mailboxes. Someone else's mailbox is a 404, never a 403, so its existence is not revealed."""
+
+from ai_kit.errors import Rejected
+from litestar import Controller, Request, Response, get, post
+from litestar.exceptions import NotFoundException
+from litestar.response import Template
+from service_kit.auth.guards import require
+from service_kit.web import FormData, app_page, page, redirect, refused
+from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
+
+from app.auth import current_actor
+from app.mailboxes.models import Mailbox
+from app.mailboxes.service import CONNECTION_WORKS, MailboxService
+
+PATH = "/mailboxes"
+USE = "use_mailboxes"
+SECURITY_OPTIONS = (("ssl", "SSL/TLS (usually port 993)"), ("starttls", "STARTTLS (usually port 143)"),
+                    ("none", "None (not encrypted)"))
+
+
+def service(request: Request) -> MailboxService:
+    return request.app.state.mailbox_service
+
+
+def to_int(value: str, default: int = 0) -> int:
+    try:
+        return int(str(value).strip())
+    except ValueError:
+        return default
+
+
+def values(data: dict[str, str]) -> dict:
+    return dict(name=data.get("name", ""), host=data.get("host", ""), port=to_int(data.get("port", "")),
+                security=data.get("security", ""), username=data.get("username", ""),
+                secret=data.get("secret", ""), interval_minutes=to_int(data.get("interval_minutes", "15")))
+
+
+def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | None = None, *,
+                editing: bool = False) -> list[Field]:
+    data, errors = data or {"port": "993", "security": "ssl", "interval_minutes": "15"}, errors or {}
+    return [
+        Field("name", "Name", value=data.get("name", ""), required=True, error=errors.get("name", "")),
+        Field("host", "Mail server", value=data.get("host", ""), required=True, placeholder="imap.example.com",
+              error=errors.get("host", "")),
+        Field("port", "Port", "number", value=data.get("port", ""), required=True, error=errors.get("port", "")),
+        Field("security", "Security", "select", value=data.get("security", "ssl"), options=SECURITY_OPTIONS,
+              error=errors.get("security", "")),
+        Field("username", "Username", value=data.get("username", ""), required=True, autocomplete="off",
+              error=errors.get("username", "")),
+        Field("secret", "Password", "password", required=not editing, autocomplete="new-password",
+              error=errors.get("secret", ""),
+              help="Leave empty to keep the current password." if editing else "Stored encrypted; never shown again."),
+        Field("interval_minutes", "Check every (minutes)", "number", value=data.get("interval_minutes", "15"),
+              error=errors.get("interval_minutes", "")),
+    ]
+
+
+def form_data(row: Mailbox) -> dict[str, str]:
+    return {"name": row.name, "host": row.host, "port": str(row.port), "security": row.security,
+            "username": row.username, "interval_minutes": str(row.interval_minutes)}
+
+
+def table(rows: list[Mailbox]) -> Table:
+    out = []
+    for row in rows:
+        toggle = Action("Disable" if row.is_active else "Enable", "la-toggle-on" if row.is_active else "la-toggle-off",
+                        post=f"{PATH}/{row.id}/{'disable' if row.is_active else 'enable'}", target="body")
+        out.append({
+            "name": Stacked(row.name, f"{row.host}:{row.port}"), "username": row.username,
+            "status": Badge("Active", "success") if row.is_active else Badge("Disabled", "danger"),
+            "check": row.last_status or "Not tested",
+            "actions": Actions([Action("Edit", "la-edit", href=f"{PATH}/{row.id}"),
+                                Action("Test connection", "la-plug", post=f"{PATH}/{row.id}/test", target="body"),
+                                toggle])})
+    return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
+                               Column("check", "Last check"), Column("actions", "")], out,
+                 "No mailboxes yet. Add your first one above.")
+
+
+async def owned(request: Request, mailbox_id: str) -> Mailbox:
+    try:
+        return await service(request).get_for_staff(await current_actor(request), mailbox_id)
+    except LookupError:
+        raise NotFoundException() from None
+
+
+class MailboxController(Controller):
+    path = PATH
+    guards = [require(USE, "mailboxes")]
+
+    @get()
+    async def index(self, request: Request) -> Template:
+        rows = await service(request).list_for_staff(await current_actor(request))
+        return app_page(request, "mailboxes.html", PATH, title="Mailboxes", fields=form_fields(),
+                        mailbox_table=table(rows), action=PATH)
+
+    @post(status_code=200)
+    async def add(self, request: Request, data: FormData) -> Response | Template:
+        try:
+            await service(request).add(await current_actor(request), **values(data))
+        except Rejected as refusal:
+            return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors), action=PATH,
+                        problem=refusal.errors.get("connection", ""), heading="Add a mailbox")
+        return redirect(PATH)
+
+    @get("/{mailbox_id:str}")
+    async def edit(self, request: Request, mailbox_id: str) -> Template:
+        row = await owned(request, mailbox_id)
+        return app_page(request, "mailbox_edit.html", PATH, title=row.name, fields=form_fields(form_data(row),
+                        editing=True), action=f"{PATH}/{row.id}", problem="", heading="Edit mailbox")
+
+    @post("/{mailbox_id:str}", status_code=200)
+    async def update(self, request: Request, mailbox_id: str, data: FormData) -> Response | Template:
+        await owned(request, mailbox_id)
+        try:
+            await service(request).update(await current_actor(request), mailbox_id, **values(data))
+        except Rejected as refusal:
+            return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors, editing=True),
+                        action=f"{PATH}/{mailbox_id}", problem=refusal.errors.get("connection", ""),
+                        heading="Edit mailbox")
+        return redirect(PATH)
+
+    @post("/{mailbox_id:str}/test", status_code=200)
+    async def check(self, request: Request, mailbox_id: str) -> Response | Template:
+        await owned(request, mailbox_id)
+        try:
+            await service(request).test(await current_actor(request), mailbox_id)
+        except Rejected as refusal:
+            return refused(request, refusal.errors["connection"])
+        response = page(request, "messages.html", messages=[(CONNECTION_WORKS, "success")])
+        response.headers["HX-Reswap"] = "none"
+        return response
+
+    @post("/{mailbox_id:str}/disable", status_code=200)
+    async def disable(self, request: Request, mailbox_id: str) -> Response:
+        await owned(request, mailbox_id)
+        await service(request).set_active(await current_actor(request), mailbox_id, False)
+        return redirect(PATH)
+
+    @post("/{mailbox_id:str}/enable", status_code=200)
+    async def enable(self, request: Request, mailbox_id: str) -> Response:
+        await owned(request, mailbox_id)
+        await service(request).set_active(await current_actor(request), mailbox_id, True)
+        return redirect(PATH)
