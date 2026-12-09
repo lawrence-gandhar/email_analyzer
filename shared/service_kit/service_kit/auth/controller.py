@@ -62,7 +62,8 @@ async def log_in(
         await state.limiter.release(key)
     await record(actor.name, "success")
     await rotate_session(request, state.session_config)
-    request.set_session({"user": actor.session_id or actor.name, "staff": actor.staff})
+    request.set_session({"user": actor.session_id or actor.name, "staff": actor.staff,
+                         "name": actor.display_name or actor.name})
     return Redirect(next_path or "/", status_code=303)
 
 

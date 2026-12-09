@@ -32,6 +32,13 @@ def test_staff_menu_has_no_admin_entries(web):
     assert 'href="/staff"' not in page and 'href="/audit"' not in page
 
 
+def test_the_top_bar_shows_the_staff_members_name_not_the_session_key(web):
+    add_staff(web)
+    sign_in(web, "sam", STAFF_PASSWORD)
+    page = web.get("/").text
+    assert "<span>Sam</span>" in page and 'ui-topbar__avatar" aria-hidden="true">S<' in page
+
+
 @pytest.mark.parametrize("path", ["/staff", "/audit"])
 def test_staff_gets_403_on_admin_pages(web, path):
     add_staff(web)
