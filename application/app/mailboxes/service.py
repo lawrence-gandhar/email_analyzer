@@ -46,7 +46,7 @@ class MailboxService:
 
     async def open_secret(self, row: Mailbox) -> str:
         """Only for connecting: the pipeline and the connection test."""
-        return self._cipher.decrypt(Sealed(row.secret_token, row.secret_key_id), context=row.id)
+        return self._cipher.decrypt(Sealed(row.secret_token, row.secret_key_id), context=row.uuid)
 
     async def connection_for(self, row: Mailbox) -> Connection:
         return Connection(row.host, row.port, row.security, row.username, await self.open_secret(row))
@@ -58,8 +58,8 @@ class MailboxService:
                                        need_secret=True)
         await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
                                                                values["username"], secret))
-        row = Mailbox(id=new_id(), owner_username=owner, **values)
-        sealed = self._cipher.encrypt(secret, context=row.id)
+        row = Mailbox(uuid=new_id(), owner_username=owner, **values)
+        sealed = self._cipher.encrypt(secret, context=row.uuid)
         row.secret_token, row.secret_key_id = sealed.token, sealed.key_id
         await self._repository.add(row)
         await self._audit.record(actor.name, "mailbox.added", row.name, "success", {"host": row.host})
@@ -76,15 +76,15 @@ class MailboxService:
         await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
                                                                values["username"], effective))
         if secret:
-            sealed = self._cipher.encrypt(secret, context=row.id)
+            sealed = self._cipher.encrypt(secret, context=row.uuid)
             values |= {"secret_token": sealed.token, "secret_key_id": sealed.key_id}
-        await self._repository.change(Mailbox, row.id, **values)
+        await self._repository.change(Mailbox, row.uuid, **values)
         await self._audit.record(actor.name, "mailbox.updated", values["name"], "success", {"host": values["host"]})
         return await self.get_for_staff(actor, mailbox_id)
 
     async def set_active(self, actor: Actor, mailbox_id: str, active: bool) -> None:
         row = await self.get_for_staff(actor, mailbox_id)
-        await self._repository.change(Mailbox, row.id, is_active=active)
+        await self._repository.change(Mailbox, row.uuid, is_active=active)
         await self._audit.record(actor.name, "mailbox.enabled" if active else "mailbox.disabled", row.name, "success")
 
     async def test(self, actor: Actor, mailbox_id: str) -> None:
@@ -93,9 +93,9 @@ class MailboxService:
         try:
             await self._check_connection(row.provider_kind, await self.connection_for(row))
         except Rejected as refusal:
-            await self._repository.change(Mailbox, row.id, last_status=refusal.errors["connection"])
+            await self._repository.change(Mailbox, row.uuid, last_status=refusal.errors["connection"])
             raise
-        await self._repository.change(Mailbox, row.id, last_status=CONNECTION_WORKS)
+        await self._repository.change(Mailbox, row.uuid, last_status=CONNECTION_WORKS)
 
     async def _check_connection(self, kind: str, connection: Connection) -> None:
         try:

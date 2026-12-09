@@ -40,7 +40,7 @@ def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | Non
 def table(mailbox_id: str, rules: list[FilterRule]) -> Table:
     rows = []
     for rule in rules:
-        base = f"{address(mailbox_id)}/{rule.id}"
+        base = f"{address(mailbox_id)}/{rule.uuid}"
         rows.append({"field": rule.field.title(), "match": rule.match, "value": rule.value,
                      "status": Badge("On", "success") if rule.is_enabled else Badge("Off", "neutral"),
                      "actions": Actions([

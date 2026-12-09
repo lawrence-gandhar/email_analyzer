@@ -68,7 +68,7 @@ def test_a_sealed_secret_only_opens_for_its_own_mailbox(parts):
     service, _, _, cipher = parts
     first, second = run(service.add(ALICE, **FORM)), run(service.add(ALICE, **{**FORM, "name": "Other"}))
     with pytest.raises(DecryptionError):
-        cipher.decrypt(Sealed(first.secret_token, first.secret_key_id), context=second.id)
+        cipher.decrypt(Sealed(first.secret_token, first.secret_key_id), context=second.uuid)
 
 
 def test_the_connection_is_tested_with_what_was_typed_before_saving(parts):
@@ -130,28 +130,28 @@ def test_only_staff_add_mailboxes(parts):
 def test_staff_never_reach_each_others_mailboxes(parts):
     service, *_ = parts
     row = run(service.add(ALICE, **FORM))
-    assert run(service.get_for_staff(ALICE, row.id)).id == row.id
+    assert run(service.get_for_staff(ALICE, row.uuid)).uuid == row.uuid
     with pytest.raises(LookupError):
-        run(service.get_for_staff(BOB, row.id))
+        run(service.get_for_staff(BOB, row.uuid))
     with pytest.raises(LookupError):
-        run(service.set_active(BOB, row.id, False))
-    assert run(service.list_for_staff(BOB)) == [] and [m.id for m in run(service.list_for_staff(ALICE))] == [row.id]
+        run(service.set_active(BOB, row.uuid, False))
+    assert run(service.list_for_staff(BOB)) == [] and [m.uuid for m in run(service.list_for_staff(ALICE))] == [row.uuid]
 
 
 def test_an_empty_secret_on_edit_keeps_the_stored_one_and_retests_with_it(parts):
     service, providers, _, _ = parts
     row = run(service.add(ALICE, **FORM))
-    run(service.update(ALICE, row.id, **{**FORM, "name": "Renamed", "secret": ""}))
+    run(service.update(ALICE, row.uuid, **{**FORM, "name": "Renamed", "secret": ""}))
     assert providers.tested[-1].secret == SECRET
-    assert run(service.open_secret(run(service.get_for_staff(ALICE, row.id)))) == SECRET
-    assert run(service.get_for_staff(ALICE, row.id)).name == "Renamed"
+    assert run(service.open_secret(run(service.get_for_staff(ALICE, row.uuid)))) == SECRET
+    assert run(service.get_for_staff(ALICE, row.uuid)).name == "Renamed"
 
 
 def test_a_new_secret_on_edit_replaces_the_old(parts):
     service, _, _, _ = parts
     row = run(service.add(ALICE, **FORM))
-    run(service.update(ALICE, row.id, **{**FORM, "secret": "brand-new-secret"}))
-    assert run(service.open_secret(run(service.get_for_staff(ALICE, row.id)))) == "brand-new-secret"
+    run(service.update(ALICE, row.uuid, **{**FORM, "secret": "brand-new-secret"}))
+    assert run(service.open_secret(run(service.get_for_staff(ALICE, row.uuid)))) == "brand-new-secret"
 
 
 def test_a_failed_test_on_edit_changes_nothing(parts):
@@ -159,15 +159,15 @@ def test_a_failed_test_on_edit_changes_nothing(parts):
     row = run(service.add(ALICE, **FORM))
     providers.fail = "Could not reach the mail server or open the inbox."
     with pytest.raises(Rejected):
-        run(service.update(ALICE, row.id, **{**FORM, "name": "Renamed"}))
-    assert run(service.get_for_staff(ALICE, row.id)).name == "Support inbox"
+        run(service.update(ALICE, row.uuid, **{**FORM, "name": "Renamed"}))
+    assert run(service.get_for_staff(ALICE, row.uuid)).name == "Support inbox"
 
 
 def test_audit_records_changes_without_the_secret(tmp_path):
     service, _, url, _, engine = build(tmp_path)
     audit = AuditService(SqlAuditRepository(create_engine_and_sessions(url.replace("sqlite:", "sqlite+aiosqlite:"))[1]))
     row = run(service.add(ALICE, **FORM))
-    run(service.set_active(ALICE, row.id, False))
+    run(service.set_active(ALICE, row.uuid, False))
     events = run(audit.recent(10))
     assert {(e.actor, e.action) for e in events} == {("alice", "mailbox.added"), ("alice", "mailbox.disabled")}
     assert SECRET not in str([e.detail for e in events]) and SECRET not in str([e.target for e in events])
@@ -187,12 +187,12 @@ def test_the_secret_never_reaches_the_logs(parts, caplog):
 def test_test_updates_last_status(parts):
     service, providers, _, _ = parts
     row = run(service.add(ALICE, **FORM))
-    run(service.test(ALICE, row.id))
-    assert run(service.get_for_staff(ALICE, row.id)).last_status == "Connection works."
+    run(service.test(ALICE, row.uuid))
+    assert run(service.get_for_staff(ALICE, row.uuid)).last_status == "Connection works."
     providers.fail = "Login failed. Check the username and password."
     with pytest.raises(Rejected):
-        run(service.test(ALICE, row.id))
-    assert run(service.get_for_staff(ALICE, row.id)).last_status == "Login failed. Check the username and password."
+        run(service.test(ALICE, row.uuid))
+    assert run(service.get_for_staff(ALICE, row.uuid)).last_status == "Login failed. Check the username and password."
 
 
 def test_a_pop3_mailbox_is_tested_and_saved_as_pop3(parts):

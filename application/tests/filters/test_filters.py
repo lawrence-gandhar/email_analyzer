@@ -29,7 +29,7 @@ class Owns:
     async def __call__(self, actor: Actor, mailbox_id: str):
         if mailbox_id not in self._owned.get(actor.name, set()):
             raise LookupError(mailbox_id)
-        return type("Box", (), {"id": mailbox_id, "name": "Box"})()
+        return type("Box", (), {"uuid": mailbox_id, "name": "Box"})()
 
 
 def run(coro):
@@ -54,7 +54,7 @@ def test_adding_a_rule_stores_it_trimmed_and_it_is_enabled(parts):
     service, repository = parts
     rule = run(service.add(ALICE, "m1", "subject", "contains", "  Invoice  "))
     assert (rule.field, rule.match, rule.value, rule.is_enabled) == ("subject", "contains", "Invoice", True)
-    assert [r.id for r in run(repository.enabled_rules("m1"))] == [rule.id]
+    assert [r.uuid for r in run(repository.enabled_rules("m1"))] == [rule.uuid]
 
 
 def test_a_domain_rule_is_normalised(parts):
@@ -78,7 +78,7 @@ def test_only_the_owner_changes_rules(parts):
     rule = run(service.add(ALICE, "m1", "subject", "contains", "x"))
     mallory = Actor("mallory", session_id="sm", staff=True)
     for call in (lambda: service.add(mallory, "m1", "subject", "contains", "y"),
-                 lambda: service.remove(mallory, "m1", rule.id), lambda: service.toggle(mallory, "m1", rule.id),
+                 lambda: service.remove(mallory, "m1", rule.uuid), lambda: service.toggle(mallory, "m1", rule.uuid),
                  lambda: service.rules(mallory, "m1")):
         with pytest.raises(LookupError):
             run(call())
@@ -89,18 +89,18 @@ def test_a_rule_cannot_be_removed_through_another_mailbox(parts):
     service._owns = Owns({"alice": {"m1", "m2"}})
     rule = run(service.add(ALICE, "m1", "subject", "contains", "x"))
     with pytest.raises(LookupError):
-        run(service.remove(ALICE, "m2", rule.id))
+        run(service.remove(ALICE, "m2", rule.uuid))
     assert len(run(service.rules(ALICE, "m1"))) == 1
 
 
 def test_toggle_and_remove(parts):
     service, repository = parts
     rule = run(service.add(ALICE, "m1", "subject", "contains", "x"))
-    run(service.toggle(ALICE, "m1", rule.id))
+    run(service.toggle(ALICE, "m1", rule.uuid))
     assert run(repository.enabled_rules("m1")) == []
-    run(service.toggle(ALICE, "m1", rule.id))
+    run(service.toggle(ALICE, "m1", rule.uuid))
     assert len(run(repository.enabled_rules("m1"))) == 1
-    run(service.remove(ALICE, "m1", rule.id))
+    run(service.remove(ALICE, "m1", rule.uuid))
     assert run(repository.rules_for("m1")) == []
 
 

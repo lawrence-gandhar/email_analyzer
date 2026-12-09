@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from service_kit.columns import created, new_id, primary_id
+from service_kit.columns import created, new_id, primary_id, reference_id
 from service_kit.db import Base
 from sqlalchemy import Boolean, DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -11,7 +11,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 class Staff(Base):
     __tablename__ = "staff"
 
-    id: Mapped[str] = primary_id()
+    id: Mapped[int] = primary_id()
+    uuid: Mapped[str] = reference_id()
     username: Mapped[str] = mapped_column(Text, unique=True)
     display_name: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str] = mapped_column(Text)

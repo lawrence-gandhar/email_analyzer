@@ -12,5 +12,5 @@ class FilterRepository(Repository):
                                order=FilterRule.created_at)
 
     async def in_mailbox(self, mailbox_id: str, rule_id: str) -> FilterRule | None:
-        found = await self.find(FilterRule, FilterRule.id == rule_id, FilterRule.mailbox_id == mailbox_id)
+        found = await self.find(FilterRule, FilterRule.uuid == rule_id, FilterRule.mailbox_id == mailbox_id)
         return found[0] if found else None
