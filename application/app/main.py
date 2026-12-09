@@ -20,6 +20,9 @@ from app.accounts.service import StaffService
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
+from app.filters.controller import FilterController
+from app.filters.repository import FilterRepository
+from app.filters.service import FilterService
 from app.mail_providers.base import build_provider
 from app.mailboxes.controller import MailboxController
 from app.mailboxes.hosts import Resolver, system_resolver
@@ -45,12 +48,16 @@ def create_app(
     admin = EnvAdminAuthenticator(settings.admin_username, settings.admin_password.get_secret_value())
     key_id = settings.encryption_key_id
     cipher = AesGcmCipher({key_id: base64.b64decode(settings.encryption_key.get_secret_value())}, key_id)
+    mailboxes = MailboxService(
+        MailboxRepository(resources.sessions), cipher, resources.audit, provider_factory=provider_factory,
+        resolve=resolve, allowed_hosts=settings.allowed_mail_host_list)
     state = {
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
-        "mailbox_service": MailboxService(
-            MailboxRepository(resources.sessions), cipher, resources.audit, provider_factory=provider_factory,
-            resolve=resolve, allowed_hosts=settings.allowed_mail_host_list),
+        "mailbox_service": mailboxes,
+        # The filters package never imports mailboxes: it is handed the ownership check.
+        "filter_service": FilterService(FilterRepository(resources.sessions), resources.audit,
+                                        mailboxes.get_for_staff),
     }
     return create_web_app(
         settings, resources, build_product(),
@@ -58,7 +65,7 @@ def create_app(
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
-        handlers=[dashboard, StaffController, MailboxController],
+        handlers=[dashboard, StaffController, MailboxController, FilterController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

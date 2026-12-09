@@ -21,6 +21,7 @@ def upgraded(tmp_path, monkeypatch):
 
 def test_every_model_table_exists_with_its_columns(upgraded):
     import app.accounts.models  # noqa: F401  registers tables
+    import app.filters.models  # noqa: F401
     import app.mailboxes.models  # noqa: F401
     from service_kit.audit import models  # noqa: F401
 

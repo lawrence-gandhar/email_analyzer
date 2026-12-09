@@ -1,0 +1,14 @@
+{% from "card/card.html" import card %}
+{% from "form_section/form_section.html" import form_section %}
+{% from "form_field/form_field.html" import form_field %}
+<div id="filter-form">
+{% call card("Add a rule") %}
+<form class="p-3" hx-post="{{ action }}" hx-target="#filter-form" hx-swap="outerHTML" hx-disabled-elt="find button">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+  {% call form_section("Read an email when") %}
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% endcall %}
+  <button class="btn btn-primary" type="submit">Add rule</button>
+</form>
+{% endcall %}
+</div>
