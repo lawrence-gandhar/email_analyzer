@@ -4,9 +4,18 @@
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
 {% block content %}
-{% call page_header("Rules for " ~ mailbox.name, "An email is read when any rule that is on matches it.") %}<a class="btn btn-light" href="/mailboxes">Back to mailboxes</a>{% endcall %}
+{% call page_header("Rules for " ~ mailbox.name, "An email is read when any rule that is on matches it.") %}
+  <a class="btn btn-light" href="/mailboxes">Back to mailboxes</a>
+  <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#filter-panel"><i class="las la-plus"></i> Add a rule</button>
+{% endcall %}
 {% call page_stack() %}
-  {% include "filter_form.html" %}
   {% call card("Rules") %}{{ table(rule_table) }}{% endcall %}
 {% endcall %}
+<div class="offcanvas offcanvas-end ui-offcanvas ui-offcanvas--form" tabindex="-1" id="filter-panel" data-bs-backdrop="static" aria-labelledby="filter-panel-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title ui-offcanvas__title" id="filter-panel-title">Add a rule</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  {% include "filter_form.html" %}
+</div>
 {% endblock %}
