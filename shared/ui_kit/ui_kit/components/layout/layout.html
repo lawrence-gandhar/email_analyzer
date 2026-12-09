@@ -22,7 +22,7 @@
     {{ topbar(title, actor_name, csrf_token) }}
     <main class="ui-layout__content">{% block content %}{% endblock %}</main>
   </div>
-  {% call offcanvas("panel", "") %}<div id="panel-body"></div>{% endcall %}
+  {% call offcanvas("panel", "", static=True) %}<div id="panel-body"></div>{% endcall %}
   {% endblock %}
   {% call toast_area() %}{% if notice %}{{ toast(notice) }}{% endif %}{% endcall %}
   <script src="/static/vendor/bootstrap/js/bootstrap.bundle.min.js" defer></script>
