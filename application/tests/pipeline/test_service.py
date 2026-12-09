@@ -153,3 +153,68 @@ def test_a_result_keeps_the_whole_text_the_summary_and_the_evidence(sessions):
     assert row.body and row.summary == "Wants a refund."
     assert row.sentiment_reason == "Angry." and json.loads(row.sentiment_evidence) == ["money back"]
     assert row.category_reason == "Refund." and json.loads(row.category_evidence) == ["refund"]
+
+
+# -- a chain: each mail is analyzed for what it newly says, and the same words once -----------------------------
+
+def chain_mail(uid: int, text: str):
+    from dataclasses import replace
+
+    return replace(mail(uid), text=text)
+
+
+def stored(sessions) -> list[PipelineResult]:
+    async def go():
+        async with sessions() as s:
+            return list(await s.scalars(select(PipelineResult).order_by(PipelineResult.id)))
+    return run(go())
+
+
+def test_a_reply_sends_the_model_only_what_its_sender_newly_wrote(sessions):
+    first = "Please send the refund for order 77."
+    second = f"Sent it today.\n\nOn Mon, Bob <b@x.com> wrote:\n> {first}\n"
+    llm = FakeLLM()
+    run(service(sessions, FakeSources(), FetchingProvider([chain_mail(1, first), chain_mail(2, second)]), llm)
+        .run_mailbox("m1"))
+    assert all("refund for order 77" not in user for name, _, user in llm.calls if "Sent it today" in user)
+    one, two = stored(sessions)
+    assert two.body == "Sent it today." and "refund for order 77" in two.quoted and one.quoted == ""
+
+
+def test_the_same_words_under_another_message_id_reuse_the_earlier_results(sessions):
+    llm = FakeLLM()
+    sources = FakeSources()
+    svc = service(sessions, sources, FetchingProvider([chain_mail(1, "Refund me today.")]), llm)
+    run(svc.run_mailbox("m1"))
+    asked = llm.count()
+    svc2 = service(sessions, sources, FetchingProvider([chain_mail(2, "refund  me TODAY.")]), llm)
+    sources.mailbox.last_uid = None
+    run(svc2.run_mailbox("m1"))
+    assert llm.count() == asked  # no new model call
+    first, second = stored(sessions)
+    assert second.message_id != first.message_id and second.status == "done"
+    assert (second.summary, second.sentiment_label, second.category) == (first.summary, first.sentiment_label, first.category)
+    assert second.sentiment_score == first.sentiment_score and second.body_hash == first.body_hash != ""
+
+
+def test_a_failed_result_is_never_reused(sessions):
+    from tests.pipeline.fakes import failing
+
+    sources = FakeSources()
+    bad = FakeLLM(SentimentReply=failing("model_error"))
+    run(service(sessions, sources, FetchingProvider([chain_mail(1, "Refund me today.")]), bad).run_mailbox("m1"))
+    good = FakeLLM()
+    sources.mailbox.last_uid = None
+    run(service(sessions, sources, FetchingProvider([chain_mail(2, "Refund me today.")]), good).run_mailbox("m1"))
+    assert good.count() > 0
+
+
+def test_analyze_again_asks_the_model_even_for_text_it_has_seen(sessions):
+    sources = FakeSources()
+    llm = FakeLLM()
+    provider = FetchingProvider([chain_mail(1, "Refund me today.")])
+    svc = service(sessions, sources, provider, llm)
+    run(svc.run_mailbox("m1"))
+    asked = llm.count()
+    run(svc.analyze_one("m1", "", "<1@x>"))
+    assert llm.count() == asked * 2

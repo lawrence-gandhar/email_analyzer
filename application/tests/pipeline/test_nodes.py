@@ -8,7 +8,9 @@ import pytest
 from ai_kit.llm.base import ModelError
 from ai_kit.llm.gateway import GatewayClient
 
-from app.pipeline.nodes import chunks, make_analyze_sentiment, make_classify_email, make_summarize_email, read_email
+from app.pipeline.nodes import (chunks, make_analyze_sentiment, make_classify_email, make_read_email,
+                                make_summarize_email, read_email)
+from app.pipeline.quotes import fingerprint
 from tests.pipeline.fakes import FakeLLM
 
 CATEGORIES = ["support", "sales", "billing", "spam", "other"]
@@ -35,7 +37,7 @@ def gateway(content: str) -> GatewayClient:
 
 def test_read_email_prefers_plain_text():
     update = run(read_email({"raw": raw(text="the text", html="<p>the html</p>")}))
-    assert update == {"subject": "Hello", "body": "the text"}
+    assert update == {"subject": "Hello", "body": "the text", "quoted": "", "body_hash": fingerprint("the text")}
 
 
 def test_read_email_strips_html_when_there_is_no_text():
@@ -50,12 +52,13 @@ def test_read_email_keeps_the_whole_body():
 
 
 def test_read_email_copes_with_no_body_at_all():
-    assert run(read_email({"raw": raw(text=None, html=None)})) == {"subject": "Hello", "body": ""}
+    assert run(read_email({"raw": raw(text=None, html=None)})) == {"subject": "Hello", "body": "", "quoted": "",
+                                                                   "body_hash": ""}
 
 
 def test_read_email_copes_with_an_empty_subject_and_whitespace():
     update = run(read_email({"raw": raw(subject="  ", text="  a \n\n\n\n b  ")}))
-    assert update == {"subject": "(no subject)", "body": "a\n\nb"}
+    assert (update["subject"], update["body"]) == ("(no subject)", "a\n\nb")
 
 
 def test_read_email_never_asks_a_model():
@@ -63,6 +66,54 @@ def test_read_email_never_asks_a_model():
     import inspect
 
     assert list(inspect.signature(read_email).parameters) == ["state"]
+
+
+def test_read_email_sets_the_earlier_messages_of_a_reply_aside():
+    text = "I will pay today.\n\nOn Mon, Bob <b@x.com> wrote:\n> Please pay the invoice.\n"
+    update = run(read_email({"raw": raw(text=text)}))
+    assert update["body"] == "I will pay today."
+    assert "Please pay the invoice." in update["quoted"] and "Please pay" not in update["body"]
+
+
+def test_read_email_removes_html_blockquotes_and_keeps_them_as_quoted():
+    html = "<p>Agreed.</p><blockquote><p>Do you agree?</p></blockquote>"
+    update = run(read_email({"raw": raw(text=None, html=html)}))
+    assert update["body"] == "Agreed." and "Do you agree?" in update["quoted"]
+
+
+def test_read_email_reads_a_mail_that_is_all_quotes_in_full():
+    update = run(read_email({"raw": raw(text=None, html="<blockquote>only old words</blockquote>")}))
+    assert "only old words" in update["body"] and update["quoted"] == ""
+
+
+def test_read_email_with_a_lookup_hands_back_what_is_already_known():
+    seen = []
+    stored = {"sentiment": {"label": "positive", "score": 0.5}, "category": {}, "summary": "s"}
+
+    async def lookup(body_hash):
+        seen.append(body_hash)
+        return stored
+
+    update = run(make_read_email(lookup)({"raw": raw(text="same words")}))
+    assert update["reused"] == stored and seen == [fingerprint("same words")]
+
+
+def test_read_email_with_a_lookup_that_finds_nothing_has_nothing_to_reuse():
+    async def lookup(body_hash):
+        return None
+
+    assert "reused" not in run(make_read_email(lookup)({"raw": raw()}))
+
+
+def test_the_ai_steps_use_reused_results_and_never_ask_the_model():
+    llm = FakeLLM()
+    reused = {"sentiment": {"label": "positive", "score": 0.5, "reason": "r", "evidence": []},
+              "category": {"category": "sales", "confidence": 0.7, "reason": "r", "evidence": []}, "summary": "kept"}
+    state = {**STATE, "reused": reused}
+    assert run(make_analyze_sentiment(llm)(state)) == {"sentiment": reused["sentiment"]}
+    assert run(make_classify_email(llm, CATEGORIES)(state)) == {"category": reused["category"]}
+    assert run(make_summarize_email(llm)(state)) == {"summary": "kept"}
+    assert llm.count() == 0
 
 
 # -- analyze_sentiment -------------------------------------------------------------------------------------

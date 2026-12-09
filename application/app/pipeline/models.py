@@ -4,13 +4,14 @@ from datetime import datetime
 
 from service_kit.columns import created, owner, primary_id, reference_id
 from service_kit.db import Base
-from sqlalchemy import DateTime, Float, Text, UniqueConstraint
+from sqlalchemy import DateTime, Float, Index, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
 class PipelineResult(Base):
     __tablename__ = "pipeline_result"
-    __table_args__ = (UniqueConstraint("mailbox_id", "message_id", name="uq_pipeline_result_message"),)
+    __table_args__ = (UniqueConstraint("mailbox_id", "message_id", name="uq_pipeline_result_message"),
+                      Index("ix_pipeline_result_body_hash", "mailbox_id", "body_hash"))
 
     id: Mapped[int] = primary_id()
     uuid: Mapped[str] = reference_id()
@@ -31,5 +32,7 @@ class PipelineResult(Base):
     sentiment_evidence: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of quotes from the body
     category_reason: Mapped[str] = mapped_column(Text, default="")
     category_evidence: Mapped[str] = mapped_column(Text, default="[]")
+    quoted: Mapped[str] = mapped_column(Text, default="")  # earlier messages the mail carried, not analyzed again
+    body_hash: Mapped[str] = mapped_column(Text, default="")  # names the new text, so the same words are analyzed once
     run_id: Mapped[str | None] = mapped_column(Text, nullable=True)  # the run that produced it, to View
     created_at: Mapped[datetime] = created()

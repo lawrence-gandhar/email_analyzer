@@ -46,3 +46,18 @@ def test_integer_ids_keep_the_old_key_as_a_unique_uuid(tmp_path, monkeypatch):
     command.downgrade(config, "0009")
     names = {c["name"] for c in inspect(create_engine(url)).get_columns("pipeline_result")}
     assert "body" not in names and "category_evidence" not in names
+
+
+def test_result_quoted_history_columns_come_and_go(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path}/quoted.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(APPLICATION / "alembic.ini"))
+    command.upgrade(config, "0011")
+    inspector = inspect(create_engine(url))
+    assert {"quoted", "body_hash"} <= {c["name"] for c in inspector.get_columns("pipeline_result")}
+    assert any(i["column_names"] == ["mailbox_id", "body_hash"] for i in inspector.get_indexes("pipeline_result"))
+    command.downgrade(config, "0010")
+    inspector = inspect(create_engine(url))
+    assert not {"quoted", "body_hash"} & {c["name"] for c in inspector.get_columns("pipeline_result")}
+    assert not inspector.get_indexes("pipeline_result") or all(
+        i["name"] != "ix_pipeline_result_body_hash" for i in inspector.get_indexes("pipeline_result"))

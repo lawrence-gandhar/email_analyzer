@@ -155,7 +155,7 @@ class PipelineService:
                 await self._end(run_id, "failed", "The email is no longer on the mail server.")
                 return
             await log("fetch", "done", f"Found “{mail.subject or '(no subject)'}”.")
-            records = await self._analyze(row.uuid, [mail], log, run_id, total=1)
+            records = await self._analyze(row.uuid, [mail], log, run_id, total=1, reuse=False)  # asked for: a real run
             stage = "store"
             await log("store", "running", "Replacing the stored result.")
             await self._results.replace([self._row(row.uuid, record, run_id) for record in records])
@@ -208,11 +208,16 @@ class PipelineService:
                 f"{summary.failed} failed, {summary.skipped} already known.")
 
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
-                       total: int = 0) -> list[dict]:
+                       total: int = 0, reuse: bool = True) -> list[dict]:
         async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
             await log(box, state, text, subject, total=total, progress=progress)
 
-        subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None)
+        async def lookup(body_hash: str) -> dict | None:
+            found = await self._results.find_by_hash(mailbox_id, body_hash)
+            return self._reusable(found) if found else None
+
+        subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None,
+                                        lookup if reuse else None)
         async with self._saver() as saver:
             graph = build_parent_graph(subgraph, lambda: [asdict(mail) for mail in emails], saver)
             config = run_config(f"mailbox-{mailbox_id}-{uuid4().hex}", self._concurrency)
@@ -237,6 +242,15 @@ class PipelineService:
             await self._end(run_id, "failed", reason)
 
     @staticmethod
+    def _reusable(row: PipelineResult) -> dict:
+        """What a stored result says, in the shape the AI steps produce, for the same text arriving again."""
+        return {"sentiment": {"label": row.sentiment_label, "score": row.sentiment_score,
+                              "reason": row.sentiment_reason, "evidence": json.loads(row.sentiment_evidence or "[]")},
+                "category": {"category": row.category, "confidence": row.confidence, "reason": row.category_reason,
+                             "evidence": json.loads(row.category_evidence or "[]")},
+                "summary": row.summary}
+
+    @staticmethod
     def _row(mailbox_id: str, record: dict, run_id: str = "") -> PipelineResult:
         sentiment, category = record.get("sentiment") or {}, record.get("category") or {}
         return PipelineResult(
@@ -244,7 +258,8 @@ class PipelineService:
             sender=record["sender"], received_at=record.get("date"), sentiment_label=sentiment.get("label", ""),
             sentiment_score=sentiment.get("score"), category=category.get("category", ""),
             confidence=category.get("confidence"), status=record["status"], failure_code=record["code"],
-            run_id=run_id or None, body=record.get("body", ""), summary=record.get("summary", ""),
+            run_id=run_id or None, body=record.get("body", ""), quoted=record.get("quoted", ""),
+            body_hash=record.get("body_hash", ""), summary=record.get("summary", ""),
             sentiment_reason=sentiment.get("reason", ""), sentiment_evidence=json.dumps(sentiment.get("evidence") or []),
             category_reason=category.get("reason", ""), category_evidence=json.dumps(category.get("evidence") or []))
 

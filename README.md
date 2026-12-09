@@ -41,9 +41,18 @@ summaries. If any part fails, that step fails for the email.
 Results stored before
 this change have no text; **Analyze again** fills it in.
 
+**Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
+The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
+and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
+in a collapsed "Earlier messages in this thread" section, so nothing is hidden. Answers typed between quoted lines
+stay. This is a heuristic: an unusual quote format may slip through (it is then analyzed as before, not lost), and if
+nothing new is left the whole text is analyzed. The same words arriving under another Message-ID (a forward, a copy)
+are not analyzed again either: the finished result for that text in the same mailbox is reused, and the Read box says
+so. **Analyze again** always does a real run. Results stored before this change keep their quotes until analyzed again.
+
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
-evidence columns of `pipeline_result`.
+evidence columns of `pipeline_result`, and 0011 its `quoted` and `body_hash` columns.
 
 How it works: [docs/architecture.md](docs/architecture.md).
 
