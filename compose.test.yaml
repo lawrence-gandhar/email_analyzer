@@ -1,0 +1,29 @@
+# End-to-end check only. Use together with the main file:
+#   docker compose -f compose.yaml -f compose.test.yaml up -d --build
+# Adds a throwaway mail server (GreenMail) and a stub AI gateway, and points the app at them.
+x-test-env: &test-env
+  ALLOWED_MAIL_HOSTS: greenmail
+  LLM_URL: http://stub-gateway:8080
+  LLM_KEY: stub-key
+  LLM_MODEL: stub
+
+services:
+  greenmail:
+    image: greenmail/standalone:2.1.2
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=reader:readerpw@example.com
+    ports:
+      - "127.0.0.1:3025:3025"
+
+  stub-gateway:
+    image: python:3.12-slim
+    command: ["python", "/stub_gateway.py"]
+    volumes:
+      - ./scripts/e2e/stub_gateway.py:/stub_gateway.py:ro
+
+  web:
+    environment: *test-env
+  worker:
+    environment: *test-env

@@ -1,0 +1,35 @@
+"""A stand-in for the AI gateway, for the end-to-end check only. Answers by looking at the prompt."""
+
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def _send(self, status: int, body: dict) -> None:
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self._send(200, {"data": [{"id": "stub"}]})
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        name = body["response_format"]["json_schema"]["name"]
+        text = " ".join(m["content"] for m in body["messages"])
+        if "BOOM" in text and name == "SentimentReply":
+            return self._send(500, {})
+        if name == "SentimentReply":
+            reply = {"label": "negative" if "refund" in text.lower() else "positive", "score": -0.6}
+        else:
+            reply = {"category": "billing" if "invoice" in text.lower() else "support", "confidence": 0.9}
+        self._send(200, {"choices": [{"message": {"content": json.dumps(reply)}}]})
+
+
+HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

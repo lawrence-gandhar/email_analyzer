@@ -21,6 +21,17 @@ uv venv --python 3.12 .venv
 .venv/bin/pytest shared application/tests
 ```
 
+### End-to-end check
+
+Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends three emails, and
+checks that Run now produces results (one analyzed, one failed, one skipped by the rule):
+
+```bash
+docker compose -f compose.yaml -f compose.test.yaml up -d --build
+.venv/bin/python scripts/e2e/check.py
+docker compose -f compose.yaml -f compose.test.yaml down -v   # also deletes this project's database volume
+```
+
 ## Git workflow
 
 See [.claude/skills/git-workflow/SKILL.md](.claude/skills/git-workflow/SKILL.md): linear history, a branch per change, fast-forward merges only.
