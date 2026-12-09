@@ -1,0 +1,116 @@
+"""The Admin's settings: the AI gateway, how many emails are analyzed at once, and the categories.
+
+Until something is saved the values come from the environment. The key is held only as a sealed token; it is
+opened to be used and to show its last four characters, and is never audited, logged or put in an error."""
+
+import re
+from dataclasses import dataclass
+
+from ai_kit.errors import Rejected
+from service_kit.audit.service import AuditService
+from service_kit.crypto import DecryptionError, Sealed, SecretCipher
+
+from app.settings.models import AppSetting
+from app.settings.repository import SettingsRepository
+
+FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories")
+KEY_FIELD = "llm_key"
+MASK = "•••• "
+TARGET = "settings"
+URL = re.compile(r"https?://[^\s/]+\S*", re.I)
+
+
+@dataclass(frozen=True)
+class Live:
+    """The settings in force. `keys_unreadable` is set when the stored key cannot be opened with the current key."""
+
+    url: str
+    key: str
+    model: str
+    max_concurrency: int
+    categories: list[str]
+    keys_unreadable: bool = False
+
+
+def context(name: str) -> str:
+    return f"setting:{name}"
+
+
+def normalise_categories(raw: str) -> list[str]:
+    return list(dict.fromkeys(item.strip().lower() for item in raw.split(",") if item.strip()))
+
+
+def validate(form: dict[str, str]) -> dict[str, str]:
+    """The cleaned form, or Rejected with a message per field. An empty key means keep the stored one."""
+    errors: dict[str, str] = {}
+    clean = {"llm_url": form.get("llm_url", "").strip(), "llm_key": form.get("llm_key", "").strip(),
+             "llm_model": form.get("llm_model", "").strip()}
+    if clean["llm_url"] and not URL.fullmatch(clean["llm_url"]):
+        errors["llm_url"] = "Enter a web address starting with http:// or https://."
+    try:
+        number = int(form.get("max_concurrency", "").strip())
+    except ValueError:
+        number = 0
+    if not 1 <= number <= 32:
+        errors["max_concurrency"] = "Enter a number from 1 to 32."
+    clean["max_concurrency"] = str(number)
+    categories = normalise_categories(form.get("categories", ""))
+    if not categories:
+        errors["categories"] = "Enter at least one category, separated by commas."
+    clean["categories"] = ",".join(categories)
+    if errors:
+        raise Rejected(errors=errors)
+    return clean
+
+
+class SettingsService:
+    def __init__(self, repository: SettingsRepository, cipher: SecretCipher, audit: AuditService,
+                 defaults: dict[str, str]) -> None:
+        """`defaults` holds the environment's value for every field (the key in plain text)."""
+        self._repository, self._cipher, self._audit, self._defaults = repository, cipher, audit, defaults
+
+    def _key(self, rows: dict[str, AppSetting]) -> str:
+        row = rows.get(KEY_FIELD)
+        if row is None:
+            return self._defaults.get(KEY_FIELD, "")
+        if not row.sealed_token:
+            return ""
+        return self._cipher.decrypt(Sealed(row.sealed_token, row.key_id), context=context(KEY_FIELD))
+
+    def _value(self, rows: dict[str, AppSetting], name: str) -> str:
+        return rows[name].value if name in rows else self._defaults.get(name, "")
+
+    async def live(self) -> Live:
+        rows = await self._repository.all()
+        try:
+            key, unreadable = self._key(rows), False
+        except DecryptionError:
+            key, unreadable = "", True  # never fall back to the environment's key
+        categories = normalise_categories(self._value(rows, "categories"))
+        return Live(self._value(rows, "llm_url"), key, self._value(rows, "llm_model"),
+                    int(self._value(rows, "max_concurrency") or 1), categories, unreadable)
+
+    async def draft(self) -> tuple[dict[str, str], bool]:
+        """What the page shows: the key as a mask and its last four characters. Second item: key unreadable."""
+        live = await self.live()
+        shown = MASK + live.key[-4:] if len(live.key) > 4 else (MASK if live.key else "")
+        return ({"llm_url": live.url, "llm_key": shown, "llm_model": live.model,
+                 "max_concurrency": str(live.max_concurrency), "categories": ",".join(live.categories)},
+                live.keys_unreadable)
+
+    async def save(self, actor: str, form: dict[str, str]) -> None:
+        clean = validate(form)
+        rows = await self._repository.all()
+        changed: list[AppSetting] = []
+        for name in FIELDS:
+            if name == KEY_FIELD:
+                if not clean[name]:
+                    continue  # an empty key box keeps the stored key
+                sealed = self._cipher.encrypt(clean[name], context=context(name))
+                changed.append(AppSetting(id=name, value="", sealed_token=sealed.token, key_id=sealed.key_id,
+                                          updated_by=actor))
+            elif name not in rows or rows[name].value != clean[name]:
+                changed.append(AppSetting(id=name, value=clean[name], updated_by=actor))
+        if changed:
+            await self._repository.put(changed)
+        await self._audit.record(actor, "settings.saved", TARGET, "success", {"fields": [row.id for row in changed]})

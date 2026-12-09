@@ -13,6 +13,15 @@ python3 scripts/init_env.py      # creates .env with random secrets; the admin l
 docker compose up --build
 ```
 
+## Roles
+
+- **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
+  AI gateway, concurrency and categories on **Settings**.
+- **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
+  **Run now** and reads **Results**. Sees only their own data.
+
+How it works: [docs/architecture.md](docs/architecture.md).
+
 ## Test
 
 ```bash

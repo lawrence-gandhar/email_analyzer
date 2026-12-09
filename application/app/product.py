@@ -15,6 +15,7 @@ AUDIT_ACTIONS = {
     "filter.added": "Added a filter rule",
     "filter.toggled": "Switched a filter rule",
     "filter.removed": "Removed a filter rule",
+    "settings.saved": "Changed the settings",
 }
 
 
@@ -26,6 +27,7 @@ def build_product() -> Product:
             ("Dashboard", "/", "la-th-large", ""),
             ("Staff", "/staff", "la-users", "Administration"),
             ("Audit log", "/audit", "la-history", "Administration"),
+            ("Settings", "/settings", "la-cog", "Administration"),
         ),
         staff_navigation=(("Dashboard", "/", "la-th-large", ""), ("Mailboxes", "/mailboxes", "la-inbox", ""),
                           ("Results", "/results", "la-chart-bar", "")),

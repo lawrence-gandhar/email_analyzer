@@ -1,0 +1,9 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% block content %}
+{{ page_header("Settings", "Where emails are sent to be analyzed, and how. Changes apply to the next run.") }}
+{% call page_stack() %}
+  {% include "settings_form.html" %}
+{% endcall %}
+{% endblock %}

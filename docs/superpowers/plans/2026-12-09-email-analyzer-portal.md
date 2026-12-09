@@ -4,9 +4,9 @@
 
 **Goal:** A portal where an Admin adds Staff, Staff connect IMAP mailboxes and set subject/from filters, and a LangGraph pipeline reads, sentiment-scores and classifies each matching email in parallel.
 
-**Architecture:** Port REF's `service_kit`, `ui_kit` and a subset of `ai_kit` into `shared/`. One flat FastAPI app (`application/app`) with feature packages `accounts`, `mailboxes`, `filters`, `mail_providers`, `pipeline`. The parent graph fans out one `Send` per email into a compiled subgraph (`read_email` then `analyze_sentiment` and `classify_email` in parallel).
+**Architecture:** Port REF's `service_kit`, `ui_kit` and a subset of `ai_kit` into `shared/`. One flat Litestar app (`application/app`) with feature packages `accounts`, `mailboxes`, `filters`, `mail_providers`, `pipeline`. The parent graph fans out one `Send` per email into a compiled subgraph (`read_email` then `analyze_sentiment` and `classify_email` in parallel).
 
-**Tech Stack:** Python 3.12, FastAPI, HTMX, Bootstrap, SQLAlchemy, Alembic, Postgres, Redis, Celery, LangGraph, Docker Compose, pytest.
+**Tech Stack:** Python 3.12, Litestar, HTMX, Bootstrap, SQLAlchemy, Alembic, Postgres, Redis, Celery, LangGraph, Docker Compose, pytest.
 
 **Spec:** `docs/superpowers/specs/2026-12-09-email-analyzer-portal-design.md`
 

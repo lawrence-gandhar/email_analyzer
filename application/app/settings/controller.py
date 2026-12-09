@@ -1,0 +1,52 @@
+"""The Admin's Settings page."""
+
+from ai_kit.errors import Rejected
+from litestar import Controller, Request, Response, get, post
+from litestar.response import Template
+from service_kit.auth.guards import require
+from service_kit.web import FormData, app_page, page, redirect
+from ui_kit import Field
+
+from app.settings.service import SettingsService
+
+PATH = "/settings"
+MANAGE = "manage_settings"
+
+
+def service(request: Request) -> SettingsService:
+    return request.app.state.settings_service
+
+
+def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_unreadable: bool = False) -> list[Field]:
+    errors = errors or {}
+    key_help = ("The stored key can no longer be read. Enter it again." if key_unreadable else
+                "Stored encrypted and never shown again. Leave empty to keep the current key.")
+    return [
+        Field("llm_url", "Gateway address", value=data.get("llm_url", ""), placeholder="https://gateway.example.com",
+              error=errors.get("llm_url", ""), help="An OpenAI-compatible server."),
+        Field("llm_key", "Gateway key", "password", error=errors.get("llm_key", ""), autocomplete="new-password",
+              help=(f"Current: {data['llm_key']}. " if data.get("llm_key") else "") + key_help),
+        Field("llm_model", "Model", value=data.get("llm_model", ""), error=errors.get("llm_model", "")),
+        Field("max_concurrency", "Emails analyzed at the same time", "number", value=data.get("max_concurrency", ""),
+              required=True, error=errors.get("max_concurrency", "")),
+        Field("categories", "Categories", value=data.get("categories", ""), required=True,
+              error=errors.get("categories", ""), help="Comma separated. The classifier answers with one of them."),
+    ]
+
+
+class SettingsController(Controller):
+    path = PATH
+    guards = [require(MANAGE, "settings")]
+
+    @get()
+    async def index(self, request: Request) -> Template:
+        data, unreadable = await service(request).draft()
+        return app_page(request, "settings.html", PATH, title="Settings", fields=form_fields(data, None, unreadable))
+
+    @post(status_code=200)
+    async def save(self, request: Request, data: FormData) -> Response | Template:
+        try:
+            await service(request).save(request.session["user"], data)
+        except Rejected as refusal:
+            return page(request, "settings_form.html", fields=form_fields(data | {"llm_key": ""}, refusal.errors))
+        return redirect(PATH)

@@ -1,0 +1,85 @@
+"""The Admin's Settings page: the AI gateway, concurrency and categories."""
+
+import asyncio
+import re
+
+from sqlalchemy import create_engine, text
+
+from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME, STAFF_PASSWORD, get, post, sign_in
+from tests.test_staff_auth import add_staff
+
+KEY = "sk-live-0123456789abcdef"
+FORM = {"llm_url": "http://gateway.example.com", "llm_key": KEY, "llm_model": "big-model", "max_concurrency": "4",
+        "categories": "Support, Sales ,billing,support"}
+
+
+def admin(web):
+    sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
+
+
+def test_admin_saves_settings_and_sees_them_again(web):
+    admin(web)
+    assert post(web, "/settings", FORM).status_code in (200, 204)
+    page = get(web, "/settings").text
+    assert "http://gateway.example.com" in page and "big-model" in page and "support,sales,billing" in page
+
+
+def test_the_key_is_sealed_and_never_rendered(web):
+    admin(web)
+    reply = post(web, "/settings", FORM)
+    assert KEY not in reply.text and KEY not in get(web, "/settings").text
+    assert "cdef" in get(web, "/settings").text  # only the last four characters
+    rows = create_engine(web.db_url).connect().execute(text("select * from app_setting")).fetchall()
+    assert rows and not any(KEY in str(value) for row in rows for value in row)
+
+
+def test_an_empty_key_box_keeps_the_stored_key(web):
+    admin(web)
+    post(web, "/settings", FORM)
+    post(web, "/settings", {**FORM, "llm_key": "", "llm_model": "other"})
+    live = asyncio.run(web.app.state.settings_service.live())
+    assert live.key == KEY and live.model == "other"
+
+
+def test_staff_gets_403(web):
+    add_staff(web)
+    sign_in(web, "sam", STAFF_PASSWORD)
+    assert get(web, "/settings").status_code == 403
+    assert post(web, "/settings", FORM).status_code == 403
+
+
+def test_empty_categories_are_rejected_and_nothing_is_saved(web):
+    admin(web)
+    reply = post(web, "/settings", {**FORM, "categories": " , "})
+    assert reply.status_code == 200 and "category" in reply.text.lower()
+    live = asyncio.run(web.app.state.settings_service.live())
+    assert live.categories == ["support", "sales", "billing", "spam", "other"]  # the defaults still stand
+
+
+def test_bad_values_are_rejected(web):
+    admin(web)
+    for bad in ({"max_concurrency": "0"}, {"max_concurrency": "99"}, {"max_concurrency": "x"}, {"llm_url": "ftp://x"}):
+        reply = post(web, "/settings", {**FORM, **bad})
+        assert reply.status_code == 200 and "invalid-feedback" in reply.text or "is-invalid" in reply.text
+    assert asyncio.run(web.app.state.settings_service.live()).model != "big-model"
+
+
+def test_saved_categories_reach_the_pipeline(web):
+    from app.wiring import pipeline_categories
+
+    admin(web)
+    post(web, "/settings", {**FORM, "categories": "alpha,beta"})
+    live = asyncio.run(web.app.state.settings_service.live())
+    assert pipeline_categories(live) == ["alpha", "beta"] and live.max_concurrency == 4
+
+
+def test_defaults_come_from_the_environment_until_something_is_saved(web, settings):
+    live = asyncio.run(web.app.state.settings_service.live())
+    assert live.max_concurrency == settings.max_concurrency and live.categories == settings.category_list
+
+
+def test_settings_changes_are_audited_without_the_key(web):
+    admin(web)
+    post(web, "/settings", FORM)
+    audit = get(web, "/audit").text
+    assert "settings" in audit.lower() and KEY not in audit

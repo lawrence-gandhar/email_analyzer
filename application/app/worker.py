@@ -7,7 +7,6 @@ from contextlib import asynccontextmanager
 
 from ai_kit.graph.checkpoint import open_checkpointer
 from ai_kit.jobs import TASK_NAME, CeleryQueue
-from ai_kit.llm.base import ModelError
 from ai_kit.llm.live import GatewayConfig, LiveGatewayClient
 from service_kit.app import build_resources
 from service_kit.crypto import AesGcmCipher
@@ -22,17 +21,16 @@ from app.mailboxes.service import MailboxService
 from app.pipeline import jobs
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
-from app.wiring import PipelineSources
+from app.settings.repository import SettingsRepository
+from app.settings.service import SettingsService
+from app.wiring import PipelineSources, pipeline_categories, settings_defaults
 
 settings = load_settings()
 celery_app = create_celery_app(settings)
 
 
-def _gateway() -> GatewayConfig:
-    if not settings.llm_url:
-        raise ModelError("model_not_configured")
-    return GatewayConfig(settings.llm_url, settings.llm_key.get_secret_value(), settings.llm_model,
-                         settings.llm_timeout)
+def _gateway(live) -> GatewayConfig:
+    return GatewayConfig(live.url, live.key, live.model, settings.llm_timeout, keys_unreadable=live.keys_unreadable)
 
 
 @asynccontextmanager
@@ -46,10 +44,13 @@ async def _service() -> AsyncIterator[PipelineService]:
         mailbox_service = MailboxService(mailboxes, cipher, resources.audit, resolve=system_resolver,
                                          allowed_hosts=settings.allowed_mail_host_list)
         sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions))
+        # Read once at the start of the job: a change on the Settings page applies to the next run.
+        live = await SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
+                                     settings_defaults(settings)).live()
         database_url = settings.database_url.get_secret_value()
         yield PipelineService(
-            sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(_gateway),
-            settings.category_list, max_concurrency=settings.max_concurrency,
+            sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(lambda: _gateway(live)),
+            pipeline_categories(live), max_concurrency=live.max_concurrency,
             saver=lambda: open_checkpointer(database_url))
     finally:
         await resources.close()

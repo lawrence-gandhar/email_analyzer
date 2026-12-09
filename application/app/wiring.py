@@ -30,3 +30,14 @@ class PipelineSources:
 
     def matches(self, email, rules) -> bool:
         return matches(email, rules)
+
+
+def settings_defaults(settings) -> dict[str, str]:
+    """The environment's value for every Settings-page field; used until something is saved."""
+    return {"llm_url": settings.llm_url, "llm_key": settings.llm_key.get_secret_value(),
+            "llm_model": settings.llm_model, "max_concurrency": str(settings.max_concurrency),
+            "categories": settings.categories}
+
+
+def pipeline_categories(live) -> list[str]:
+    return list(live.categories)

@@ -55,7 +55,7 @@ email_analyzer/
   Dockerfile, compose.yaml, .env.example, README.md
 ```
 
-Stack (my call, same as REF): Python 3.12, FastAPI, HTMX, Bootstrap, SQLAlchemy and Alembic, Postgres, Redis, Celery, Docker Compose. The system `python3` is 3.10, so development runs in Docker or a 3.12 venv.
+Stack (my call, same as REF): Python 3.12, Litestar, HTMX, Bootstrap, SQLAlchemy and Alembic, Postgres, Redis, Celery, Docker Compose. The system `python3` is 3.10, so development runs in Docker or a 3.12 venv.
 
 ### Rules
 - `shared/*` never imports `application`. Feature packages may import `shared/*` and `mail_providers`; a test enforces both (mirrors REF's `test_independence.py`).

@@ -30,9 +30,13 @@ from app.mailboxes.hosts import Resolver, system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
+from app.wiring import settings_defaults
 from app.pipeline.controller import ResultsController
 from app.pipeline.repository import ResultRepository
 from app.product import build_product
+from app.settings.controller import SettingsController
+from app.settings.repository import SettingsRepository
+from app.settings.service import SettingsService
 
 APP_DIR = Path(__file__).parent
 logger = logging.getLogger(__name__)
@@ -60,6 +64,8 @@ def create_app(
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
         "mailbox_service": mailboxes,
+        "settings_service": SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
+                                            settings_defaults(settings)),
         "result_repository": ResultRepository(resources.sessions),
         "queue": queue or CeleryQueue(create_celery_app(settings)),
         # The filters package never imports mailboxes: it is handed the ownership check.
@@ -72,7 +78,7 @@ def create_app(
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
-        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController],
+        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, SettingsController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 
