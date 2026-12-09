@@ -18,7 +18,11 @@ docker compose up --build
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
   AI gateway, concurrency and categories on **Settings**.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
-  **Run now** and reads **Results**. Sees only their own data.
+  **Run now** and reads **Results**. Sees only their own data. While a mailbox runs its button shows a disabled
+  pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
+
+Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
+migration 0008 adds the `notification` table.
 
 How it works: [docs/architecture.md](docs/architecture.md).
 

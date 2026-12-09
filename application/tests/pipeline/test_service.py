@@ -104,3 +104,35 @@ def test_a_disabled_or_unknown_mailbox_does_nothing(sessions):
     provider = FetchingProvider([mail(1)])
     assert run(service(sessions, sources, provider).run_mailbox("m1")).fetched == 0
     assert run(service(sessions, sources, provider).run_mailbox("nope")).fetched == 0 and provider.asked == []
+
+
+def test_a_finished_run_notifies_the_owner(sessions):
+    sent = []
+
+    async def notify(*args):
+        sent.append(args)
+
+    svc = PipelineService(FakeSources(), ResultRepository(sessions), FetchingProvider([mail(1)]), FakeLLM(), CATEGORIES,
+                          notify=notify)
+    run(svc.run_mailbox("m1"))
+    assert sent == [("alice", "Run finished: Support", "Read 1 new email: 1 analyzed, 0 failed, 0 already known.",
+                     "success")]
+
+
+def test_a_broken_run_notifies_as_a_problem_and_a_broken_notifier_does_not_fail_the_run(sessions):
+    sent = []
+
+    async def notify(*args):
+        sent.append(args)
+
+    provider = FetchingProvider([mail(1)])
+    provider.error = "Could not reach the mail server."
+    run(PipelineService(FakeSources(), ResultRepository(sessions), provider, FakeLLM(), CATEGORIES,
+                        notify=notify).run_mailbox("m1"))
+    assert sent[0][2:] == ("Could not reach the mail server.", "danger")
+
+    async def broken(*args):
+        raise RuntimeError("down")
+
+    assert run(PipelineService(FakeSources(), ResultRepository(sessions), FetchingProvider([mail(1)]), FakeLLM(),
+                               CATEGORIES, notify=broken).run_mailbox("m1")).done == 1

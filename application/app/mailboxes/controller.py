@@ -11,6 +11,7 @@ from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 from app.auth import current_actor
 from app.mailboxes.models import Mailbox
 from app.mailboxes.service import CONNECTION_WORKS, MailboxService
+from app.runstate import in_progress
 
 PATH = "/mailboxes"
 USE = "use_mailboxes"
@@ -67,6 +68,16 @@ def form_data(row: Mailbox) -> dict[str, str]:
             "username": row.username, "interval_minutes": str(row.interval_minutes)}
 
 
+def busy(row: Mailbox) -> bool:
+    return in_progress(row.last_status, row.last_run_at)
+
+
+def run_action(row: Mailbox) -> Action:
+    if busy(row):
+        return Action("Running…", "la-pause", disabled=True)
+    return Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", target="body")
+
+
 def table(rows: list[Mailbox]) -> Table:
     out = []
     for row in rows:
@@ -79,7 +90,7 @@ def table(rows: list[Mailbox]) -> Table:
             "check": row.last_status or "Not tested",
             "actions": Actions([Action("Edit", "la-edit", get=f"{PATH}/{row.uuid}"),
                                 Action("Rules", "la-filter", href=f"{PATH}/{row.uuid}/filters"),
-                                Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", target="body"),
+                                run_action(row),
                                 Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test", target="body"),
                                 toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
@@ -107,7 +118,8 @@ class MailboxController(Controller):
     async def index(self, request: Request) -> Template:
         rows = await service(request).list_for_staff(await current_actor(request))
         return app_page(request, "mailboxes.html", PATH, title="Mailboxes", fields=form_fields(),
-                        mailbox_table=table(rows), action=PATH)
+                        mailbox_table=table(rows), action=PATH,
+                        running=any(busy(row) for row in rows))
 
     @post(status_code=200)
     async def add(self, request: Request, data: FormData) -> Response | Template:

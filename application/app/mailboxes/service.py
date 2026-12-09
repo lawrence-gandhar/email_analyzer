@@ -14,6 +14,7 @@ from app.mail_providers.base import Connection, MailProvider, ProviderError, bui
 from app.mailboxes.hosts import Resolver, check_host
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
+from app.runstate import QUEUED
 
 SECURITY = ("ssl", "starttls", "none")
 PROTOCOLS = ("imap", "pop3")
@@ -86,6 +87,10 @@ class MailboxService:
         row = await self.get_for_staff(actor, mailbox_id)
         await self._repository.change(Mailbox, row.uuid, is_active=active)
         await self._audit.record(actor.name, "mailbox.enabled" if active else "mailbox.disabled", row.name, "success")
+
+    async def mark_queued(self, row: Mailbox) -> None:
+        """Shown at once, so the page can say a run is on its way before the worker picks it up."""
+        await self._repository.change(Mailbox, row.uuid, last_status=QUEUED, last_run_at=now())
 
     async def test(self, actor: Actor, mailbox_id: str) -> None:
         """Try the saved connection and record the outcome on the mailbox."""

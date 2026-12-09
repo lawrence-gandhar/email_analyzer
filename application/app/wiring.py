@@ -7,6 +7,8 @@ from app.filters.repository import FilterRepository
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
+from app.notifications.models import Notification
+from app.notifications.repository import NotificationRepository
 
 
 class PipelineSources:
@@ -41,3 +43,10 @@ def settings_defaults(settings) -> dict[str, str]:
 
 def pipeline_categories(live) -> list[str]:
     return list(live.categories)
+
+
+def notifier(notifications: NotificationRepository):
+    """What the pipeline calls when a run ends, so it never imports the notifications package."""
+    async def notify(username: str, title: str, body: str, tone: str) -> None:
+        await notifications.add(Notification(owner_username=username, title=title, body=body, tone=tone))
+    return notify

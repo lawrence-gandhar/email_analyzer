@@ -9,13 +9,14 @@ from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import paged
-from service_kit.web import app_page, page, refused, when
+from service_kit.web import app_page, page, redirect, refused, when
 from ui_kit import Badge, Column, Stacked, Table
 
 from app.auth import current_actor
 from app.pipeline.jobs import KIND
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
+from app.runstate import in_progress
 
 USE = "use_results"
 TONES = {"positive": "success", "neutral": "neutral", "negative": "danger"}
@@ -82,14 +83,15 @@ class ResultsController(Controller):
         row = await owned_mailbox(request, mailbox_id)
         if not row.is_active:
             return refused(request, "This mailbox is disabled.")
+        if in_progress(row.last_status, row.last_run_at):
+            return refused(request, "This mailbox is already running.")
         queue: JobQueue = request.app.state.queue
         try:
             await queue.enqueue(KIND, row.uuid)
         except Exception:  # noqa: BLE001 - the queue being down is told to the person, not raised
             return refused(request, "The job queue is not available. Try again in a moment.")
-        response = page(request, "messages.html", messages=[("Run started. Results appear on the Results page.", "success")])
-        response.headers["HX-Reswap"] = "none"
-        return response
+        await request.app.state.mailbox_service.mark_queued(row)
+        return redirect("/mailboxes")  # the list shows the paused button and refreshes itself until the run ends
 
     @get("/mailboxes/{mailbox_id:str}/run-status")
     async def run_status(self, request: Request, mailbox_id: str) -> Template:

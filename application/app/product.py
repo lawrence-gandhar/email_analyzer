@@ -31,6 +31,7 @@ def build_product() -> Product:
         ),
         staff_navigation=(("Dashboard", "/", "la-th-large", ""), ("Mailboxes", "/mailboxes", "la-inbox", ""),
                           ("Results", "/results", "la-chart-bar", "")),
+        notifications_url="/notifications",
         audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",
                         "Your mailboxes", "Sentiment and category",

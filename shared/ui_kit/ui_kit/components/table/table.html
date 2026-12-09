@@ -8,7 +8,7 @@
 {%- elif value.kind is defined and value.kind == "copy" %}{{ copy_field(value) }}
 {%- elif value.kind is defined and value.kind == "stacked" %}<span class="ui-table__primary">{{ value.primary }}</span><span class="ui-table__secondary">{{ value.secondary }}</span>
 {%- elif value.kind is defined and value.kind == "actions" %}<div class="ui-table__actions">
-  {% for action in value["items"] %}{% if action.href %}<a class="btn btn-sm btn-light ui-table__action" href="{{ action.href }}"{% if action.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} title="{{ action.label }}" aria-label="{{ action.label }}"><i class="las {{ action.icon }}"></i></a>{% else %}<button type="button" class="btn btn-sm btn-light ui-table__action" title="{{ action.label }}" aria-label="{{ action.label }}"
+  {% for action in value["items"] %}{% if action.href %}<a class="btn btn-sm btn-light ui-table__action" href="{{ action.href }}"{% if action.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %} title="{{ action.label }}" aria-label="{{ action.label }}"><i class="las {{ action.icon }}"></i></a>{% else %}<button type="button" class="btn btn-sm btn-light ui-table__action" title="{{ action.label }}" aria-label="{{ action.label }}"{% if action.disabled %} disabled{% endif %}
     {% if action.get %}hx-get="{{ action.get }}" hx-target="#panel-body"{% endif %}
     {% if action["values"] %}hx-vals='{{ action["values"] | tojson }}'{% endif %}
     {% if action.post %}hx-post="{{ action.post }}" hx-target="{{ action.target }}" hx-swap="outerHTML" hx-disabled-elt="this"{% endif %}

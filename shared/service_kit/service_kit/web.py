@@ -31,6 +31,8 @@ def refused(request: Request, text: str) -> Template:
 def page(request: Request, template_name: str, status_code: int = 200, **context) -> Template:
     context["csrf_token"] = ScopeState.from_scope(request.scope).csrf_token
     context["brand"] = request.app.state.product.brand
+    if request.session.get("staff"):
+        context.setdefault("notifications_url", request.app.state.product.notifications_url)
     return Template(template_name=template_name, context=context, status_code=status_code)
 
 
