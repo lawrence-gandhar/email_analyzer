@@ -16,7 +16,7 @@ docker compose up --build
 
 ## Roles
 
-- **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
+- **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff (passwords of 4 to 200 characters), reads the audit log, sets the
   AI gateway, concurrency, categories and token prices on **Settings**, and writes the **System prompts**.
 - **Management**: a Staff account the Admin gives the Management role (when adding it, or later on **Staff**). It
   does everything Staff do, and alone holds the permission to see insights across mailboxes. Changing a role signs the person out. The owner of a mailbox can **Make private** to keep it

@@ -82,12 +82,17 @@ def test_duplicate_usernames_are_rejected_whatever_the_case(parts):
 
 
 @pytest.mark.parametrize(("username", "password", "field"), [
-    ("sam", "short", "password"), ("", STAFF_PASSWORD, "username"), ("has space", STAFF_PASSWORD, "username")])
+    ("sam", "abc", "password"), ("", STAFF_PASSWORD, "username"), ("has space", STAFF_PASSWORD, "username")])
 def test_weak_or_malformed_input_is_rejected(parts, username, password, field):
     service, *_ = parts
     with pytest.raises(Rejected) as refused:
         run(service.add(ADMIN, username, "Sam", password))
     assert field in refused.value.errors
+
+
+def test_a_four_character_password_is_enough(parts):
+    service, *_ = parts
+    assert run(service.add(ADMIN, "sam", "Sam", "abcd")).username == "sam"
 
 
 def test_the_admin_name_from_the_environment_cannot_be_taken_by_staff(parts):

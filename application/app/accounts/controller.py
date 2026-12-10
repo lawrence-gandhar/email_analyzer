@@ -33,7 +33,7 @@ def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | Non
         Field("display_name", "Name", value=data.get("display_name", ""), required=True,
               error=errors.get("display_name", "")),
         Field("password", "Password", "password", required=True, error=errors.get("password", ""),
-              help="At least 12 characters.", autocomplete="new-password"),
+              help="At least 4 characters.", autocomplete="new-password"),
         Field("role", "Role", "select", value=data.get("role", STAFF_ROLE), options=ROLE_OPTIONS,
               error=errors.get("role", ""),
               help="Management is also Staff, and may see insights across mailboxes that are not private."),

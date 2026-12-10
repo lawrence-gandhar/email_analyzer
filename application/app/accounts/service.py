@@ -13,7 +13,7 @@ from app.accounts.models import ROLES, STAFF_ROLE, Staff
 from app.accounts.passwords import hash_password
 from app.accounts.repository import StaffRepository
 
-MIN_PASSWORD = 12
+MIN_PASSWORD = 4
 MAX_PASSWORD = 200
 MAX_TEAM = 60
 USERNAME = re.compile(r"[a-z0-9._-]{2,40}")
