@@ -6,7 +6,7 @@ Branch `feature/opportunities`. Needs the owner field of phase 04.
 - `[x]` Detection and closing on a sent quote
 
 ## To do
-- `[ ]` **0. Ask the open questions.**
+- `[x]` **0. Ask the open questions.**
 - `[ ]` **1. Package, table, migration, deletion** (`clearing.py`: remove one left with no evidence).
 - `[ ]` **2. Building and merging** from loops and observations in `wiring.py`. Tests: your Azure example gives type,
   service, timeline; a rerun adds nothing.

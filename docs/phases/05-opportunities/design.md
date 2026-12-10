@@ -26,6 +26,20 @@ Pipeline with filters; **No owner**; **Leakage** (no follow-up in 14 days, or a 
 ## What could break, and the guard
 The opportunity loop and its closing rule are untouched.
 
-## Open questions
-1. What services do you offer? Cross-selling needs the list (recommended: kept in Settings).
-2. Days before an untouched opportunity counts as leaked? Recommended 14.
+## Decided with the owner (2026-12-10)
+1. The services are the **Our services** list on Settings.
+2. An opportunity belongs to one mailbox. Staff see and edit their own; Management sees them merged by client and
+   service, read only.
+3. The AI suggests the type (new project, upsell, cross-sell, renewal) and the expected date; the mailbox owner can
+   change both. Emails analyzed earlier have neither until analyzed again.
+4. Leaked after 14 days without follow-up, or with a proposal unanswered; the number is on Settings.
+5. Created by an opportunity request, service interest, expansion, future initiative or renewal. A budget or timeline
+   mention only adds detail to one from the same email or conversation. With no service named: "Service not named".
+6. After Won or Lost, later mail starts a new opportunity; the closed one stays with its reason.
+7. Growth potential is counted: High with a high-interest open opportunity or two or more open, Medium with one open,
+   Low with none open but interest noticed before, otherwise "Not enough data".
+
+## How it is built
+The pipeline is worked out on reading from the loops, observations and ledger. The `opportunity` table holds only what
+a person decided (owner, type, date, won or lost with its reason), so a rerun cannot add a second one and deleting
+emails leaves no mail text behind. The AI also gives an interest level (high, medium, low), shown as its suggestion.

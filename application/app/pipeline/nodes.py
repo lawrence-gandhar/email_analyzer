@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.evidence import appears
 from app.pipeline.progress import report
-from app.promptspec import DEFAULTS, OBSERVATIONS, compose, compose_join
+from app.promptspec import DEFAULTS, INTERESTS, OBSERVATIONS, SALE_TYPES, compose, compose_join
 from app.pipeline.quotes import fingerprint, split_html, split_reply
 
 NO_SUBJECT = "(no subject)"
@@ -40,13 +40,40 @@ class SummaryReply(BaseModel):
     summary: str
 
 
-class Signal(BaseModel):
+def _said(found) -> str:
+    return "" if found is None else str(found).strip()
+
+
+class Sales(BaseModel):
+    """What the model suggests about a possible sale. A value it gets wrong is emptied, never refused."""
+
+    sale_type: str = Field(default="", json_schema_extra={"enum": ["", *SALE_TYPES]})
+    interest: str = Field(default="", json_schema_extra={"enum": ["", *INTERESTS]})
+    expected: str = ""  # YYYY-MM-DD
+
+    @field_validator("sale_type", "interest", "expected", mode="before")
+    @classmethod
+    def _word(cls, found) -> str:
+        return _said(found)
+
+    @field_validator("sale_type")
+    @classmethod
+    def _type(cls, found: str) -> str:
+        return found if found in SALE_TYPES else ""
+
+    @field_validator("interest")
+    @classmethod
+    def _interest(cls, found: str) -> str:
+        return found if found in INTERESTS else ""
+
+
+class Signal(Sales):
     kind: Literal["manager_request", "cancellation_threat", "formal_complaint", "question", "opportunity"]
     note: str = ""
     quote: str
 
 
-class Observation(BaseModel):
+class Observation(Sales):
     """One thing the email tells about the client. A value the model gets wrong is emptied, never refused: one bad
     observation must not fail the email's escalations."""
 
@@ -60,7 +87,7 @@ class Observation(BaseModel):
     @field_validator("kind", "topic", "value", "note", "quote", mode="before")
     @classmethod
     def _text(cls, found) -> str:
-        return "" if found is None else str(found).strip()
+        return _said(found)
 
     @field_validator("confidence", mode="before")
     @classmethod
@@ -314,14 +341,18 @@ def make_detect_signals(llm: LanguageModel, instructions: str = DEFAULTS["signal
     async def detect_signals(state: dict) -> dict:
         if state.get("reused"):
             return {"signals": state["reused"]["signals"]}
-        replies, _ = await _ask_each(llm, system, state, SignalsReply)
+        sent = _sent_on(state.get("raw") or {})
+        header = f"Sent on: {sent:%A} {sent.isoformat()}\n" if sent else ""
+        replies, _ = await _ask_each(llm, system, state, SignalsReply, header)
         level, quote = "none", ""
         for reply in replies:
             if FRUSTRATION.index(reply.frustration) > FRUSTRATION.index(level) \
                     and appears(state["body"], reply.frustration_quote):
                 level, quote = reply.frustration, reply.frustration_quote.strip()
-        items = [{"kind": i.kind, "note": i.note.strip(), "quote": i.quote, "due": ""} for r in replies for i in r.items]
-        seen = [_listed(o.model_dump(), services) for r in replies for o in r.observations if o.kind in OBSERVATIONS]
+        items = [{"kind": i.kind, "note": i.note.strip(), "quote": i.quote, "due": "", "sale_type": i.sale_type,
+                  "interest": i.interest, "expected": _due(i.expected, sent)} for r in replies for i in r.items]
+        seen = [_listed(o.model_dump(), services) | {"expected": _due(o.expected, sent)}
+                for r in replies for o in r.observations if o.kind in OBSERVATIONS]
         # "observations" is there even when empty: a result without it was made before they were looked for.
         return {"signals": {"frustration": level, "frustration_quote": quote,
                             "items": _proven(state["body"], items),
