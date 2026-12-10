@@ -73,7 +73,8 @@ def category_badge(row: PipelineResult):
 
 def delete_action(row: PipelineResult, busy: bool = False) -> Action:
     return Action("Delete", "la-trash", post=f"/results/{row.uuid}/delete", target="body", disabled=busy,
-                  confirm="Delete this email's results? The email stays in your mailbox.")
+                  confirm="Delete this email's results? The email stays in your mailbox and is analyzed again "
+                          "at its next run.")
 
 
 def result_actions(row: PipelineResult, busy: bool = False) -> list[Action]:

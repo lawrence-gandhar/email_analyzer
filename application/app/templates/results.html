@@ -13,8 +13,8 @@
     {% call card("Analyzed emails") %}
     {% if any_results %}
     <div class="d-flex justify-content-end gap-2 px-3 py-2">
-      <button type="button" class="btn btn-sm btn-outline-danger" data-needs-selection="results" disabled hx-post="/results/delete" hx-include="#results input[name='ids']:checked" hx-swap="none" hx-confirm="Delete the results of the ticked emails? The emails stay in your mailbox.">Delete selected</button>
-      <button type="button" class="btn btn-sm btn-outline-danger" hx-post="/results/clear" hx-swap="none" hx-confirm="Delete all results, on every page? The emails stay in your mailbox."{% if running %} disabled{% endif %}>Clear all</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-needs-selection="results" disabled hx-post="/results/delete" hx-include="#results input[name='ids']:checked" hx-swap="none" hx-confirm="Delete the results of the ticked emails? The emails stay in your mailboxes and are analyzed again at their next runs.">Delete selected</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" hx-post="/results/clear" hx-swap="none" hx-confirm="Delete all results, on every page? The emails stay in your mailboxes and are analyzed again at their next runs."{% if running %} disabled{% endif %}>Clear all</button>
     </div>
     {% endif %}
     {{ table(result_table) }}{{ pagination(pages) }}

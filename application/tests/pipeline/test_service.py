@@ -268,3 +268,9 @@ def test_what_follows_a_run_is_called_and_its_failure_never_fails_the_run(sessio
     svc = PipelineService(FakeSources(), ResultRepository(sessions), FetchingProvider([mail(1)]), FakeLLM(), CATEGORIES,
                           follow_up=follow_up)
     assert run(svc.run_mailbox("m1")).done == 1 and followed == ["m1"]
+
+
+def test_a_result_keeps_the_emails_number_on_the_server(sessions):
+    run(service(sessions, FakeSources(), FetchingProvider([mail(7)])).run_mailbox("m1"))
+    [row] = stored(sessions)
+    assert row.uid == 7
