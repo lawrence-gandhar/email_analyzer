@@ -17,3 +17,6 @@
 .ui-bar-list__bar--danger { color: var(--ui-danger); }
 .ui-bar-list__bar--danger::-webkit-progress-value { background: var(--ui-danger); }
 .ui-bar-list__bar--danger::-moz-progress-bar { background: var(--ui-danger); }
+.ui-bar-list__bar--warning { color: var(--ui-warning); }
+.ui-bar-list__bar--warning::-webkit-progress-value { background: var(--ui-warning); }
+.ui-bar-list__bar--warning::-moz-progress-bar { background: var(--ui-warning); }

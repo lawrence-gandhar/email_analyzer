@@ -23,6 +23,8 @@ from app.mailboxes.hosts import system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.notifications.repository import NotificationRepository
+from app.observations.repository import ObservationRepository
+from app.observations.service import ObservationService
 from app.pipeline import jobs
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
@@ -56,6 +58,7 @@ async def _service() -> AsyncIterator[PipelineService]:
         sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions),
                                   PromptRepository(resources.sessions), LedgerService(mail), mail,
                                   LoopService(LoopRepository(resources.sessions)),
+                                  ObservationService(ObservationRepository(resources.sessions)),
                                   analyzed_threads(resources.sessions), live.own_domains)
         database_url = settings.database_url.get_secret_value()
         yield PipelineService(
@@ -63,7 +66,7 @@ async def _service() -> AsyncIterator[PipelineService]:
             pipeline_categories(live), max_concurrency=live.max_concurrency,
             saver=lambda: open_checkpointer(database_url), notify=notifier(NotificationRepository(resources.sessions)),
             tracker=run_tracker(resources.redis, resources.sessions), model=live.model,
-            prices=(live.price_input, live.price_output))
+            prices=(live.price_input, live.price_output), services=live.services)
     finally:
         await resources.close()
 

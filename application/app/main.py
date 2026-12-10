@@ -33,6 +33,9 @@ from app.ledger.repository import LedgerRepository
 from app.loops.controller import LoopController
 from app.loops.repository import LoopRepository
 from app.loops.service import LoopService
+from app.observations.controller import ObservationController
+from app.observations.repository import ObservationRepository
+from app.observations.service import ObservationService
 from app.mail_providers.base import build_provider
 from app.mailboxes.controller import MailboxController
 from app.mailboxes.hosts import Resolver, system_resolver
@@ -91,6 +94,7 @@ def create_app(
         "notification_repository": NotificationRepository(resources.sessions),
         "ledger_repository": LedgerRepository(resources.sessions),
         "loop_service": LoopService(LoopRepository(resources.sessions)),
+        "observation_service": ObservationService(ObservationRepository(resources.sessions)),
         "run_store": runs,
         "clearing": Clearing(resources.sessions, runs, resources.audit),
         "run_repository": RunRepository(resources.sessions),
@@ -109,6 +113,7 @@ def create_app(
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
                   SystemPromptController, PromptController, UsageController, LoopController, ClientController,
+                  ObservationController,
                   EvidenceController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )

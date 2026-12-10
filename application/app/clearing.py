@@ -1,6 +1,6 @@
 """Deleting analyzed emails: everything the application stored about them. The mailbox is never connected to.
 
-An email is (mailbox, Message-ID). Its analyses, open loops and ledger line go, with the saved run logs naming it and
+An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, with the saved run logs naming it and
 the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
 
 import json
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
+from app.observations.models import Observation
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.runs.models import PipelineRun
 from app.runs.store import RunStore
@@ -54,9 +55,9 @@ class Clearing:
         session.add_all([_usage(row) for row in rows])
         for row in rows:
             await session.delete(row)
-        for model in (OpenLoop, MailMessage):
+        for model in (OpenLoop, Observation, MailMessage):
             query = delete(model).where(model.mailbox_id == mailbox_id)
-            if model is OpenLoop and wanted is None:
+            if model is not MailMessage and wanted is None:
                 await session.execute(query)
             else:
                 await session.execute(query.where(model.message_id.in_(ids)))

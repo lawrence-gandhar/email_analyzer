@@ -20,6 +20,7 @@
   </div>
   {% endcall %}
   {% endif %}
+  {% if row.direction != "out" and not row.superseded %}{% include "observations_card.html" %}{% endif %}
   {% if row.direction != "out" %}
   {% call card("Summary") %}
   <div class="p-3">

@@ -14,6 +14,8 @@ from app.ledger.repository import LedgerRepository
 from app.ledger.service import Sent, Synced
 from app.loops.repository import LoopRepository
 from app.loops.service import LoopService
+from app.observations.repository import ObservationRepository
+from app.observations.service import ObservationService
 from app.pipeline.models import PipelineResult
 from app.wiring import PipelineSources, analyzed_threads
 
@@ -42,11 +44,13 @@ def world(tmp_path):
                                   expire_on_commit=False)
     mail, loops = LedgerRepository(sessions), LoopService(LoopRepository(sessions), clock=lambda: NOW)
 
+    observations = ObservationService(ObservationRepository(sessions))
+
     def sources(new_sent=()):
         return PipelineSources(Mailboxes(), None, None, None, Ledger(list(new_sent)), mail, loops,
-                               analyzed_threads(sessions))
+                               observations, analyzed_threads(sessions))
 
-    return SimpleNamespace(sessions=sessions, mail=mail, loops=loops, sources=sources)
+    return SimpleNamespace(sessions=sessions, mail=mail, loops=loops, sources=sources, observations=observations)
 
 
 def message(ident, direction="in", client="acme.com", thread=None):
@@ -113,3 +117,37 @@ def test_a_reply_in_the_ledger_closes_the_question(world):
     asyncio.run(world.mail.add([message("<1@x>"), reply]))
     asyncio.run(world.sources().found(ROW, [record("question")]))
     assert queued(world) == []
+
+
+def observed(*kinds, ident="<1@x>", direction="in"):
+    seen = [{"kind": kind, "topic": "", "value": "", "note": "", "quote": f"words about {kind}", "confidence": None}
+            for kind in kinds]
+    return record(ident=ident, direction=direction) | {"signals": {"items": [], "observations": seen}}
+
+
+def noticed(world, ident="<1@x>"):
+    return [(row.kind, row.client) for row in asyncio.run(world.observations.for_email("m1", ident))]
+
+
+def test_observations_are_stored_and_never_become_loops(world):
+    asyncio.run(world.mail.add([message("<1@x>")]))
+    asyncio.run(world.sources().found(ROW, [observed("appreciation", "budget")]))
+    assert noticed(world) == [("appreciation", "acme.com"), ("budget", "acme.com")] and queued(world) == []
+    asyncio.run(world.sources().found(ROW, [observed()]))  # analyzed again, and nothing noticed
+    assert noticed(world) == []
+
+
+def test_a_result_from_before_observations_leaves_the_rows_alone(world):
+    asyncio.run(world.sources().found(ROW, [observed("budget")]))  # the ledger missed it: the sender places it
+    asyncio.run(world.sources().found(ROW, [record()]))
+    assert noticed(world) == [("budget", "acme.com")]
+
+
+def test_nothing_is_noticed_for_replies_one_way_senders_or_mailboxes_that_do_not_track(world):
+    off = SimpleNamespace(uuid="m1", username="me@agency.com", track_loops=False)
+    asyncio.run(world.sources().found(off, [observed("budget")]))
+    asyncio.run(world.sources().found(ROW, [observed("budget", direction="out")]))
+    assert noticed(world) == []
+    asyncio.run(world.mail.add([message(f"<{n}@x>") for n in range(1, 22)]))
+    asyncio.run(world.sources().found(ROW, [observed("budget")]))
+    assert noticed(world) == []

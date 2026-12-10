@@ -8,9 +8,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "application" / "app"
-FEATURES = ("accounts", "mailboxes", "filters", "pipeline", "settings", "notifications", "runs", "prompts", "analytics", "ledger", "loops", "insights")
+FEATURES = ("accounts", "mailboxes", "filters", "pipeline", "settings", "notifications", "runs", "prompts", "analytics", "ledger", "loops", "insights", "observations")
 # mail_providers is the provider seam; auth is the app-wide sign-in plumbing every feature uses.
-ALLOWED_APP_IMPORTS = {"mail_providers", "auth", "runstate", "runview", "promptspec", "money", "mailrules", "scope", "evidence", "insight"}
+ALLOWED_APP_IMPORTS = {"mail_providers", "auth", "runstate", "runview", "promptspec", "money", "mailrules", "scope", "evidence", "insight", "sentiment"}
 
 
 def imported_names(path: Path) -> list[str]:

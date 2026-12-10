@@ -86,6 +86,13 @@ def run_action(row: Mailbox) -> Action:
     return Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", panel=True)
 
 
+def look_back_action(row: Mailbox) -> list[Action]:
+    """Analyze recent mail again for what it tells about clients; only where that is kept."""
+    if not (row.is_active and row.track_loops):
+        return []
+    return [Action("Look back", "la-history", get=f"{PATH}/{row.uuid}/backfill", disabled=busy(row))]
+
+
 def last_check(row: Mailbox):
     status = row.last_status or "Not tested"
     try:
@@ -114,6 +121,7 @@ def table(rows: list[Mailbox]) -> Table:
                                 *([Action("View pipeline run", "la-eye", get=f"/runs/{row.last_run_id}")]
                                   if row.last_run_id else []),
                                 run_action(row),
+                                *look_back_action(row),
                                 Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test", target="body"),
                                 private, toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),

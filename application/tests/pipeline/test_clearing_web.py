@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.mailboxes.models import Mailbox
+from app.observations.models import Observation
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.runs.models import PipelineRun
 from app.runstate import RUNNING
@@ -51,6 +52,11 @@ def loop(mailbox, message_id, result_id) -> OpenLoop:
                     opened_at=NOW)
 
 
+def observation(mailbox, message_id, result_id) -> Observation:
+    return Observation(mailbox_id=mailbox, fingerprint=message_id + result_id, kind="budget", client="example.com",
+                       message_id=message_id, result_id=result_id, quote="40k", observed_at=NOW)
+
+
 def saved_run(mailbox, run_id, subjects=(), kind="mailbox", target="") -> PipelineRun:
     log = [{"seq": n, "node": "read", "item": subject, "text": ""} for n, subject in enumerate(subjects, 1)]
     return PipelineRun(uuid=run_id, owner_username="alice", mailbox_id=mailbox, status="done", kind=kind,
@@ -58,7 +64,7 @@ def saved_run(mailbox, run_id, subjects=(), kind="mailbox", target="") -> Pipeli
 
 
 def two_emails(web):
-    """Two analyzed emails from one run, each with a loop and a ledger line."""
+    """Two analyzed emails from one run, each with a loop, an observation and a ledger line."""
     mailbox, first = alice_with_result(web)
     with db(web) as session:
         row = session.scalar(select(PipelineResult).where(PipelineResult.uuid == first))
@@ -67,6 +73,7 @@ def two_emails(web):
     second = add_result(web, mailbox, "<2@x>", "Keep me", run_id="run1", cost=Decimal("0.25"))
     store(web, ledger(mailbox, "<1@x>", "<1@x>"), ledger(mailbox, "<2@x>", "<2@x>"),
           loop(mailbox, "<1@x>", first), loop(mailbox, "<2@x>", second),
+          observation(mailbox, "<1@x>", first), observation(mailbox, "<2@x>", second),
           saved_run(mailbox, "run1", ["Refund please", "Keep me"]))
     return mailbox, first, second
 
@@ -79,6 +86,7 @@ def test_delete_one_removes_everything_about_that_email_only(web):
     assert reply.headers["hx-redirect"] == "/results"
     assert [r.uuid for r in all_of(web, PipelineResult)] == [second] and older != second
     assert [x.message_id for x in all_of(web, OpenLoop)] == ["<2@x>"]
+    assert [x.message_id for x in all_of(web, Observation)] == ["<2@x>"]
     assert [x.message_id for x in all_of(web, MailMessage)] == ["<2@x>"]
     [run] = all_of(web, PipelineRun)
     assert run.uuid == "run1" and "Refund please" not in run.log and "Keep me" in run.log
@@ -98,7 +106,7 @@ def test_delete_selected_and_the_run_goes_with_its_last_result(web):
     _, first, second = two_emails(web)
     web.post("/results/delete", data={"ids": [first, second], "_csrf_token": web.cookies.get("app_csrftoken")},
              follow_redirects=False)
-    for model in (PipelineResult, OpenLoop, MailMessage, PipelineRun):
+    for model in (PipelineResult, OpenLoop, Observation, MailMessage, PipelineRun):
         assert count(web, model) == 0, model
 
 
@@ -108,7 +116,7 @@ def test_clear_all(web, redis):
     web.blocking_portal.call(lambda: web.app.state.run_store.create(
         owner="alice", mailbox_id=mailbox, mailbox_name="Support", kind="mailbox", run_id="crashed"))
     assert post(web, "/results/clear", {}).status_code == 204
-    for model in (PipelineResult, OpenLoop, MailMessage, PipelineRun):
+    for model in (PipelineResult, OpenLoop, Observation, MailMessage, PipelineRun):
         assert count(web, model) == 0, model
     assert not redis.hashes and not redis.streams
 
@@ -119,7 +127,7 @@ def test_our_reply_goes_with_the_last_email_of_its_thread(web):
     store(web, ledger(mailbox, "<1@x>", "<1@x>"), ledger(mailbox, "<out@x>", "<1@x>", "out"),
           loop(mailbox, "<out@x>", reply))
     post(web, f"/results/{first}/delete", {})
-    for model in (PipelineResult, OpenLoop, MailMessage):
+    for model in (PipelineResult, OpenLoop, Observation, MailMessage):
         assert count(web, model) == 0, model
 
 

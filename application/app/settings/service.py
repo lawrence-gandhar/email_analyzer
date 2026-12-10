@@ -15,7 +15,7 @@ from app.settings.models import AppSetting
 from app.settings.repository import SettingsRepository
 
 PRICES = ("price_input", "price_output")  # USD per 1 million tokens; empty means not set
-FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", "own_domains", *PRICES)
+FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", "services", "own_domains", *PRICES)
 MAX_PRICE = Decimal(1_000_000)
 KEY_FIELD = "llm_key"
 MASK = "•••• "
@@ -37,6 +37,7 @@ class Live:
     price_input: Decimal | None = None
     price_output: Decimal | None = None
     own_domains: tuple[str, ...] = ()
+    services: tuple[str, ...] = ()
 
 
 def price(raw: str) -> Decimal | None:
@@ -54,6 +55,15 @@ def context(name: str) -> str:
 
 def normalise_categories(raw: str) -> list[str]:
     return list(dict.fromkeys(item.strip().lower() for item in raw.split(",") if item.strip()))
+
+
+def normalise_services(raw: str) -> list[str]:
+    """As the Admin spells them; the same name in other capitals is the same service."""
+    found: dict[str, str] = {}
+    for item in raw.split(","):
+        if item.strip():
+            found.setdefault(item.strip().casefold(), item.strip())
+    return list(found.values())
 
 
 def normalise_domains(raw: str) -> list[str]:
@@ -78,6 +88,7 @@ def validate(form: dict[str, str]) -> dict[str, str]:
     if not categories:
         errors["categories"] = "Enter at least one category, separated by commas."
     clean["categories"] = ",".join(categories)
+    clean["services"] = ",".join(normalise_services(form.get("services", "")))
     domains = normalise_domains(form.get("own_domains", ""))
     if any(not DOMAIN.fullmatch(domain) for domain in domains):
         errors["own_domains"] = "Enter domains such as example.com, separated by commas."
@@ -118,7 +129,8 @@ class SettingsService:
         return Live(self._value(rows, "llm_url"), key, self._value(rows, "llm_model"),
                     int(self._value(rows, "max_concurrency") or 1), categories, unreadable,
                     price(self._value(rows, "price_input")), price(self._value(rows, "price_output")),
-                    tuple(normalise_domains(self._value(rows, "own_domains"))))
+                    tuple(normalise_domains(self._value(rows, "own_domains"))),
+                    tuple(normalise_services(self._value(rows, "services"))))
 
     async def draft(self) -> tuple[dict[str, str], bool]:
         """What the page shows: the key as a mask and its last four characters. Second item: key unreadable."""
@@ -126,7 +138,7 @@ class SettingsService:
         shown = MASK + live.key[-4:] if len(live.key) > 4 else (MASK if live.key else "")
         return ({"llm_url": live.url, "llm_key": shown, "llm_model": live.model,
                  "max_concurrency": str(live.max_concurrency), "categories": ",".join(live.categories),
-                 "own_domains": ",".join(live.own_domains),
+                 "own_domains": ",".join(live.own_domains), "services": ",".join(live.services),
                  **{name: "" if (found := getattr(live, name)) is None else f"{found:f}" for name in PRICES}},
                 live.keys_unreadable)
 

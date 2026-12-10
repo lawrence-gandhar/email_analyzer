@@ -39,7 +39,7 @@ email again (it is fetched from the mail server by its Message-ID, so an email w
 
 **Deleting results.** A Results row (or its **Open** page) has **Delete**; tick rows for **Delete selected**; **Clear
 all** removes every result on every page. It cannot be undone, and **the mail server is never touched**: the application
-only reads mailboxes. For each deleted email these go: its analyses and their history, its open loops, its line in the
+only reads mailboxes. For each deleted email these go: its analyses and their history, its open loops, its observations, its line in the
 client ledger (so Clients figures change), our replies in a conversation left with no email, the saved run logs that
 name it, what is left in Redis, and the LangGraph batch progress of the mailbox. What it cost is kept in
 `cleared_usage` (model, tokens, money, date; no subject, sender, text or Message-ID), so Usage totals stay the same,
@@ -52,7 +52,8 @@ text with the passages the AI quoted as support highlighted (one colour for the 
 the AI gave that is not in the email is listed apart, so wrong output is easy to spot. The whole text of every analyzed
 email is now stored in the `pipeline_result` table, with no length limit. A long email is not cut: it is sent to the
 model in parts of about 3,000 characters (whole paragraphs, long ones split at sentence ends), one part after another,
-and the answers are merged once every part has replied: the sentiment is the size-weighted average, the category is
+and the answers are merged once every part has replied: the sentiment is the size-weighted average (`mixed` when one part
+is clearly positive and another clearly negative, 0.4 or more each way), the category is
 the one most of the email votes for, the quotes of all parts are kept, and the summary is written from the parts'
 summaries. If any part fails, that step fails for the email.
 Results stored before
@@ -122,6 +123,22 @@ nothing new is left the whole text is analyzed. The same words arriving under an
 are not analyzed again either: the finished result for that text in the same mailbox is reused, and the Read box says
 so. **Analyze again** always does a real run. Results stored before this change keep their quotes until analyzed again.
 
+Sentiment is positive, neutral, negative or **mixed** (an email that clearly praises and complains). Results made
+before mixed existed keep their label until analyzed again.
+
+The same call that finds escalations also notes what an email tells about the client (**observations**): praise, trust
+and confidence, competitors, interest in services, budget, timeline, renewal, expectations, unmet needs and plans.
+Each needs a quote found in the email and never becomes an open loop. List **Our services** on **Settings** and
+competitor and interest entries are named by that list; other services are kept and marked unlisted. Observations are
+kept per client for mailboxes with **Track open loops and clients** on (not for senders who are never answered); an
+email's **Open** page lists them with their quotes highlighted, each labelled as an AI suggestion, with **Not real** and
+**Undo**. A judgement stays through any later analysis. Where nothing is listed the page says why: not analyzed for
+this, tracking off, not kept, or nothing noticed.
+
+**Look back** (a tracking mailbox's row on **Mailboxes**) says how many analyzed emails from the last 90 days have no
+observations, and on confirmation analyzes each again in full, at the usual cost. The new result replaces the old one,
+which stays in the history; a try that fails leaves the old result in place. Nothing is added to **Open loops**.
+
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
@@ -129,9 +146,10 @@ cost columns and the history of analyses (downgrading 0012 deletes the supersede
 `open_loop` table and the `direction` and `signals` columns of `pipeline_result` (downgrading 0015 deletes the analyses of
 sent replies); 0016 adds the `cleared_usage` table (downgrading drops the costs of deleted analyses). Run `python -m app.seed` after
 migrating (compose does) to store the first system prompts. 0017 adds `staff.role`; existing accounts stay Staff. 0018 adds `mailbox.private`; existing mailboxes are visible
-to Management, so tell Staff before giving anyone that role.
+to Management, so tell Staff before giving anyone that role. 0019 adds the `observation` table; emails analyzed before it
+have no observations until analyzed again (downgrading drops the table and its "not real" judgements).
 
-How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+Next: client intelligence ([design](docs/phases/03-client-intelligence/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test

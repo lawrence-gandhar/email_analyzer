@@ -8,6 +8,7 @@ from app.ledger import models as ledger_models  # noqa: F401
 from app.loops import models as loop_models  # noqa: F401
 from app.mailboxes import models as mailbox_models  # noqa: F401
 from app.notifications import models as notification_models  # noqa: F401
+from app.observations import models as observation_models  # noqa: F401
 from app.pipeline import models as pipeline_models  # noqa: F401
 from app.prompts import models as prompt_models  # noqa: F401
 from app.runs import models as run_models  # noqa: F401

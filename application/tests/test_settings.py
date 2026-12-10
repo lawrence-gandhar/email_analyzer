@@ -91,3 +91,14 @@ def test_our_email_domains_are_tidied_and_checked(web):
     assert "Enter domains" in post(web, "/settings", {**FORM, "own_domains": "nodot"}).text
     post(web, "/settings", {**FORM, "own_domains": " @Agency.com , agency.co.uk,agency.com"})
     assert 'value="agency.com,agency.co.uk"' in get(web, "/settings").text
+
+
+def test_the_service_list_is_optional_and_keeps_the_admins_spelling(web):
+    admin(web)
+    assert asyncio.run(web.app.state.settings_service.live()).services == ()
+    post(web, "/settings", {**FORM, "services": " Cyber Security, Cloud hosting ,cyber security,"})
+    live = asyncio.run(web.app.state.settings_service.live())
+    assert live.services == ("Cyber Security", "Cloud hosting")
+    assert 'value="Cyber Security,Cloud hosting"' in get(web, "/settings").text
+    # the fixed rules shown with the prompts name them, as the model is told
+    assert "Cyber Security, Cloud hosting" in get(web, "/system-prompts").text

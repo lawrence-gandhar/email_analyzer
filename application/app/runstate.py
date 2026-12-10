@@ -22,7 +22,7 @@ NODES = (("connect", "Connect"), ("fetch", "Fetch"), ("filter", "Filter"), ("ded
          ("summary", "Summary"), ("signals", "Signals"), ("store", "Store"))
 PER_EMAIL = ("read", "sentiment", "classify", "summary", "signals")
 RUN = "run"  # the node name of lines about the run as a whole
-KIND_MAILBOX, KIND_EMAIL = "mailbox", "email"
+KIND_MAILBOX, KIND_EMAIL, KIND_BACKFILL = "mailbox", "email", "backfill"
 
 
 class RunTracker(Protocol):

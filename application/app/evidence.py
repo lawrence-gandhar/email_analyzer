@@ -17,6 +17,17 @@ def quotes(text: str) -> list[str]:
     return [quote for quote in found if isinstance(quote, str)] if isinstance(found, list) else []
 
 
+def plain(text: str) -> str:
+    """A quote as it is compared: case, spacing and closing marks aside."""
+    return " ".join(text.lower().split()).strip(" .?!")
+
+
+def same(first: str, second: str) -> bool:
+    """Two quotes of the same words, one of which may be longer than the other."""
+    first, second = plain(first), plain(second)
+    return first in second or second in first
+
+
 def _squeezed(text: str) -> tuple[str, list[int]]:
     """Lower-case text with every run of whitespace as one space, and where each of its characters began in `text`."""
     out, starts, pending = [], [], False

@@ -30,6 +30,15 @@ def attention(row: PipelineResult) -> Attention | None:
     return Attention(level, quote, items) if level or items else None
 
 
+def observed(row: PipelineResult) -> list[str] | None:
+    """The quotes of what was noticed about the client, or None when this analysis did not look for it."""
+    try:
+        return [item["quote"] for item in json.loads(row.signals or "{}")["observations"]]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def signal_quotes(row: PipelineResult) -> list[str]:
     found = attention(row)
-    return [quote for quote in (found.frustration_quote, *(item[2] for item in found.items)) if quote] if found else []
+    acted = [found.frustration_quote, *(item[2] for item in found.items)] if found else []
+    return [quote for quote in dict.fromkeys((*acted, *(observed(row) or []))) if quote]

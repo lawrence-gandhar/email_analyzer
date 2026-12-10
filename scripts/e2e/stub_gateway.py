@@ -32,7 +32,9 @@ class Handler(BaseHTTPRequestHandler):
         elif name == "SignalsReply":
             threat = "we will cancel" in email
             reply = {"frustration": "strong" if threat else "none", "frustration_quote": "we will cancel" if threat else "",
-                     "items": [{"kind": "cancellation_threat", "note": "", "quote": "we will cancel"}] if threat else []}
+                     "items": [{"kind": "cancellation_threat", "note": "", "quote": "we will cancel"}] if threat else [],
+                     "observations": [{"kind": "trust_concern", "topic": "", "value": "", "note": "They may leave.",
+                                       "quote": "we will cancel", "confidence": 0.8}] if threat else []}
         elif name == "PromisesReply":
             promised = "by Friday" in email
             reply = {"promises": [{"note": "Send the credit note", "quote": "by Friday", "due": ""}] if promised else []}

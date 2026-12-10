@@ -8,11 +8,11 @@ from html import unescape
 from typing import Literal
 
 from ai_kit.llm.base import LanguageModel, ModelError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.evidence import appears
 from app.pipeline.progress import report
-from app.promptspec import DEFAULTS, compose, compose_join
+from app.promptspec import DEFAULTS, OBSERVATIONS, compose, compose_join
 from app.pipeline.quotes import fingerprint, split_html, split_reply
 
 NO_SUBJECT = "(no subject)"
@@ -23,7 +23,7 @@ _TAG = re.compile(r"<[^>]*>")
 
 
 class SentimentReply(BaseModel):
-    label: Literal["positive", "neutral", "negative"]
+    label: Literal["positive", "neutral", "negative", "mixed"]
     score: float = Field(ge=-1, le=1)
     reason: str = ""
     evidence: list[str] = []  # passages copied from the email; every one the model gives is kept
@@ -46,10 +46,33 @@ class Signal(BaseModel):
     quote: str
 
 
+class Observation(BaseModel):
+    """One thing the email tells about the client. A value the model gets wrong is emptied, never refused: one bad
+    observation must not fail the email's escalations."""
+
+    kind: str = Field(json_schema_extra={"enum": list(OBSERVATIONS)})
+    topic: str = ""
+    value: str = ""
+    note: str = ""
+    quote: str = ""
+    confidence: float | None = None
+
+    @field_validator("kind", "topic", "value", "note", "quote", mode="before")
+    @classmethod
+    def _text(cls, found) -> str:
+        return "" if found is None else str(found).strip()
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _share(cls, found) -> float | None:
+        return found if isinstance(found, (int, float)) and 0 <= found <= 1 else None
+
+
 class SignalsReply(BaseModel):
     frustration: Literal["none", "mild", "strong"] = "none"
     frustration_quote: str = ""
     items: list[Signal] = []
+    observations: list[Observation] = []
 
 
 class Promise(BaseModel):
@@ -179,6 +202,16 @@ def _label(score: float) -> str:
     return "positive" if score >= 0.2 else "negative" if score <= -0.2 else "neutral"
 
 
+CLEAR = 0.4  # how strong a feeling is "clear": parts this far apart on both sides make a long email mixed
+
+
+def _combined(replies: list, score: float) -> str:
+    if any(r.label == "mixed" for r in replies) or (
+            max(r.score for r in replies) >= CLEAR and min(r.score for r in replies) <= -CLEAR):
+        return "mixed"
+    return _label(score)
+
+
 def _unique(quotes) -> list[str]:
     return list(dict.fromkeys(quote for quote in quotes if quote))
 
@@ -196,7 +229,7 @@ def make_analyze_sentiment(llm: LanguageModel, instructions: str = DEFAULTS["sen
                                   "evidence": reply.evidence}}
         score = sum(r.score * size for r, size in zip(replies, sizes, strict=True)) / sum(sizes)
         strongest = max(replies, key=lambda r: abs(r.score))  # the part that says most about the feeling
-        return {"sentiment": {"label": _label(score), "score": round(score, 3), "reason": strongest.reason.strip(),
+        return {"sentiment": {"label": _combined(replies, score), "score": round(score, 3), "reason": strongest.reason.strip(),
                               "evidence": _unique(q for r in replies for q in r.evidence)}}
 
     return analyze_sentiment
@@ -252,16 +285,31 @@ FRUSTRATION = ("none", "mild", "strong")
 
 def _proven(body: str, items: list[dict]) -> list[dict]:
     """Only what the email itself says, each once: a quote that is not in the new text drops the claim."""
-    kept: dict[tuple[str, str], dict] = {}
+    kept: dict[tuple[str, ...], dict] = {}
     for item in items:
         quote = item["quote"].strip()
         if len(quote) > 2 and appears(body, quote):
-            kept.setdefault((item["kind"], " ".join(quote.lower().split())), item | {"quote": quote})
+            about = (item.get("value", "").lower(), item.get("topic", "").lower())  # observations only
+            kept.setdefault((item["kind"], " ".join(quote.lower().split()), *about), item | {"quote": quote})
     return list(kept.values())
 
 
-def make_detect_signals(llm: LanguageModel, instructions: str = DEFAULTS["signals"]):
-    system = compose("signals", instructions, [])
+SERVICE_FIELD = {"service_interest": "value", "competitor": "topic"}  # where each kind names a service
+
+
+def _listed(item: dict, services: tuple[str, ...]) -> dict:
+    """A service on the Admin's list takes its spelling there; any other keeps the model's name and says so."""
+    field = SERVICE_FIELD.get(item["kind"])
+    if not services or not field or not item[field]:
+        return item
+    known = {name.casefold(): name for name in services}
+    found = known.get(item[field].casefold())
+    return item | ({field: found} if found else {"unlisted": True})
+
+
+def make_detect_signals(llm: LanguageModel, instructions: str = DEFAULTS["signals"],
+                        services: tuple[str, ...] = ()):
+    system = compose("signals", instructions, [], services)
 
     async def detect_signals(state: dict) -> dict:
         if state.get("reused"):
@@ -273,8 +321,11 @@ def make_detect_signals(llm: LanguageModel, instructions: str = DEFAULTS["signal
                     and appears(state["body"], reply.frustration_quote):
                 level, quote = reply.frustration, reply.frustration_quote.strip()
         items = [{"kind": i.kind, "note": i.note.strip(), "quote": i.quote, "due": ""} for r in replies for i in r.items]
+        seen = [_listed(o.model_dump(), services) for r in replies for o in r.observations if o.kind in OBSERVATIONS]
+        # "observations" is there even when empty: a result without it was made before they were looked for.
         return {"signals": {"frustration": level, "frustration_quote": quote,
-                            "items": _proven(state["body"], items)}}
+                            "items": _proven(state["body"], items),
+                            "observations": _proven(state["body"], seen)}}
 
     return detect_signals
 

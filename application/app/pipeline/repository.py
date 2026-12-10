@@ -1,5 +1,7 @@
+from datetime import datetime
+
 from service_kit.repository import Repository
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 
 from app.pipeline.models import PipelineResult
@@ -37,6 +39,14 @@ class ResultRepository(Repository):
                     PipelineResult.mailbox_id == row.mailbox_id, PipelineResult.message_id == row.message_id,
                     PipelineResult.superseded.is_(False)).values(superseded=True))
                 session.add(row)
+
+    async def unobserved(self, mailbox_id: str, since: datetime) -> list[PipelineResult]:
+        """Analyzed mail received since then whose analysis did not look for observations, oldest first."""
+        arrived = func.coalesce(PipelineResult.received_at, PipelineResult.created_at)
+        return await self.find(PipelineResult, PipelineResult.mailbox_id == mailbox_id,
+                               PipelineResult.superseded.is_(False), PipelineResult.direction == "in",
+                               PipelineResult.status == "done", arrived >= since,
+                               ~PipelineResult.signals.contains('"observations":'), order=arrived)
 
     async def history(self, mailbox_id: str, message_id: str) -> list[PipelineResult]:
         """Every analysis of one email, newest first."""
