@@ -2,10 +2,11 @@
 
 from ai_kit.errors import Rejected
 from litestar import Controller, Request, Response, get, post
+from litestar.exceptions import NotFoundException
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.permissions import Actor
-from service_kit.web import FormData, app_page, page, redirect
+from service_kit.web import FormData, app_page, page, redirect, refused
 from ui_kit import Action, Actions, Badge, Column, Field, Table
 
 from app.accounts.models import MANAGEMENT_ROLE, STAFF_ROLE
@@ -46,7 +47,8 @@ class StaffController(Controller):
     @get()
     async def index(self, request: Request) -> Template:
         rows = []
-        for staff in await service(request).list(admin(request)):
+        found = await service(request).list(admin(request))
+        for staff in found:
             action = Action("Disable" if staff.is_active else "Enable", "la-user-slash" if staff.is_active else "la-user-check",
                             post=f"{PATH}/{staff.uuid}/{'disable' if staff.is_active else 'enable'}", target="body")
             usage = Action("Usage", "la-chart-bar", href=f"{PATH}/{staff.uuid}/usage")
@@ -56,12 +58,24 @@ class StaffController(Controller):
                 change = Action("Make Management", "la-user-tie", post=f"{PATH}/{staff.uuid}/role/{MANAGEMENT_ROLE}",
                                 target="body", confirm=f"Let {staff.display_name} see other people's analyzed mail?")
             rows.append({"username": staff.username, "name": staff.display_name,
-                         "role": dict(ROLE_OPTIONS)[staff.role],
+                         "role": dict(ROLE_OPTIONS)[staff.role], "team": staff.team or "—",
                          "status": Badge("Active", "success") if staff.is_active else Badge("Disabled", "danger"),
                          "actions": Actions([usage, change, action])})
-        table = Table("staff", [Column("username", "Username"), Column("name", "Name"), Column("role", "Role"), Column("status", "Status"),
+        table = Table("staff", [Column("username", "Username"), Column("name", "Name"), Column("role", "Role"), Column("team", "Team"), Column("status", "Status"),
                                 Column("actions", "")], rows, "No Staff yet. Use Add Staff to create the first one.")
-        return app_page(request, "staff.html", PATH, title="Staff", staff_table=table, fields=form_fields())
+        return app_page(request, "staff.html", PATH, title="Staff", staff_table=table, fields=form_fields(),
+                        people=[(staff.uuid, staff.display_name) for staff in found],
+                        teams=sorted({staff.team for staff in found if staff.team}))
+
+    @post("/team", status_code=200)
+    async def set_team(self, request: Request, data: FormData) -> Response:
+        try:
+            await service(request).set_team(admin(request), data.get("staff", ""), data.get("team", ""))
+        except LookupError:
+            raise NotFoundException() from None
+        except Rejected as refusal:
+            return refused(request, refusal.errors["team"])
+        return redirect(PATH)
 
     @post(status_code=200)
     async def add(self, request: Request, data: FormData) -> Response | Template:

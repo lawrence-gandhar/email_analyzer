@@ -1,6 +1,7 @@
 """The ledger: who wrote to whom and when, and never what."""
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -125,3 +126,60 @@ def test_the_first_mail_into_an_empty_sent_folder_is_new_not_history(sessions):
     reply = mail(1, "me@agency.com", ("bob@acme.com",), 0)
     found = sync(sessions, Provider([], [reply]), mailbox)
     assert [item.mail.uid for item in found.new_sent] == [1]
+
+
+def people(sessions):
+    return [(row.message_id, row.contact, row.recipients, row.sent_here) for row in rows(sessions)]
+
+
+def test_the_clients_addresses_are_recorded_and_ours_are_not(sessions):
+    asked = mail(1, "Bob@Acme.com", ("me@agency.com", "carol@acme.com"), cc=("dan@acme.com", "eve@other.com",
+                                                                              "boss@agency.com"))
+    reply = mail(2, "me@agency.com", ("bob@acme.com",), 9, cc=("carol@acme.com",))
+    sync(sessions, Provider([asked], [reply]))
+    assert people(sessions) == [("<1@x>", "bob@acme.com", "carol@acme.com dan@acme.com", False),
+                                ("<2@x>", "", "bob@acme.com carol@acme.com", True)]
+
+
+def test_a_reply_also_found_in_the_inbox_is_still_one_we_sent(sessions):
+    reply = mail(2, "me@agency.com", ("bob@acme.com",), 9)
+    sync(sessions, Provider([reply], [reply]))
+    assert [row.sent_here for row in rows(sessions)] == [True]
+
+
+def forget_people(sessions, mailbox):
+    """As the ledger was before addresses were recorded: rows without them and cursors that know nothing of it."""
+    async def go():
+        async with sessions.begin() as session:
+            for row in await session.scalars(select(MailMessage)):
+                row.contact, row.recipients, row.sent_here = "", None, False
+
+    asyncio.run(go())
+    state = json.loads(mailbox.ledger_state)
+    for cursor in state.values():
+        cursor.pop("people", None)
+    mailbox.ledger_state = json.dumps(state)
+
+
+def test_old_rows_get_their_addresses_from_the_headers_a_batch_at_a_time(sessions):
+    inbox = [mail(n, days=20 - n) for n in range(1, 6)]
+    provider, mailbox = Provider(inbox, [mail(9, "me@agency.com", ("bob@acme.com",), 2)]), box()
+    sync(sessions, provider, mailbox)
+    forget_people(sessions, mailbox)
+    provider.fetched.clear()
+    sync(sessions, provider, mailbox, inbox_batch=3)
+    assert ("inbox", [3, 4, 5], False) in provider.fetched and ("sent", [9], False) in provider.fetched
+    assert sum(row.recipients is None for row in rows(sessions)) == 2
+    sync(sessions, provider, mailbox, inbox_batch=3)
+    assert all(row.recipients is not None for row in rows(sessions)) and rows(sessions)[-1].sent_here
+    provider.fetched.clear()
+    sync(sessions, provider, mailbox, inbox_batch=3)
+    assert provider.fetched == []
+
+
+def test_a_mailbox_read_for_the_first_time_is_not_read_twice(sessions):
+    provider = Provider([mail(1)], [])
+    mailbox = box()
+    sync(sessions, provider, mailbox)
+    sync(sessions, provider, mailbox)
+    assert provider.fetched == [("inbox", [1], False)]

@@ -38,6 +38,8 @@ def flags(facts: Facts, now: datetime) -> list[Flag]:
     if facts.fall:
         found.append(Flag("deteriorating", "Sentiment falling", f"The mean sentiment score fell {facts.fall}.",
                           shown(facts.fall_emails)))
+    if facts.dependency:
+        found.append(Flag("dependency", "Depends on one person", facts.dependency, shown(last)))
     if facts.gone_quiet:
         found.append(Flag("gone_quiet", "Gone quiet", "They have been quiet for longer than is usual for them.",
                           shown(last)))

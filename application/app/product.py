@@ -9,6 +9,7 @@ AUDIT_ACTIONS = {
     "staff.enabled": "Enabled a Staff account",
     "staff.disabled": "Disabled a Staff account",
     "staff.role_changed": "Changed a Staff role",
+    "staff.team_changed": "Changed a Staff team",
     "mailbox.added": "Added a mailbox",
     "mailbox.updated": "Changed a mailbox",
     "mailbox.enabled": "Enabled a mailbox",
@@ -32,6 +33,8 @@ AUDIT_ACTIONS = {
     "action.changed": "Closed a next best action",
     "action.assigned": "Named the owner of an action",
     "insight.actions_viewed": "Viewed the next best actions",
+    "contact.changed": "Set a contact's role or influence",
+    "insight.team_viewed": "Viewed the communication figures",
 }
 
 
@@ -51,11 +54,13 @@ def build_product() -> Product:
                           ("Open loops", "/loops", "la-tasks", ""), ("Delivery", "/delivery", "la-truck", ""),
                           ("Opportunities", "/opportunities", "la-lightbulb", ""),
                           ("Next actions", "/actions", "la-bolt", ""),
+                          ("My communication", "/team", "la-comments", ""),
                           ("Clients", "/clients", "la-user-friends", ""), ("Prompts", "/prompts", "la-comment-dots", "")),
         role_navigation={"management": (("Client insights", "/insights/clients", "la-heartbeat", ""),
                                         ("Delivery insights", "/insights/delivery", "la-clipboard-check", ""),
                                         ("Opportunity insights", "/insights/opportunities", "la-chart-line", ""),
-                                        ("Action insights", "/insights/actions", "la-forward", ""))},
+                                        ("Action insights", "/insights/actions", "la-forward", ""),
+                                        ("Team insights", "/insights/team", "la-user-friends", ""))},
         notifications_url="/notifications",
         audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",

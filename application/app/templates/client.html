@@ -27,9 +27,27 @@
   {% endif %}
   <ul class="nav nav-pills">
     <li class="nav-item"><a class="nav-link{% if not tab %} active{% endif %}" href="{{ here }}">Overview</a></li>
-    <li class="nav-item"><a class="nav-link{% if tab %} active{% endif %}" href="{{ here }}?tab=missing">What are we missing?</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == "people" %} active{% endif %}" href="{{ here }}?tab=people">People</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == "missing" %} active{% endif %}" href="{{ here }}?tab=missing">What are we missing?</a></li>
   </ul>
-  {% if tab %}
+  {% if tab == "people" %}
+  {% call card("Contacts") %}<p class="p-3 mb-0 text-muted">From the connected mailboxes' mail. Role and influence are set by hand and shared by everyone who deals with this contact.</p>{{ table(contacts) }}{% endcall %}
+  {% call card("Our colleagues") %}
+  <div class="p-3">
+    {% for name, team, count in colleagues %}<p class="mb-1"><strong>{{ name }}</strong>{% if team %} ({{ team }}){% endif %}: {{ count }} message{{ "s" if count != 1 else "" }}</p>
+    {% else %}<p class="mb-0 text-muted">No mail recorded.</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+  {% call card("Connected to") %}
+  <div class="p-3">
+    {% for service, others in services %}<p class="mb-1"><strong>{{ service }}</strong>: {% if others %}also asked for by {{ others|join(", ") }}{% else %}no other client has asked for it{% endif %}</p>
+    {% else %}<p class="mb-1 text-muted">No service named in their opportunities.</p>
+    {% endfor %}
+    <p class="mb-0">Competitors they mentioned: {{ competitors|join(", ") or "none" }}</p>
+  </div>
+  {% endcall %}
+  {% elif tab %}
   {% call card("Early warnings") %}
   <div class="p-3">
     <p class="text-muted">Counted from their email. A reason to look, not proof of trouble.</p>

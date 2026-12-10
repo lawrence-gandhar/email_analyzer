@@ -145,8 +145,15 @@ by when and the expected outcome, with the words that show it. The **Next action
 owner be changed and an action be marked done or dismissed; one whose cause goes away closes itself, and a done or
 dismissed one returns only on newer evidence. Management has **Action insights**, read only. A client's page has a
 **What are we missing?** tab: early warnings (at-risk score, falling sentiment, gone quiet, slower replies, cancellation
-threat, trust concern, competitor), what we do well and where we fall short, opportunities left alone and what to do.
+threat, trust concern, competitor, dependence on one person), what we do well and where we fall short, opportunities left alone and what to do.
 No model writes any of it, and it sees email only.
+
+**People.** A client's page has a **People** tab: each contact with a role and influence set by hand, what they wrote and
+were copied on, how they feel, whether they have gone quiet and who of ours is closest to them; our colleagues who write
+with them; and the other clients who asked for the same service. **My communication** (Staff) and **Team insights**
+(Management, audited) count reply times, mail sent first against answers, what is waiting, overdue promises, escalations
+and appreciation over 90 days, listed by name and never ranked. A warning appears when one person alone holds 80% of a
+client's mail (two or more people's mailboxes needed) or only one contact ever writes.
 
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
@@ -206,7 +213,13 @@ or dismissed). Deleting an analyzed email also takes its words out of any action
 Actions are raised after each mailbox run and once a day (01:00 UTC, by `beat`); each owner gets one notification for
 the new ones. Restart `worker` and `beat` after upgrading.
 
-Next: management view ([design](docs/phases/07-management-view/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+**The client's addresses.** The mail history keeps who at the client wrote and who of theirs was in To or Cc, never
+our addresses or any text. Tell Staff before upgrading. Migration 0025 adds this; mail already recorded has its headers
+read again over the next runs of each mailbox (downgrading drops the addresses). Migration 0026 adds the `contact` table
+of roles set by hand; deleting the last email that names an address removes its entry. Migration 0027 adds a team to
+Staff accounts, which the Admin sets on the Staff page.
+
+Next: dashboards and briefings ([design](docs/phases/08-dashboards-and-briefings/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test

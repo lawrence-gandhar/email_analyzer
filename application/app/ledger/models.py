@@ -1,10 +1,11 @@
-"""One line per message to or from a client: who and when, never what it said."""
+"""One line per message to or from a client: who and when, never what it said. Of the people, only the client's
+addresses are kept, never ours."""
 
 from datetime import datetime
 
 from service_kit.columns import created, owner, primary_id, reference_id
 from service_kit.db import Base
-from sqlalchemy import Boolean, DateTime, Index, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Index, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -24,3 +25,6 @@ class MailMessage(Base):
     carries_quote: Mapped[bool] = mapped_column(Boolean, default=False)
     has_attachment: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = created()
+    contact: Mapped[str] = mapped_column(Text, default="", server_default="")  # the client's address that wrote
+    recipients: Mapped[str | None] = mapped_column(Text, nullable=True)  # theirs in To and Cc; None: not read yet
+    sent_here: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # in this Sent folder

@@ -169,3 +169,24 @@ def test_the_admin_sets_the_role_on_the_staff_page(web):
     assert post(web, f"/staff/{ident}/role/management", {}).status_code == 204
     assert "Management" in web.get("/staff").text and f"/staff/{ident}/role/staff" in web.get("/staff").text
     assert "Changed a Staff role" in web.get("/audit").text
+
+
+def test_the_admin_puts_staff_in_a_team_and_everyone_can_be_looked_up(parts):
+    service = parts[0]
+    sam = run(service.add(ADMIN, "sam", "Sam", STAFF_PASSWORD))
+    run(service.add(ADMIN, "mia", "Mia", STAFF_PASSWORD, role="management"))
+    run(service.set_team(ADMIN, sam.uuid, "  Delivery "))
+    assert run(service.people()) == {"sam": ("Sam", "Delivery"), "mia": ("Mia", "")}
+    with pytest.raises(Rejected):
+        run(service.set_team(ADMIN, sam.uuid, "x" * 61))
+    with pytest.raises(PermissionError):
+        run(service.set_team(STAFF, sam.uuid, "Sales"))
+
+
+def test_the_staff_page_sets_a_team(web):
+    sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
+    post(web, "/staff", {"username": "sam", "display_name": "Sam", "password": STAFF_PASSWORD})
+    uuid = re.search(r'<option value="([0-9a-f]{32})"', web.get("/staff").text).group(1)
+    assert post(web, "/staff/team", {"staff": uuid, "team": "Delivery"}).status_code in (200, 204)
+    assert "Delivery" in web.get("/staff").text
+    assert post(web, "/staff/team", {"staff": "nobody", "team": "x"}).status_code == 404

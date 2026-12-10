@@ -59,6 +59,14 @@ async def missing(request: Request, mailboxes: list, client: str, tab: str, merg
     return {"tab": tab, **await request.app.state.missing(tracked(mailboxes), client, merged)}
 
 
+async def tabbed(request: Request, mailboxes: list, client: str, tab: str, merged: bool) -> dict:
+    """The tab other than the overview, read only when it is the one shown."""
+    if tab == "people":
+        names = await request.app.state.staff_service.people()
+        return {"tab": tab, **await request.app.state.people(tracked(mailboxes), client, names, merged)}
+    return await missing(request, mailboxes, client, tab, merged)
+
+
 class ClientPageController(Controller):
     path = STAFF_PATH
     guards = [require("use_loops", "clients")]
@@ -69,7 +77,7 @@ class ClientPageController(Controller):
         found = await standing(request, mailboxes, client)
         return app_page(request, "client.html", STAFF_PATH, title=found.facts.client, email_base="/results",
                         left_out=0, logged=False, set_target="", here=address(STAFF_PATH, found.facts.client),
-                        **await missing(request, mailboxes, found.facts.client, tab, merged=False),
+                        **await tabbed(request, mailboxes, found.facts.client, tab, merged=False),
                         **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)),
                         **await growth(request, mailboxes, found.facts.client, merged=False))
 
@@ -97,7 +105,7 @@ class ClientInsightController(Controller):
         return app_page(request, "client.html", PATH, title=found.facts.client, email_base="/insights/email",
                         left_out=left_out, logged=True, set_target=address(PATH, found.facts.client),
                         here=address(PATH, found.facts.client),
-                        **await missing(request, mailboxes, found.facts.client, tab, merged=True),
+                        **await tabbed(request, mailboxes, found.facts.client, tab, merged=True),
                         **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)),
                         **await growth(request, mailboxes, found.facts.client, merged=True))
 

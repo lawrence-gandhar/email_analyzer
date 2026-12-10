@@ -30,7 +30,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[x]` done | 01, 02 |
 | [05 Opportunities](05-opportunities/design.md) | `[x]` done | 02, 04 (owner) |
 | [06 Risk and next best action](06-risk-and-next-action/design.md) | `[x]` | 03, 04, 05 |
-| [07 People and relationships](07-people-and-relationships/design.md) | `[ ]` | 01, 02 |
+| [07 People and relationships](07-people-and-relationships/design.md) | `[x]` | 01, 02 |
 | [08 Dashboards and briefings](08-dashboards-and-briefings/design.md) | `[~]` Staff tiles and Admin usage done | 03 to 07 |
 | [09 AI narratives](09-ai-narratives/design.md) | `[~]` per-email summary done | 02 to 07 |
 | [10 Ask your business intelligence](10-ask-business-intelligence/design.md) | `[ ]` | all of the above |
@@ -64,13 +64,13 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 3 Communication quality | 09 | `[ ]` |
 | 4 Client health score | 03 | `[x]` |
 | 5 Recommendations, Next Best Action | 06 | `[x]` |
-| 6 Employee and team intelligence, proactive vs reactive | 07 | `[ ]` |
+| 6 Employee and team intelligence, proactive vs reactive | 07 | `[x]` |
 | 7 Communication gaps and root causes | 09 | `[ ]` |
 | 8 Leadership, business development, delivery, employee dashboards | 08 | `[~]` |
 | 9 Client briefing, meeting prep, follow-up assistant | 09 | `[ ]` |
 | 9 Conversation timeline | 03 | `[x]` |
 | 9 Win/loss analysis | 05, 09 | `[~]` won and lost recorded with reasons |
-| 10 Client relationship mapping | 07 | `[ ]` |
+| 10 Client relationship mapping | 07 | `[x]` |
 | 11 Daily or weekly briefing | 08 | `[ ]` |
 | 12A Cross-client intelligence | 09 | `[ ]` |
 | 12B Historical relationship intelligence | 02, 03 | `[~]` history of analyses |

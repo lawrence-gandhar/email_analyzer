@@ -11,6 +11,10 @@ from app.actions.risk import flags
 from app.actions.rules import BY_KEY, raised
 from app.actions.service import ActionService
 from app.analytics.service import UsageRow
+from app.contacts.page import contact_table
+from app.contacts.pipeline import Line, contacts, dependency
+from app.contacts.service import ContactService
+from app.team.metrics import Loop as TeamLoop, Mail as TeamMail, Person
 from app.evidence import plain, quotes
 from app.delivery.facts import Gap, Item, Report, Wait
 from app.filters.rules import matches
@@ -492,7 +496,42 @@ def client_growth(report: Callable):
     return read
 
 
-def _action_facts(mailbox_id: str, owner: str, name: str, standing, found: list) -> action_facts.Facts:
+def _depends(lines: list[Line]) -> str:
+    found, said = dependency(lines), []
+    if found.person:
+        said.append(f"Of the connected mailboxes, {found.person} alone holds {found.share}% of their {found.total} "
+                    "messages.")
+    if found.only_contact:
+        said.append(f"Only {found.only_contact} has written to us, in the mail the connected mailboxes hold.")
+    return " ".join(said)
+
+
+def contact_reader(sessions) -> Callable:
+    """The ledger of these mailboxes as the contacts logic reads it."""
+    mail, mailbox, result = MailMessage, Mailbox, PipelineResult
+
+    async def read(mailbox_ids: list[str], client: str | None = None) -> list[Line]:
+        if not mailbox_ids:
+            return []
+        query = select(mail, mailbox.owner_username).join(mailbox, mailbox.uuid == mail.mailbox_id).where(
+            mail.mailbox_id.in_(mailbox_ids), mail.sent_at >= datetime.now(UTC) - HISTORY).order_by(mail.id)
+        if client:
+            query = query.where(mail.client == client)
+        async with sessions() as session:
+            rows = (await session.execute(query)).all()
+            scores = {(box, message): score for box, message, score in await session.execute(select(
+                result.mailbox_id, result.message_id, result.sentiment_score).where(
+                result.mailbox_id.in_(mailbox_ids), result.superseded.is_(False), result.status == "done",
+                result.direction == "in"))}
+        return [Line(owner, row.client, row.message_id, row.thread_key, row.direction, _utc(row.sent_at), row.contact,
+                     tuple((row.recipients or "").split()), row.recipients is not None,
+                     scores.get((row.mailbox_id, row.message_id))) for row, owner in rows]
+
+    return read
+
+
+def _action_facts(mailbox_id: str, owner: str, name: str, standing, found: list,
+                  lines: list[Line]) -> action_facts.Facts:
     """One client, from its standing and its opportunities, as the rules read it."""
     known = standing.facts
     said = {e.result_id: e.quote or e.summary or e.subject for e in known.emails}
@@ -518,19 +557,22 @@ def _action_facts(mailbox_id: str, owner: str, name: str, standing, found: list)
         [email(e) for e in fall.emails] if fall else [], standing.gone_quiet, standing.slowing,
         waiting.unanswered_since if waiting else None,
         [action_facts.Email(s.result_id, s.message_id, s.quote, s.at)
-         for s in sorted(waiting.signals, key=lambda s: s.at, reverse=True)] if waiting else [])
+         for s in sorted(waiting.signals, key=lambda s: s.at, reverse=True)] if waiting else [], _depends(lines))
 
 
 def action_facts_reader(sessions, settings_service) -> Callable:
     """What the warnings and rules know of each client of these mailboxes, taken together."""
     health = health_service(sessions, settings_service)
     opportunities = opportunity_reader(sessions, leak_days(settings_service))
+    people = contact_reader(sessions)
 
     async def read(mailbox_ids: list[str], owner: str = "", client: str | None = None) -> list[action_facts.Facts]:
         standings = await health.clients(mailbox_ids, client)
         found = (await opportunities(mailbox_ids)).opportunities
         mailbox_id = mailbox_ids[0] if len(mailbox_ids) == 1 else ""
-        return [_action_facts(mailbox_id, owner, name, standing, [o for o in found if o.client == name])
+        lines = await people(mailbox_ids, client)
+        return [_action_facts(mailbox_id, owner, name, standing, [o for o in found if o.client == name],
+                              [line for line in lines if line.client == name])
                 for name, standing in standings.items()]
 
     return read
@@ -574,5 +616,84 @@ def missing_reader(sessions, settings_service, actions: ActionService) -> Callab
         return {"flags": [flag for known in await facts(mailbox_ids, client=client) for flag in flags(known, now)],
                 "missed": [o for o in found if o.stage in OPEN_STAGES and (o.leak or not o.owner)],
                 "todo": [(BY_KEY[row.rule], row) for row in (unique(todo) if merged else todo) if row.rule in BY_KEY]}
+
+    return read
+
+
+def _gone_quiet(now: datetime) -> Callable:
+    """The ledger's own judgement of silence, one contact at a time."""
+    def silence(lines: list[tuple]) -> dict[str, bool]:
+        found = clients((Message("", thread, direction, address, at) for address, thread, direction, at in lines), now)
+        return {item.name: item.gone_quiet for item in found}
+
+    return silence
+
+
+def people_reader(sessions, contact_service: ContactService, opportunity_report: Callable) -> Callable:
+    """For a client's People tab: the contacts, our colleagues who write with them and what connects them to
+    others, from the mailboxes asked about."""
+    lines_of = contact_reader(sessions)
+
+    async def read(mailbox_ids: list[str], client: str, names: dict[str, tuple[str, str]], merged: bool) -> dict:
+        lines = await lines_of(mailbox_ids, client)
+        now = datetime.now(UTC)
+
+        def name(username: str) -> str:
+            return names.get(username, (username, ""))[0]
+
+        exchanged: dict[str, dict[str, set[str]]] = {}  # address -> owner -> message ids
+        messages: dict[str, set[str]] = {}
+        for line in lines:
+            messages.setdefault(line.owner, set()).add(line.message_id)
+            for address in (line.contact, *line.recipients):
+                if address:
+                    exchanged.setdefault(address, {}).setdefault(line.owner, set()).add(line.message_id)
+        closest = {address: name(max(sorted(owners), key=lambda owner: len(owners[owner])))
+                   for address, owners in exchanged.items()}
+        found = (await opportunity_report(mailbox_ids)) if mailbox_ids else PipelineReport()
+        wanted = sorted({o.service for o in found.opportunities if o.client == client and o.service})
+        services = [(service, sorted({o.client for o in found.opportunities if o.client != client
+                                      and o.service.casefold() == service.casefold()})) for service in wanted]
+        return {
+            "contacts": contact_table(contacts(lines, now, _gone_quiet(now)), await contact_service.of([client]),
+                                      closest, can_set=not merged),
+            "colleagues": sorted((name(owner), names.get(owner, ("", ""))[1], len(ids))
+                                 for owner, ids in messages.items()),
+            "services": services,
+            "competitors": sorted({m.name for m in found.competitors if m.client == client})}
+
+    return read
+
+
+def communication_reader(sessions) -> Callable:
+    """What each owner of these mailboxes did, for the communication figures."""
+    mail = MailMessage
+
+    async def read(mailboxes: list) -> list[Person]:
+        if not mailboxes:
+            return []
+        owners = {m.uuid: m.owner_username for m in mailboxes}
+        ids = list(owners)
+        async with sessions() as session:
+            messages = list(await session.scalars(select(mail).where(
+                mail.mailbox_id.in_(ids), mail.sent_at >= datetime.now(UTC) - HISTORY).order_by(mail.id)))
+            loops = list(await session.scalars(select(OpenLoop).where(
+                OpenLoop.mailbox_id.in_(ids), OpenLoop.status != DISMISSED, OpenLoop.verdict != NOT_REAL)))
+            praise = list(await session.scalars(select(Observation).where(
+                Observation.mailbox_id.in_(ids), Observation.kind == "appreciation",
+                Observation.verdict != NOT_REAL).order_by(Observation.id)))
+        found = []
+        for owner in sorted(set(owners.values())):
+            mine = {box for box, name in owners.items() if name == owner}
+            found.append(Person(
+                owner,
+                [TeamMail(m.mailbox_id, m.thread_key, m.direction, _utc(m.sent_at),
+                          m.direction == "out" and m.sent_here) for m in messages if m.mailbox_id in mine],
+                [TeamLoop(row.loop_kind, _utc(row.opened_at), row.due, row.status == OPEN)
+                 for row in loops if row.mailbox_id in mine],
+                # One email in two of their mailboxes is praise received once.
+                [_utc(row.observed_at) for row in once_per_email(
+                    [row for row in praise if row.mailbox_id in mine])]))
+        return found
 
     return read

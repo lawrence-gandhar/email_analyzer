@@ -25,3 +25,4 @@ class Staff(Base):
     # A session holds this stamp. It changes whenever the account is switched on or off or its role changes, so an old session never revives.
     session_stamp: Mapped[str] = mapped_column(Text, default=new_id)
     created_at: Mapped[datetime] = created()
+    team: Mapped[str] = mapped_column(Text, default="", server_default="")  # set by the Admin

@@ -1,6 +1,6 @@
 """Deleting analyzed emails: everything the application stored about them. The mailbox is never connected to.
 
-An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, decisions about opportunities and
+An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, roles of contacts no message names any more, decisions about opportunities and
 actions left with no evidence, with the saved run logs naming it and
 the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
 
@@ -11,6 +11,7 @@ from sqlalchemy import delete, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.actions.models import Action
+from app.contacts.models import Contact
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.observations.models import Observation
@@ -41,6 +42,7 @@ class Clearing:
             for mailbox_id in mailbox_ids:
                 wanted = None if emails is None else {message for box, message in emails if box == mailbox_id}
                 cleared[mailbox_id] = await self._database(session, mailbox_id, wanted)
+            await self._contacts(session)
         # After the commit: a failure above leaves the logs of emails that are still there.
         for mailbox_id, message_ids in cleared.items():
             await self._runs.purge(mailbox_id, None if emails is None else message_ids)
@@ -91,6 +93,21 @@ class Clearing:
             kept = ((row.client, row.service.casefold()) in named if row.service
                     else row.client in asked or any(client == row.client for client, _ in named))
             if not kept:
+                await session.delete(row)
+
+    @staticmethod
+    async def _contacts(session: AsyncSession) -> None:
+        """What was said about a contact goes with the last message, in any mailbox, that names the address."""
+        await session.flush()
+        rows = list(await session.scalars(select(Contact)))
+        if not rows:
+            return
+        named = set()
+        for contact, recipients in await session.execute(select(MailMessage.contact, MailMessage.recipients).where(
+                MailMessage.client.in_({row.client for row in rows}))):
+            named.update((contact, *(recipients or "").split()))
+        for row in rows:
+            if row.address not in named:
                 await session.delete(row)
 
     @staticmethod

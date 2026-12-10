@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ledger.models import MailMessage
@@ -64,6 +64,23 @@ class LedgerRepository:
             *extra).group_by(column)
         async with self._sessions() as session:
             return dict((await session.execute(query)).all())
+
+    async def fill(self, mailbox_id: str, people: dict[str, dict[str, str]], sent_here: bool) -> None:
+        """Addresses for rows that have none yet."""
+        async with self._sessions.begin() as session:
+            for message_id, values in people.items():
+                mine = (MailMessage.mailbox_id == mailbox_id, MailMessage.message_id == message_id)
+                await session.execute(update(MailMessage).where(*mine, MailMessage.recipients.is_(None))
+                                      .values(**values))
+                if sent_here:
+                    await session.execute(update(MailMessage).where(*mine).values(sent_here=True))
+
+    async def sent_here(self, mailbox_id: str, message_ids: list[str]) -> None:
+        async with self._sessions.begin() as session:
+            for start in range(0, len(message_ids), _BATCH):
+                await session.execute(update(MailMessage).where(
+                    MailMessage.mailbox_id == mailbox_id,
+                    MailMessage.message_id.in_(message_ids[start:start + _BATCH])).values(sent_here=True))
 
     async def add(self, rows: list[MailMessage]) -> None:
         if not rows:

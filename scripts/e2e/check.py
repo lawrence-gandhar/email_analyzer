@@ -108,6 +108,7 @@ def main() -> None:
         check_delivery(admin, staff, f"m{suffix}", name)
         check_opportunities(admin, staff, f"m{suffix}")
         check_action_insights(admin, f"m{suffix}")
+        check_people(admin, staff, f"m{suffix}")
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -255,6 +256,21 @@ def check_action_insights(admin: httpx.Client, lead_name: str) -> None:
         assert "recorded in the audit log" in page and "management-level conversation" in page, "FAIL: no insights"
     assert "Viewed the next best actions" in admin.get("/audit").text, "FAIL: the view was not audited"
     print("OK: Management reads the actions, and the view is audited.")
+
+
+def check_people(admin: httpx.Client, staff: httpx.Client, lead_name: str) -> None:
+    page = staff.get("/clients/customer.test?tab=people").text
+    found = re.search(r'/contacts/set\?client=customer\.test&(?:amp;)?address=[^"&]+', page)
+    assert found and "@customer.test" in page, "FAIL: no contact recorded"
+    path = found.group(0).replace("&amp;", "&")
+    assert post(staff, path, {"role": "decision_maker"}).status_code in (200, 204), "FAIL: the role was not set"
+    assert 'value="decision_maker" selected' in staff.get("/clients/customer.test?tab=people").text, "FAIL: no role"
+    assert "not ranked" in staff.get("/team").text, "FAIL: no communication figures"
+    with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as lead:
+        sign_in(lead, lead_name, "e2e-password-long")
+        assert "recorded in the audit log" in lead.get("/insights/team").text, "FAIL: no team insights"
+    assert "Viewed the communication figures" in admin.get("/audit").text, "FAIL: the view was not audited"
+    print("OK: a contact with a role set by hand, and communication figures for Staff and Management.")
 
 
 if __name__ == "__main__":
