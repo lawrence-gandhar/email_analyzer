@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import literal, select
 
 from app.analytics.service import UsageRow
 from app.filters.rules import matches
@@ -18,7 +18,7 @@ from app.mailboxes.service import MailboxService
 from app.mailrules import address_of, client_of, is_automated, our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
-from app.pipeline.models import PipelineResult
+from app.pipeline.models import ClearedUsage, PipelineResult
 from app.prompts.repository import PromptRepository
 from app.prompts.service import in_force
 from app.promptspec import ESCALATIONS, Prompt
@@ -155,19 +155,26 @@ def notifier(notifications: NotificationRepository):
 
 def usage_reader(sessions):
     """What the analytics read: figures and labels joined to the mailbox's owner, never subjects or text."""
-    result, mailbox = PipelineResult, Mailbox
+    result, mailbox, cleared = PipelineResult, Mailbox, ClearedUsage
 
     async def read(since: datetime | None, owner: str | None) -> list[UsageRow]:
         query = select(mailbox.owner_username, mailbox.uuid, mailbox.name, result.message_id, result.status,
                        result.superseded, result.model, result.input_tokens, result.output_tokens, result.cost,
                        result.reused_from, result.prompts, result.sentiment_label, result.category,
                        result.created_at, result.direction).join(mailbox, mailbox.uuid == result.mailbox_id)
-        if since is not None:
-            query = query.where(result.created_at >= since)
-        if owner is not None:
-            query = query.where(mailbox.owner_username == owner)
+        # Deleted analyses were still paid for. They have no Message-ID, sentiment or category left.
+        gone = select(mailbox.owner_username, mailbox.uuid, mailbox.name, literal(""), cleared.status,
+                      cleared.superseded, cleared.model, cleared.input_tokens, cleared.output_tokens, cleared.cost,
+                      cleared.reused, cleared.prompts, literal(""), literal(""),
+                      cleared.created_at, cleared.direction).join(mailbox, mailbox.uuid == cleared.mailbox_id)
+        found = []
         async with sessions() as session:
-            found = (await session.execute(query)).all()
+            for table, part in ((result, query), (cleared, gone)):
+                if since is not None:
+                    part = part.where(table.created_at >= since)
+                if owner is not None:
+                    part = part.where(mailbox.owner_username == owner)
+                found += (await session.execute(part)).all()
         return [UsageRow(*row[:10], bool(row[10]), *row[11:14],
                          row[14] if row[14].tzinfo else row[14].replace(tzinfo=UTC), row[15] == "out") for row in found]
 

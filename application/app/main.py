@@ -21,6 +21,7 @@ from app.accounts.service import StaffService
 from app.analytics.controller import UsageController
 from app.analytics.service import AnalyticsService
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
+from app.clearing import Clearing
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
 from app.filters.controller import FilterController
@@ -76,6 +77,7 @@ def create_app(
     mailboxes = MailboxService(
         MailboxRepository(resources.sessions), cipher, resources.audit, provider_factory=provider_factory,
         resolve=resolve, allowed_hosts=settings.allowed_mail_host_list)
+    runs = run_store or RunStore(resources.redis)
     state = {
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
@@ -87,7 +89,8 @@ def create_app(
         "notification_repository": NotificationRepository(resources.sessions),
         "ledger_repository": LedgerRepository(resources.sessions),
         "loop_service": LoopService(LoopRepository(resources.sessions)),
-        "run_store": run_store or RunStore(resources.redis),
+        "run_store": runs,
+        "clearing": Clearing(resources.sessions, runs, resources.audit),
         "run_repository": RunRepository(resources.sessions),
         "queue": queue or CeleryQueue(create_celery_app(settings)),
         # The filters package never imports mailboxes: it is handed the ownership check.

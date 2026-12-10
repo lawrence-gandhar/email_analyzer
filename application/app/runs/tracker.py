@@ -80,15 +80,17 @@ class RunTracker:
             if entry["state"] == "pending":  # never reached: say so instead of leaving it waiting
                 await self._write(run_id, node, "skipped", "", "", "skipped", "Not needed in this run.")
         await self._write(run_id, RUN, status, summary)
-        meta = await self._store.meta(run_id) or {}
-        events = await self._store.events(run_id)
-        row = PipelineRun(
-            uuid=run_id, owner_username=meta.get("owner", ""), mailbox_id=meta.get("mailbox_id", ""),
-            mailbox_name=meta.get("mailbox_name", ""), kind=meta.get("kind", "mailbox"), target=meta.get("target", ""),
-            status=status, summary=summary, started_at=datetime.fromisoformat(meta["started_at"]) if meta else _now(),
-            finished_at=_now(), graph=json.dumps(self._graph.get(run_id, {})), log=json.dumps(events))
-        await self._repository.add(row)  # the database first, so a reader always finds the run in one place or the other
-        await self._store.delete(run_id)
+        meta = await self._store.meta(run_id)
+        if meta:  # None: its email was deleted while it ran, so there is nothing to keep
+            events = await self._store.events(run_id)
+            row = PipelineRun(
+                uuid=run_id, owner_username=meta.get("owner", ""), mailbox_id=meta.get("mailbox_id", ""),
+                mailbox_name=meta.get("mailbox_name", ""), kind=meta.get("kind", "mailbox"),
+                target=meta.get("target", ""), status=status, summary=summary,
+                started_at=datetime.fromisoformat(meta["started_at"]), finished_at=_now(),
+                graph=json.dumps(self._graph.get(run_id, {})), log=json.dumps(events))
+            await self._repository.add(row)  # the database first, so a reader always finds the run in one place or the other
+            await self._store.delete(run_id)
         for table in (self._seq, self._counts, self._graph):
             table.pop(run_id, None)
 

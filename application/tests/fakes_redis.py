@@ -1,6 +1,9 @@
 """The few Redis commands a run's store uses, kept in memory and answering as the real client does (bytes)."""
 
 
+from fnmatch import fnmatch
+
+
 def _b(value) -> bytes:
     return value if isinstance(value, bytes) else str(value).encode()
 
@@ -12,6 +15,11 @@ class FakeRedis:
 
     async def exists(self, key: str) -> int:
         return int(key in self.hashes or key in self.streams)
+
+    async def scan_iter(self, match: str = "*"):
+        for key in [*self.hashes, *(k for k in self.streams if k not in self.hashes)]:
+            if fnmatch(key, match):
+                yield _b(key)
 
     async def hset(self, key: str, field=None, value=None, mapping=None) -> int:
         entries = dict(mapping or {})

@@ -4,6 +4,7 @@ import pytest
 from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
+    Check,
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
     Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, CompareCell, CompareColumn, CompareLine, CompareMatrix, ProgressCard, ChartPoint, ColumnChart, component_scripts, component_stylesheets,
 )
@@ -571,3 +572,9 @@ def test_column_chart_says_when_there_is_nothing():
     html = render(use("column_chart") + "{{ column_chart(d) }}",
                   d=ColumnChart("Spend", [ChartPoint("1 May", 0, "0")], 0, "0", "0", empty="Quiet."))
     assert "Quiet." in html and "<svg" not in html
+
+
+def test_a_table_can_offer_rows_to_tick():
+    html = render('{% from "table/table.html" import table %}{{ table(data) }}', data=Table(
+        "things", [Column("pick", "", select_all=True)], [{"pick": Check("ids", "a1", "Select the first")}]))
+    assert 'name="ids" value="a1"' in html and "ui-table__select-all" in html

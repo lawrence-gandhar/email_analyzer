@@ -10,7 +10,7 @@ from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import link, paged
 from service_kit.web import app_page, page, redirect, refused, when
-from ui_kit import Action, Actions, Badge, Column, Stacked, Table
+from ui_kit import Action, Actions, Badge, Check, Column, Stacked, Table
 
 from app.auth import current_actor
 from app.pipeline.evidence import highlights
@@ -70,21 +70,26 @@ def quotes(text: str) -> list[str]:
     return [quote for quote in found if isinstance(quote, str)] if isinstance(found, list) else []
 
 
-def result_actions(row: PipelineResult) -> list[Action]:
+def delete_action(row: PipelineResult, busy: bool = False) -> Action:
+    return Action("Delete", "la-trash", post=f"/results/{row.uuid}/delete", target="body", disabled=busy,
+                  confirm="Delete this email's results? The email stays in your mailbox.")
+
+
+def result_actions(row: PipelineResult, busy: bool = False) -> list[Action]:
     actions = [Action("Open", "la-envelope-open", href=f"/results/{row.uuid}")]
     if row.run_id:
         actions.append(Action("View pipeline run", "la-eye", get=f"/runs/{row.run_id}"))
     if row.direction != "out":  # a sent reply is read once, as it goes out
         actions.append(Action("Analyze again", "la-redo", post=f"/results/{row.uuid}/reanalyze", panel=True))
-    return actions
+    return [*actions, delete_action(row, busy)]
 
 
-def result_table(rows: list[PipelineResult], names: dict[str, str]) -> Table:
-    out = [{"subject": Stacked(row.subject or "(no subject)", row.sender), "mailbox": names.get(row.mailbox_id, ""),
+def result_table(rows: list[PipelineResult], names: dict[str, str], busy: bool = False) -> Table:
+    out = [{"select": Check("ids", row.uuid, f"Select {row.subject or '(no subject)'}", disabled=busy), "subject": Stacked(row.subject or "(no subject)", row.sender), "mailbox": names.get(row.mailbox_id, ""),
             "sentiment": sentiment_badge(row), "category": category_badge(row), "received": when(row.received_at),
-            "detail": Actions(result_actions(row))}
+            "detail": Actions(result_actions(row, busy))}
            for row in rows]
-    return Table("results", [Column("subject", "Email"), Column("mailbox", "Mailbox"), Column("sentiment", "Sentiment"),
+    return Table("results", [Column("select", "", select_all=True), Column("subject", "Email"), Column("mailbox", "Mailbox"), Column("sentiment", "Sentiment"),
                              Column("category", "Category"), Column("received", "Received"), Column("detail", "")],
                  out, "No emails analyzed yet. Add a rule to a mailbox and press Run now.")
 
@@ -121,10 +126,10 @@ class ResultsController(Controller):
         mailboxes = await my_mailboxes(request)
         rows = await results(request).for_mailboxes([m.uuid for m in mailboxes])
         shown, pages = paged(rows, page_number, "/results")
+        running = any(in_progress(m.last_status, m.last_run_at) for m in mailboxes)
         return app_page(request, "results.html", "/results", title="Results",
-                        result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}), pages=pages,
-                        refresh=link("/results", page=page_number),
-                        running=any(in_progress(m.last_status, m.last_run_at) for m in mailboxes))
+                        result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}, running), pages=pages,
+                        refresh=link("/results", page=page_number), running=running, any_results=bool(rows))
 
     @get("/results/{result_id:str}")
     async def detail(self, request: Request, result_id: str) -> Template:
@@ -138,7 +143,8 @@ class ResultsController(Controller):
                         analyzed=bool(row.body or row.summary), current=current, cost=money(row.cost),
                         input_tokens=tokens(row.input_tokens), output_tokens=tokens(row.output_tokens),
                         task_table=task_table(row), history_table=history_table(history, row), runs=len(history),
-                        attention=attention(row))
+                        attention=attention(row),
+                        busy=in_progress(mailbox.last_status, mailbox.last_run_at))
 
     @get("/results/{result_id:str}/compare")
     async def compare(self, request: Request, result_id: str,
@@ -177,6 +183,36 @@ class ResultsController(Controller):
         if not row.is_active:
             return refused(request, "This mailbox is disabled.")
         return await open_runs(request, [row], kind=KIND_EMAIL, target=result.message_id)
+
+    @post("/results/{result_id:str}/delete", status_code=200)
+    async def delete_one(self, request: Request, result_id: str) -> Response | Template:
+        return await self._delete(request, [result_id])
+
+    @post("/results/delete", status_code=200)
+    async def delete_selected(self, request: Request) -> Response | Template:
+        ids = [str(value) for value in (await request.form()).getall("ids", [])]
+        if not ids:
+            return refused(request, "Tick the emails to delete first.")
+        return await self._delete(request, ids)
+
+    @post("/results/clear", status_code=200)
+    async def clear(self, request: Request) -> Response | Template:
+        return await self._delete(request, None)
+
+    @staticmethod
+    async def _delete(request: Request, result_ids: list[str] | None) -> Response | Template:
+        """These results' emails, or with None all of them. One that is not this person's stops the whole request."""
+        if result_ids is None:
+            emails, mailboxes = None, await my_mailboxes(request)
+        else:
+            found = [await my_result(request, result_id) for result_id in result_ids]
+            emails = {(row.mailbox_id, row.message_id) for row, _ in found}
+            mailboxes = list({mailbox.uuid: mailbox for _, mailbox in found}.values())
+        if any(in_progress(m.last_status, m.last_run_at) for m in mailboxes):
+            return refused(request, "A mailbox is being analyzed. Delete when the run has finished.")
+        actor = await current_actor(request)
+        await request.app.state.clearing.clear(actor.name, [m.uuid for m in mailboxes], emails)
+        return redirect("/results")
 
     @get("/mailboxes/{mailbox_id:str}/run-status")
     async def run_status(self, request: Request, mailbox_id: str) -> Template:

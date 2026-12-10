@@ -140,6 +140,11 @@ def test_one_email_is_analyzed_again_and_the_earlier_result_is_kept(sessions):
 
 def test_an_email_gone_from_the_server_fails_the_run_in_words(sessions):
     service, redis = tracked(sessions, FakeSources(), FetchingProvider([]))
+
+    async def analyzed_before():
+        async with sessions.begin() as session:
+            session.add(PipelineResult(mailbox_id="m1", message_id="<gone@x>", status="done"))
+    run(analyzed_before())
     run_id = run(RunStore(redis).create(owner="alice", mailbox_id="m1", mailbox_name="Support", kind="email",
                                         target="<gone@x>"))
     run(service.run_tracked(run_id))

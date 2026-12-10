@@ -193,6 +193,9 @@ class PipelineService:
         if row is None or not row.is_active:
             await self._abandon(row, run_id, "The mailbox is disabled or gone.")
             return
+        if not await self._results.existing_ids(row.uuid, [message_id]):
+            await self._abandon(row, run_id, "The email has been deleted.")
+            return
         log = await self._begin(row, run_id, KIND_EMAIL, message_id)
         stage = "connect"
         try:
@@ -209,6 +212,9 @@ class PipelineService:
             await log("fetch", "done", f"Found “{mail.subject or '(no subject)'}”.")
             records = await self._analyze(row.uuid, [mail], log, run_id, total=1, reuse=False)  # asked for: a real run
             stage = "store"
+            if not await self._results.existing_ids(row.uuid, [message_id]):  # deleted while the model worked
+                await self._end(run_id, "failed", "The email has been deleted.")
+                return
             await log("store", "running", "Replacing the stored result.")
             await self._results.replace([self._row(row.uuid, record, run_id) for record in records])
             await self._found(row, records, log)
@@ -315,8 +321,12 @@ class PipelineService:
                                         lookup if reuse else None, analysis.prompts, sent)
         async with self._saver() as saver:
             graph = build_parent_graph(subgraph, lambda: [asdict(mail) for mail in emails], saver)
-            config = run_config(f"mailbox-{mailbox_id}-{uuid4().hex}", self._concurrency)
-            final = await graph.ainvoke({}, config)
+            thread = f"mailbox-{mailbox_id}-{uuid4().hex}"
+            try:
+                final = await graph.ainvoke({}, run_config(thread, self._concurrency))
+            finally:  # the progress holds whole bodies and nothing resumes it
+                if saver is not None:
+                    await saver.adelete_thread(thread)
         # Each result is given its id here, so what was found in it can point back to it.
         return [record | {"provenance": analysis.provenance(record), "id": new_id(),
                           "direction": "out" if sent else "in"} for record in final.get("results", [])]
