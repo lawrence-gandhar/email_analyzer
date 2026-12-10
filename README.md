@@ -148,6 +148,13 @@ dismissed one returns only on newer evidence. Management has **Action insights**
 threat, trust concern, competitor, dependence on one person), what we do well and where we fall short, opportunities left alone and what to do.
 No model writes any of it, and it sees email only.
 
+**People.** A client's page has a **People** tab: each contact with a role and influence set by hand, what they wrote and
+were copied on, how they feel, whether they have gone quiet and who of ours is closest to them; our colleagues who write
+with them; and the other clients who asked for the same service. **My communication** (Staff) and **Team insights**
+(Management, audited) count reply times, mail sent first against answers, what is waiting, overdue promises, escalations
+and appreciation over 90 days, listed by name and never ranked. A warning appears when one person alone holds 80% of a
+client's mail (two or more people's mailboxes needed) or only one contact ever writes.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
@@ -212,7 +219,7 @@ read again over the next runs of each mailbox (downgrading drops the addresses).
 of roles set by hand; deleting the last email that names an address removes its entry. Migration 0027 adds a team to
 Staff accounts, which the Admin sets on the Staff page.
 
-Next: management view ([design](docs/phases/07-management-view/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+Next: dashboards and briefings ([design](docs/phases/08-dashboards-and-briefings/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test

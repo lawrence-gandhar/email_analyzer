@@ -9,7 +9,7 @@ the client's domain.
 
 ## To build
 
-### `[~]` Contacts
+### `[x]` Contacts
 Contact address on ledger rows, and a `contact` list per client with a role set by hand (decision maker, influencer,
 technical, procurement, project), influence, and sentiment and engagement counted from mail. Silence per contact reuses
 `ledger/silence.py`.
@@ -18,11 +18,11 @@ technical, procurement, project), influence, and sentiment and engagement counte
 One colleague handles 80% or more of a client's messages (15 or more), or only one contact ever writes. Worded as "of
 the connected mailboxes".
 
-### `[ ]` Relationship graph
+### `[x]` Relationship graph
 Clients, contacts, colleagues, teams, services, opportunities, competitors as queries over existing tables, shown as
 tables ("who is closest to the decision maker", "who else asked for this service"). No graph database.
 
-### `[ ]` Communication metrics
+### `[x]` Communication metrics
 Per colleague and team: reply times, follow-ups due, escalations, appreciation received, and **proactive against
 reactive** (we wrote first, or again unprompted, against answered a client message). Listed by name, never ranked, with
 the caution that volume and speed are not productivity. Staff see their own; Management sees all. Needs `staff.team`.
@@ -37,3 +37,10 @@ the caution that volume and speed are not productivity. Staff see their own; Man
 6. "One colleague handles it" means: 80% or more of a client's messages (15 or more) are held by one person alone, and
    mailboxes of two or more people have seen the client. With one, nothing is claimed.
 7. No projects.
+
+## Limits
+- A contact is called quiet only after 15 messages with them and our own replies among them.
+- Reply time, sent, proactive and reactive need a mailbox with a Sent folder; a POP3 one shows "Not known".
+- An address in two of one person's mailboxes can be counted twice in "waiting" and "escalations".
+- A person is the owner of a mailbox: a shared mailbox counts as its owner.
+- Addresses of mail that has since left the server are never filled in.

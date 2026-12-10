@@ -55,10 +55,10 @@ def _sending(person: Person, now: datetime) -> tuple[list[timedelta], int, int] 
         return None
     # What a colleague sent still ends the client's wait, so it takes part in the conversation but is not counted.
     mails = sorted(person.mails, key=lambda m: aware(m.sent_at))
+    ours = {(m.mailbox_id, m.thread_key, aware(m.sent_at)) for m in mails if m.mine}
     times = [turn.answered - aware(turn.first.sent_at) for turn in turns(mails)
              if turn.direction == "in" and turn.answered and turn.answered >= now - WINDOW
-             and any(m.mine and aware(m.sent_at) == turn.answered and (m.mailbox_id, m.thread_key)
-                     == (turn.first.mailbox_id, turn.first.thread_key) for m in mails)]
+             and (turn.first.mailbox_id, turn.first.thread_key, turn.answered) in ours]
     before: dict[tuple[str, str], str] = {}
     proactive = reactive = 0
     for item in mails:

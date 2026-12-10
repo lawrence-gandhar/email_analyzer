@@ -23,6 +23,10 @@ from app.accounts.repository import StaffRepository
 from app.accounts.service import StaffService
 from app.analytics.controller import UsageController
 from app.analytics.service import AnalyticsService
+from app.contacts.controller import ContactController
+from app.contacts.repository import ContactRepository
+from app.contacts.service import ContactService
+from app.team.controller import TeamController, TeamInsightController
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
 from app.config import Settings, load_settings
@@ -50,8 +54,9 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
-from app.wiring import (client_growth, delivery_report, evidence_reader, health_service, leak_days, missing_reader,
-                        opportunity_reader, settings_defaults, usage_reader)
+from app.wiring import (client_growth, communication_reader, contact_reader, delivery_report, evidence_reader,
+                        health_service, leak_days, missing_reader, opportunity_reader, people_reader,
+                        settings_defaults, usage_reader)
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -95,7 +100,12 @@ def create_app(
                                        settings_defaults(settings))
     opportunities = opportunity_reader(resources.sessions, leak_days(settings_service))
     actions = ActionService(ActionRepository(resources.sessions))
+    contact_service = ContactService(ContactRepository(resources.sessions))
     state = {
+        "contact_service": contact_service,
+        "contact_lines": contact_reader(resources.sessions),
+        "people": people_reader(resources.sessions, contact_service, opportunities),
+        "communication": communication_reader(resources.sessions),
         "action_service": actions,
         "missing": missing_reader(resources.sessions, settings_service, actions),
         "settings": settings,
@@ -136,7 +146,8 @@ def create_app(
                   ObservationController,
                   EvidenceController, ClientPageController, ClientInsightController, DeliveryController,
                   DeliveryInsightController, OpportunityController, OpportunityInsightController,
-                  ActionController, ActionInsightController],
+                  ActionController, ActionInsightController,
+                  ContactController, TeamController, TeamInsightController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 
