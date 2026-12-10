@@ -11,15 +11,15 @@ from ui_kit import Badge, Column, Table, Tile
 
 from app.analytics import view
 from app.analytics.controller import overview
-from app.auth import current_actor
 from app.ledger.controller import my_clients
+from app.scope import own_mailboxes
 
 CHECK_NAMES = {"database": "Application database", "redis": "Job queue"}
 
 
 async def waiting_tiles(request: Request) -> list[Tile]:
     """What needs a Staff member now, from their own mailboxes."""
-    mailboxes = await request.app.state.mailbox_service.list_for_staff(await current_actor(request))
+    mailboxes = await own_mailboxes(request)
     entries = await request.app.state.loop_service.queue([m.uuid for m in mailboxes])
     escalations = sum(entry.loop.loop_kind == "escalation" for entry in entries)
     quiet = sum(client.gone_quiet for client in await my_clients(request))

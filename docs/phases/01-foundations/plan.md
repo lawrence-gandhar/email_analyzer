@@ -8,7 +8,7 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
 ## To do
 - `[x]` **0. Ask the open questions** in the design (answered 2026-12-10).
 
-- `[ ]` **1. One mailbox lookup.** Create `app/scope.py`; add `scope` to `ALLOWED_APP_IMPORTS` in
+- `[x]` **1. One mailbox lookup.** Create `app/scope.py`; add `scope` to `ALLOWED_APP_IMPORTS` in
   `tests/test_independence.py`; use `own_mailboxes` in `pipeline/controller.py`, `loops/controller.py`,
   `ledger/controller.py`, `dashboard.py`, `prompts/controller.py`.
   Test first: Staff see only their own. Done when all tests pass. Commit `refactor: one lookup for own mailboxes`.

@@ -15,6 +15,7 @@ from app.auth import current_actor
 from app.promptspec import MAX_INSTRUCTIONS, TASKS, TITLES, rules
 from app.prompts.models import SYSTEM
 from app.prompts.service import PromptService, label
+from app.scope import own_mailboxes
 
 SYSTEM_PATH = "/system-prompts"
 OWN_PATH = "/prompts"
@@ -119,7 +120,7 @@ class PromptController(Controller):
     @get()
     async def index(self, request: Request, mailbox: str = "") -> Template:
         actor = await current_actor(request)
-        mailboxes = await request.app.state.mailbox_service.list_for_staff(actor)
+        mailboxes = await own_mailboxes(request)
         chosen = next((m for m in mailboxes if m.uuid == mailbox), None)
         if mailbox and chosen is None:
             raise NotFoundException()

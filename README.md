@@ -124,7 +124,8 @@ cost columns and the history of analyses (downgrading 0012 deletes the supersede
 sent replies); 0016 adds the `cleared_usage` table (downgrading drops the costs of deleted analyses). Run `python -m app.seed` after
 migrating (compose does) to store the first system prompts.
 
-How it works: [docs/architecture.md](docs/architecture.md).
+How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+`application/app/scope.py`.
 
 ## Test
 

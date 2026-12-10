@@ -22,6 +22,7 @@ from app.pipeline.findings import attention, signal_quotes
 from app.money import money, tokens
 from app.runstate import KIND_EMAIL, KIND_MAILBOX, in_progress
 from app.runview import run_view, subtitle_for
+from app.scope import own_mailboxes
 
 USE = "use_results"
 TONES = {"positive": "success", "neutral": "neutral", "negative": "danger"}
@@ -31,14 +32,10 @@ def results(request: Request) -> ResultRepository:
     return request.app.state.result_repository
 
 
-async def my_mailboxes(request: Request):
-    return await request.app.state.mailbox_service.list_for_staff(await current_actor(request))
-
-
 async def my_result(request: Request, result_id: str):
     """The result and its mailbox, or a 404 when it is not this person's."""
     row = await results(request).get(PipelineResult, result_id)
-    mailboxes = {m.uuid: m for m in await my_mailboxes(request)}
+    mailboxes = {m.uuid: m for m in await own_mailboxes(request)}
     if row is None or row.mailbox_id not in mailboxes:
         raise NotFoundException()
     return row, mailboxes[row.mailbox_id]
@@ -123,7 +120,7 @@ class ResultsController(Controller):
 
     @get("/results")
     async def index(self, request: Request, page_number: Annotated[int, Parameter(query="page")] = 1) -> Template:
-        mailboxes = await my_mailboxes(request)
+        mailboxes = await own_mailboxes(request)
         rows = await results(request).for_mailboxes([m.uuid for m in mailboxes])
         shown, pages = paged(rows, page_number, "/results")
         running = any(in_progress(m.last_status, m.last_run_at) for m in mailboxes)
@@ -166,7 +163,7 @@ class ResultsController(Controller):
 
     @post("/results/analyze", status_code=200)
     async def analyze_now(self, request: Request) -> Response | Template:
-        rows = [row for row in await my_mailboxes(request) if row.is_active]
+        rows = [row for row in await own_mailboxes(request) if row.is_active]
         if not rows:
             return refused(request, "You have no active mailbox to analyze.")
         return await open_runs(request, rows)
@@ -174,7 +171,7 @@ class ResultsController(Controller):
     @post("/results/{result_id:str}/reanalyze", status_code=200)
     async def reanalyze(self, request: Request, result_id: str) -> Response | Template:
         result = await results(request).get(PipelineResult, result_id)
-        mailboxes = {m.uuid: m for m in await my_mailboxes(request)}
+        mailboxes = {m.uuid: m for m in await own_mailboxes(request)}
         if result is None or result.mailbox_id not in mailboxes:
             raise NotFoundException()
         if result.direction == "out":
@@ -203,7 +200,7 @@ class ResultsController(Controller):
     async def _delete(request: Request, result_ids: list[str] | None) -> Response | Template:
         """These results' emails, or with None all of them. One that is not this person's stops the whole request."""
         if result_ids is None:
-            emails, mailboxes = None, await my_mailboxes(request)
+            emails, mailboxes = None, await own_mailboxes(request)
         else:
             found = [await my_result(request, result_id) for result_id in result_ids]
             emails = {(row.mailbox_id, row.message_id) for row, _ in found}
