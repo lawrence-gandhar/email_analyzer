@@ -14,6 +14,7 @@ from ui_kit import Badge, Badges, Column, Stacked, Table
 
 from app.ledger.service import HISTORY
 from app.ledger.silence import Client, clients
+from app.replies import took
 from app.scope import own_mailboxes
 
 PATH = "/clients"
@@ -25,15 +26,6 @@ async def my_clients(request: Request) -> list[Client]:
     now = datetime.now(UTC)
     tracked = [m.uuid for m in mailboxes if m.track_loops]
     return clients(await request.app.state.ledger_repository.history(tracked, now - HISTORY), now)
-
-
-def took(duration: timedelta | None) -> str:
-    if duration is None:
-        return "—"
-    minutes = int(duration.total_seconds() // 60)
-    if minutes < 60:
-        return f"{minutes} min"
-    return f"{minutes // 60} h" if minutes < 48 * 60 else f"{minutes // 1440} days"
 
 
 def times(recent: timedelta | None, before: timedelta | None) -> Stacked:

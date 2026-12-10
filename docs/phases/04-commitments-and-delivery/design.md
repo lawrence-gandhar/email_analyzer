@@ -24,7 +24,7 @@ Worked out from the loop, so the queue behaves as today:
 ### `[x]` Owner
 `open_loop.owner` (a username), assigned from the queue. Unowned items older than 2 days are an **ownership gap**.
 
-### `[ ]` Delivery lists
+### `[x]` Delivery lists
 - **Unanswered:** client mail with no later reply in its conversation after the target time.
 - **Delayed:** replies that took longer than the target.
 - **Repeated follow-ups:** two or more client messages in a conversation before we answered.
@@ -33,7 +33,7 @@ Worked out from the loop, so the queue behaves as today:
 
 The first three come from the ledger; the pairing inside `silence._replies` is reused.
 
-### `[ ]` Expectation against delivery
+### `[x]` Expectation against delivery
 `expectation` observations beside commitments in the same conversation: expectation, our commitment, actual state, gap
 (High: no commitment or overdue; Medium: late or unconfirmed; Low: fulfilled).
 

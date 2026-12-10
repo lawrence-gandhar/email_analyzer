@@ -52,3 +52,12 @@ def replies(messages: Iterable) -> dict[str, list[tuple[datetime, timedelta]]]:
             answerer = "out" if turn.direction == "in" else "in"
             found[answerer].append((turn.answered, turn.answered - aware(turn.first.sent_at)))
     return {side: sorted(answers, key=lambda answer: answer[0]) for side, answers in found.items()}
+
+
+def took(duration: timedelta | None) -> str:
+    if duration is None:
+        return "—"
+    minutes = int(duration.total_seconds() // 60)
+    if minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60} h" if minutes < 48 * 60 else f"{minutes // 1440} days"

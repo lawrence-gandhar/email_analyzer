@@ -22,6 +22,7 @@ from app.promptspec import ESCALATIONS
 from app.scope import own_mailboxes
 
 PATH = "/loops"
+BACK = {"closed": f"{PATH}?view=closed", "delivery": "/delivery?view=promises"}  # where a Done goes back to
 KINDS = {"escalation": ("Escalation", "danger"), "question": ("Question", "warning"),
          "promise": ("Promise", "neutral"), "opportunity": ("Opportunity", "success")}
 
@@ -130,11 +131,11 @@ class LoopController(Controller):
     async def done(self, request: Request, loop_id: str, view: str = "") -> Response:
         actor = await current_actor(request)
         changed = await self._change(request, service(request).done, loop_id, actor.name)
-        return redirect(f"{PATH}?view=closed") if view == "closed" else changed
+        return redirect(BACK[view]) if view in BACK else changed
 
     @post("/{loop_id:str}/assign", status_code=200)
-    async def assign(self, request: Request, loop_id: str,
-                     data: Annotated[dict[str, str], Body(media_type=RequestEncodingType.URL_ENCODED)]) -> Response:
+    async def assign(self, request: Request, loop_id: str, data: Annotated[dict[str, str], Body(media_type=RequestEncodingType.URL_ENCODED)],
+                     view: str = "") -> Response:
         owner = data.get("owner", "")
         if owner and owner not in await request.app.state.staff_service.active_names():
             raise NotFoundException()
@@ -144,7 +145,7 @@ class LoopController(Controller):
             raise NotFoundException() from None
         actor = await current_actor(request)
         await request.app.state.audit.record(actor.name, "loop.assigned", loop.client, "success", {"owner": owner})
-        return redirect(PATH)
+        return redirect("/delivery?view=unowned" if view == "delivery" else PATH)
 
     @post("/{loop_id:str}/not-real", status_code=200)
     async def not_real(self, request: Request, loop_id: str) -> Response:

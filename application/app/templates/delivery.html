@@ -1,0 +1,22 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Delivery", "What was promised, what is late, who owns it and whether it was resolved.") }}
+{% call page_stack() %}
+  {% if logged %}
+  <div class="alert alert-info mb-0">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</div>
+  {% endif %}
+  {% if unjudged %}
+  <div class="alert alert-warning mb-0">Not enough to judge {{ unjudged }} mailbox{{ "es" if unjudged != 1 }}: no sent mail is recorded (a POP3 mailbox has no Sent folder), so nothing is said about replies there.</div>
+  {% endif %}
+  <ul class="nav nav-pills">
+    {% for value, name in views %}<li class="nav-item"><a class="nav-link{% if value == choice %} active{% endif %}" href="{{ path }}?view={{ value }}">{{ name }}</a></li>{% endfor %}
+  </ul>
+  {% call card() %}<p class="p-3 mb-0 text-muted">{{ about }}</p>{{ table(delivery_table) }}{% endcall %}
+  {{ pagination(pages) }}
+{% endcall %}
+{% endblock %}

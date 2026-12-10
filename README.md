@@ -122,6 +122,11 @@ escalations and clients gone quiet.
 **Delivery.** From dates and directions only, over the last 90 days: client mail with no reply past the reply
 target, replies that took longer than it, and conversations where the client wrote twice or more before you answered. A
 mailbox with no sent mail recorded (POP3 has no Sent folder) is not judged, nor is a sender who is never answered.
+The **Delivery** page (Staff, own mailboxes) shows these lists beside the promises and how they stand, escalations and
+questions (**came back** when the client escalates again after your reply), expectations beside what was promised
+(High: nothing promised, overdue or lapsed; Medium: late or unconfirmed; Low: fulfilled), and waiting items nobody
+owns. Management has **Delivery insights**, the same across the mailboxes that are not private, read only; each view is
+written to the audit log.
 
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
