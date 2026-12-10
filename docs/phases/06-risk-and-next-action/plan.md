@@ -9,4 +9,4 @@ Branch `feature/next-best-action`.
 - `[x]` **3. Action table**, migration, deletion, assign/done/dismiss with audit. Commit `feat: next best action`.
 - `[x]` **4. Create actions** after a run and daily (existing Celery beat), reusing `notifications`.
 - `[x]` **5. Actions page** and **What are we missing** tab on the client page.
-- `[ ]` **6. Docs** and end-to-end check.
+- `[x]` **6. Docs** and end-to-end check.

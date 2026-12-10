@@ -22,7 +22,15 @@ Per client, four sections: doing well, lacking, opportunities missed, do next. A
 wording is not model-written (phase 09 may add a summary above it).
 
 ## What could break, and the guard
-Read-only over earlier data; nothing existing changes.
+Read-only over earlier data, with these additions to what existed: two new things the AI notes (prompt rules version 5,
+and praise now names its service), an opportunity says since when its proposal is unanswered, and a run is followed by
+a refresh of the actions that cannot fail the run.
+
+## Limits
+- Progress questions and technical issues come only from newly analyzed mail, and the same issue is counted only when
+  the AI names it with the same words.
+- A "not real" or a reply changes an action at the mailbox's next run or the daily refresh, not at once.
+- Done and Dismiss have no undo; the rule speaks again only on newer evidence.
 
 ## Decisions
 1. A new action belongs to the person whose mailbox holds the evidence. It can be reassigned to any active Staff user;

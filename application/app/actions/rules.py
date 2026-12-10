@@ -90,14 +90,16 @@ def _initiative(facts: Facts, now: datetime) -> Found | None:
 
 
 def _dissatisfaction(facts: Facts, now: datetime) -> Found | None:
-    items = [e for e in facts.escalations if e.open]
-    items += _observed(facts, now, "trust_concern", SOON) + _observed(facts, now, "confidence_down", SOON)
-    if facts.fall:
-        items += list(facts.fall_emails)
-    items.sort(key=lambda item: aware(item.at), reverse=True)
-    said = ([f"Their sentiment fell {facts.fall}."] if facts.fall else []) \
-        + ([] if len(items) == len(facts.fall_emails) and facts.fall else ["They have shown they are unhappy."])
-    return _from(" ".join(said), items)
+    unhappy = [e for e in facts.escalations if e.open]
+    unhappy += _observed(facts, now, "trust_concern", SOON) + _observed(facts, now, "confidence_down", SOON)
+    unhappy.sort(key=lambda item: aware(item.at), reverse=True)
+    falling = list(facts.fall_emails) if facts.fall else []  # the most negative first, and shown in that order
+    items = unhappy + falling
+    if not items:
+        return None
+    said = ([f"Their sentiment fell {facts.fall}."] if falling else []) \
+        + (["They have shown they are unhappy."] if unhappy else [])
+    return Found(" ".join(said), shown(items), max(aware(item.at) for item in items))
 
 
 def _proposal(facts: Facts, now: datetime) -> Found | None:

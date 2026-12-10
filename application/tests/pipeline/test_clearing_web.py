@@ -201,3 +201,4 @@ def test_deleting_emails_takes_their_words_out_of_the_actions(web):
     assert post(web, f"/results/{first}/delete", {}).status_code == 204
     [kept] = all_of(web, Action)
     assert kept.rule == "root_cause" and "<1@x>" not in kept.evidence and "<2@x>" in kept.evidence
+    assert kept.reason == "Some of the emails behind this were deleted."  # it may have repeated their words

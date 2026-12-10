@@ -100,12 +100,14 @@ def main() -> None:
         assert "Newsletter" not in page, "FAIL: a non-matching email was read"
         assert "billing" in page and "negative" in page and "Failed" in page, "FAIL: badges missing"
         print("OK: 4 matching emails read (3 analyzed, 1 failed), 1 skipped by the rule.")
+        check_actions(staff)
         check_versions_and_usage(admin, staff, mailbox, name)
         check_observations(staff, mailbox)
         check_loops(staff, mailbox, threat)
         check_clients(admin, staff, f"m{suffix}")
         check_delivery(admin, staff, f"m{suffix}", name)
         check_opportunities(admin, staff, f"m{suffix}")
+        check_action_insights(admin, f"m{suffix}")
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -225,6 +227,34 @@ def check_opportunities(admin: httpx.Client, staff: httpx.Client, lead_name: str
         assert "recorded in the audit log" in lead.get("/insights/opportunities").text, "FAIL: no insights"
     assert "Viewed the opportunities" in admin.get("/audit").text, "FAIL: the view was not audited"
     print("OK: an opportunity with the suggested type, recorded as won, and read by Management.")
+
+
+def check_actions(staff: httpx.Client) -> None:
+    """Right after the first run: later checks answer the threat and call the concern not real."""
+    for _ in range(30):
+        page = staff.get("/actions").text  # raised once the run is over
+        if "management-level conversation" in page:
+            break
+        time.sleep(2)
+    else:
+        sys.exit("FAIL: no next best action")
+    assert "we will cancel" in page, "FAIL: the action has no evidence"
+    assert "New next best actions" in staff.get("/notifications").text, "FAIL: the owner was not told"
+    tab = staff.get("/clients/customer.test?tab=missing").text
+    assert "Trust concern" in tab and "What to do next" in tab, "FAIL: no What are we missing tab"
+    done = re.search(r"/actions/[0-9a-f]{32}/done", page).group(0)
+    assert post(staff, done, {}).status_code in (200, 204), "FAIL: not marked done"
+    assert "Done" in staff.get("/actions?view=closed").text, "FAIL: not in the closed list"
+    print("OK: a next best action with its evidence, the owner told, and marked done.")
+
+
+def check_action_insights(admin: httpx.Client, lead_name: str) -> None:
+    with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as lead:
+        sign_in(lead, lead_name, "e2e-password-long")
+        page = lead.get("/insights/actions?view=closed").text
+        assert "recorded in the audit log" in page and "management-level conversation" in page, "FAIL: no insights"
+    assert "Viewed the next best actions" in admin.get("/audit").text, "FAIL: the view was not audited"
+    print("OK: Management reads the actions, and the view is audited.")
 
 
 if __name__ == "__main__":

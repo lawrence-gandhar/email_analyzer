@@ -108,7 +108,8 @@ class Clearing:
             if not kept:
                 await session.delete(row)
             elif len(kept) < len(quoted):
-                row.evidence = json.dumps(kept)
+                # The sentence may repeat what a deleted email said; an open one is worded again at the next run.
+                row.evidence, row.reason = json.dumps(kept), "Some of the emails behind this were deleted."
 
     @staticmethod
     async def _replies(session: AsyncSession, mailbox_id: str, stored: list[PipelineResult],

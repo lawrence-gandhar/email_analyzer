@@ -29,7 +29,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [03 Client intelligence](03-client-intelligence/design.md) | `[x]` done | 01, 02 |
 | [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[x]` done | 01, 02 |
 | [05 Opportunities](05-opportunities/design.md) | `[x]` done | 02, 04 (owner) |
-| [06 Risk and next best action](06-risk-and-next-action/design.md) | `[~]` | 03, 04, 05 |
+| [06 Risk and next best action](06-risk-and-next-action/design.md) | `[x]` | 03, 04, 05 |
 | [07 People and relationships](07-people-and-relationships/design.md) | `[ ]` | 01, 02 |
 | [08 Dashboards and briefings](08-dashboards-and-briefings/design.md) | `[~]` Staff tiles and Admin usage done | 03 to 07 |
 | [09 AI narratives](09-ai-narratives/design.md) | `[~]` per-email summary done | 02 to 07 |
@@ -63,7 +63,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 3 Escalation detection | 04 | `[x]` |
 | 3 Communication quality | 09 | `[ ]` |
 | 4 Client health score | 03 | `[x]` |
-| 5 Recommendations, Next Best Action | 06 | `[ ]` |
+| 5 Recommendations, Next Best Action | 06 | `[x]` |
 | 6 Employee and team intelligence, proactive vs reactive | 07 | `[ ]` |
 | 7 Communication gaps and root causes | 09 | `[ ]` |
 | 8 Leadership, business development, delivery, employee dashboards | 08 | `[~]` |
@@ -77,7 +77,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 12C Evidence-based insights | 01 | `[x]` per email; `[ ]` for combined insights |
 | 12D Confidence and explainability | 01 | `[~]` |
 | 13 Eight modules | all | see Status |
-| 14 "What are we missing?" | 06 | `[ ]` |
+| 14 "What are we missing?" | 06 | `[x]` |
 | 15 KPIs | 08 | `[ ]` |
 | Predictive: attrition signals, engagement decay | 03, 06 | `[~]` |
 | Predictive: opportunity forecasting | 05 | `[x]` counts by stage and quarter |

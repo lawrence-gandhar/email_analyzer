@@ -70,3 +70,10 @@ def test_the_same_technical_issue_three_times():
 def test_an_unmet_need_may_be_a_new_engagement():
     assert "engagement" in found(facts(observations=[seen("unmet_requirement")]))
     assert found(facts()) == {}
+
+
+def test_a_fall_is_shown_by_its_most_negative_emails():
+    worst_first = [email(40), email(30), email(20), email(2)]
+    item = found(facts(fall="from +0.50 to -0.20", fall_emails=worst_first))["dissatisfaction"]
+    assert [e.quote for e in item.evidence] == ["said 40", "said 30", "said 20"] and item.at == ago(2)
+    assert item.reason == "Their sentiment fell from +0.50 to -0.20."
