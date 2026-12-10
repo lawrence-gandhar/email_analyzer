@@ -42,7 +42,8 @@ from app.mailboxes.hosts import Resolver, system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
-from app.wiring import evidence_reader, settings_defaults, usage_reader
+from app.health.controller import ClientInsightController, ClientPageController
+from app.wiring import evidence_reader, health_service, settings_defaults, usage_reader
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -82,12 +83,15 @@ def create_app(
         MailboxRepository(resources.sessions), cipher, resources.audit, provider_factory=provider_factory,
         resolve=resolve, allowed_hosts=settings.allowed_mail_host_list)
     runs = run_store or RunStore(resources.redis)
+    settings_service = SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
+                                       settings_defaults(settings))
     state = {
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
         "mailbox_service": mailboxes,
-        "settings_service": SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
-                                            settings_defaults(settings)),
+        "settings_service": settings_service,
+        "health_service": health_service(resources.sessions, settings_service),
+        "audit": resources.audit,
         "result_repository": ResultRepository(resources.sessions),
         "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
         "evidence_reader": evidence_reader(resources.sessions),
@@ -114,7 +118,7 @@ def create_app(
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
                   SystemPromptController, PromptController, UsageController, LoopController, ClientController,
                   ObservationController,
-                  EvidenceController],
+                  EvidenceController, ClientPageController, ClientInsightController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

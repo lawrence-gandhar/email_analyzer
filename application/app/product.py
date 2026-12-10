@@ -22,6 +22,7 @@ AUDIT_ACTIONS = {
     "prompt.saved": "Saved a prompt",
     "prompt.reset": "Went back to the system prompt",
     "insight.email_opened": "Opened an email behind an insight",
+    "insight.client_viewed": "Viewed a client's page",
 }
 
 
@@ -40,6 +41,7 @@ def build_product() -> Product:
                           ("Results", "/results", "la-chart-bar", ""),
                           ("Open loops", "/loops", "la-tasks", ""),
                           ("Clients", "/clients", "la-user-friends", ""), ("Prompts", "/prompts", "la-comment-dots", "")),
+        role_navigation={"management": (("Client insights", "/insights/clients", "la-heartbeat", ""),)},
         notifications_url="/notifications",
         audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",

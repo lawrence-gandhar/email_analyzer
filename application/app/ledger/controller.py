@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from urllib.parse import quote
 
 from litestar import Controller, Request, get
 from litestar.params import Parameter
@@ -16,6 +17,7 @@ from app.ledger.silence import Client, clients
 from app.scope import own_mailboxes
 
 PATH = "/clients"
+BAND_TONES = {"Healthy": "success", "Needs attention": "warning", "At risk": "danger"}
 
 
 async def my_clients(request: Request) -> list[Client]:
@@ -46,7 +48,16 @@ def flags(client: Client) -> Badges | str:
     return "—" if client.judged else "Not enough mail to judge"
 
 
-def client_table(found: list[Client]) -> Table:
+def health(client: Client, standing) -> Badge:
+    """The client's score, which opens their page."""
+    href = f"{PATH}/{quote(client.name, safe='@.')}"
+    if standing is None or standing.health.score is None:
+        return Badge("Not enough data", "neutral", href=href)
+    band = standing.health.band
+    return Badge(f"{standing.health.score} · {band}", BAND_TONES[band], href=href)
+
+
+def client_table(found: list[Client], standings: dict) -> Table:
     rows = []
     for client in found:
         gap = "" if client.usual_gap is None else f"usually every {client.usual_gap:g} days"
@@ -54,9 +65,11 @@ def client_table(found: list[Client]) -> Table:
         rows.append({"client": Stacked(client.name, f"{client.messages} messages"), "flags": flags(client),
                      "heard": Stacked(quiet, gap or when(client.last_heard)),
                      "ours": times(client.our_reply, client.our_reply_before),
-                     "theirs": times(client.their_reply, client.their_reply_before)})
+                     "theirs": times(client.their_reply, client.their_reply_before),
+                     "health": health(client, standings.get(client.name))})
     return Table("clients", [Column("client", "Client"), Column("flags", "Signals"), Column("heard", "Last heard from"),
-                             Column("ours", "Our reply time"), Column("theirs", "Their reply time")], rows,
+                             Column("ours", "Our reply time"), Column("theirs", "Their reply time"),
+                             Column("health", "Health")], rows,
                  "No mail recorded yet. It appears after a mailbox that tracks clients has run.")
 
 
@@ -68,4 +81,7 @@ class ClientController(Controller):
     async def index(self, request: Request,
                     page_number: Annotated[int, Parameter(query="page")] = 1) -> Template:
         shown, pages = paged(await my_clients(request), page_number, PATH)
-        return app_page(request, "clients.html", PATH, title="Clients", pages=pages, client_table=client_table(shown))
+        mailboxes = [m.uuid for m in await own_mailboxes(request) if m.track_loops]
+        standings = await request.app.state.health_service.clients(mailboxes)
+        return app_page(request, "clients.html", PATH, title="Clients", pages=pages,
+                        client_table=client_table(shown, standings))

@@ -13,6 +13,7 @@ MANAGEMENT = Actor("mia", staff=True, role="management")
 ADMIN_PAGES = ("/audit", "/staff", "/settings", "/system-prompts")
 OWN_WORK_PAGES = ("/mailboxes", "/results", "/loops", "/clients", "/prompts", "/notifications", "/notifications/count")
 SHARED_PAGES = ("/",)
+MANAGEMENT_PAGES = ("/insights/clients",)
 OPEN_PAGES = ("/login", "/health")
 
 
@@ -24,7 +25,7 @@ def test_only_management_uses_insights(actor, allowed):
 def test_every_page_is_in_the_table(web):
     pages = {route.path for route in web.app.routes
              if "GET" in getattr(route, "methods", ()) and "{" not in route.path}
-    assert pages == set(ADMIN_PAGES + OWN_WORK_PAGES + SHARED_PAGES + OPEN_PAGES)
+    assert pages == set(ADMIN_PAGES + OWN_WORK_PAGES + SHARED_PAGES + OPEN_PAGES + MANAGEMENT_PAGES)
 
 
 @pytest.mark.parametrize("who", ["admin", "staff", "management"])
@@ -36,5 +37,9 @@ def test_pages_by_role(web, who):
         sign_in(web, "sam", STAFF_PASSWORD)
     refused = OWN_WORK_PAGES if who == "admin" else ADMIN_PAGES
     allowed = SHARED_PAGES + (ADMIN_PAGES if who == "admin" else OWN_WORK_PAGES)
+    if who == "management":
+        allowed += MANAGEMENT_PAGES
+    else:
+        refused += MANAGEMENT_PAGES
     assert {path: get(web, path).status_code for path in allowed} == dict.fromkeys(allowed, 200)
     assert {path: get(web, path).status_code for path in refused} == dict.fromkeys(refused, 403)

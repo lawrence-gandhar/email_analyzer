@@ -11,6 +11,9 @@ class MailboxRepository(Repository):
     async def all_owned(self, username: str) -> list[Mailbox]:
         return await self.find(Mailbox, Mailbox.owner_username == username, order=Mailbox.created_at)
 
+    async def others_private(self, username: str) -> list[Mailbox]:
+        return await self.find(Mailbox, Mailbox.owner_username != username, Mailbox.private.is_(True))
+
     async def others_not_private(self, username: str) -> list[Mailbox]:
         return await self.find(Mailbox, Mailbox.owner_username != username, Mailbox.private.is_(False),
                                order=Mailbox.created_at)

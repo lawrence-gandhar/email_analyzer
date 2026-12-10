@@ -14,8 +14,8 @@ Branch `feature/client-health`.
 - `[x]` **4. Health score** (pure). Tests: each dimension, rescaling, thresholds, too little data.
   Commit `feat: client health score`.
 - `[x]` **5. Settings:** reply target and thresholds, following `settings/service.py` `FIELDS`.
-- `[ ]` **6. Client page and timeline** for both roles, using the phase 01 insight template. Tests: another Staff
+- `[x]` **6. Client page and timeline** for both roles, using the phase 01 insight template. Tests: another Staff
   member's client is 404; evidence links obey the role. Commit `feat: client page`.
-- `[ ]` **7. Score column** on the Clients list, and **Management's client list** with its menu entry; each client page
+- `[x]` **7. Score column** on the Clients list, and **Management's client list** with its menu entry; each client page
   view is audited.
-- `[ ]` **8. Docs** and end-to-end check.
+- `[x]` **8. Docs** and end-to-end check.

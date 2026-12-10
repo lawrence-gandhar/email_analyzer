@@ -67,6 +67,7 @@ class Product:
     sign_in_target: str = "session"  # what the audit log says was signed in to
     return_to: str = ""  # addresses a sign-in may return to; empty means none
     staff_navigation: tuple[tuple[str, str, str, str], ...] = ()  # the menu a staff session sees instead
+    role_navigation: dict[str, tuple[tuple[str, str, str, str], ...]] = field(default_factory=dict)  # more, by staff role
     menus: dict[str, str] = field(default_factory=dict)  # Admin group titles shown as dropdowns, with their icon
     staff_menus: dict[str, str] = field(default_factory=dict)  # staff group titles shown as dropdowns, with their icon
     # Keys and their limits for one attempt. The first is the account's own; the rest are shared.

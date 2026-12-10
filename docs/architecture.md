@@ -17,13 +17,16 @@ application/app/
               counts quiet clients and reply times for the Clients page
   loops/      what is waiting (escalations, questions, promises, opportunities), ranked by counting
   observations/  what each email tells about the client (praise, competitors, budget and so on), with "not real"
-  insights/   what Management sees across mailboxes: for now, the audited view of one email
+  insights/   the audited view of one email behind an insight, for Management
+  health/     client health score, sentiment trend and the client pages; counted from facts `wiring.py` reads
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   mailrules.py      client, direction, automated mail and quote rules, shared
   scope.py          which mailboxes a page is about: own, or all visible to Management
   insight.py        the one shape of a score, risk or recommendation, with its supporting quotes
   evidence.py       finds the AI's quotes in an email so a page can highlight them, and compares quotes
   sentiment.py      the sentiment labels and their colours
+  buckets.py        which day, week or month a date counts in
+  replies.py        who answered whom and how long it took
   wiring.py   hands mailbox and filter data to the pipeline
 ```
 

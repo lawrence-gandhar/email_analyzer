@@ -10,10 +10,13 @@ from app.evidence import plain, quotes
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
 from app.health.facts import ClientFacts, EmailFact, LoopFact, MessageFact, SeenFact
+from app.health.score import Targets
+from app.health.service import HealthService
 from app.insights.controller import OpenedEmail
 from app.ledger.models import MailMessage
 from app.ledger.repository import LedgerRepository
 from app.ledger.service import HISTORY, LedgerService
+from app.ledger.silence import Message, clients
 from app.loops.models import OpenLoop
 from app.loops.service import Found, LoopService
 from app.mailboxes.models import Mailbox
@@ -295,3 +298,17 @@ def client_reader(sessions):
         return found
 
     return read
+
+
+def health_service(sessions, settings_service) -> HealthService:
+    """Client health, handed the reader, the Admin's targets and the ledger's own silence flags."""
+    async def targets() -> Targets:
+        live = await settings_service.live()
+        return Targets(live.reply_hours, live.healthy_at, live.attention_at)
+
+    def silence(found: dict[str, ClientFacts], now: datetime) -> dict:
+        messages = (Message(m.mailbox_id, m.thread_key, m.direction, name, m.sent_at)
+                    for name, facts in found.items() for m in facts.messages)
+        return {client.name: client for client in clients(messages, now)}
+
+    return HealthService(client_reader(sessions), targets, silence)

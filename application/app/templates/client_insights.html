@@ -1,0 +1,14 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Client insights", "Every client of the mailboxes you may see, the lowest score first.") }}
+{% call page_stack() %}
+  <div class="alert alert-info mb-0">Email only. Each email is counted once however many mailboxes hold it.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %}</div>
+  {% call card("Clients") %}{{ table(clients) }}{% endcall %}
+  {{ pagination(pages) }}
+{% endcall %}
+{% endblock %}
