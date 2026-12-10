@@ -145,7 +145,7 @@ by when and the expected outcome, with the words that show it. The **Next action
 owner be changed and an action be marked done or dismissed; one whose cause goes away closes itself, and a done or
 dismissed one returns only on newer evidence. Management has **Action insights**, read only. A client's page has a
 **What are we missing?** tab: early warnings (at-risk score, falling sentiment, gone quiet, slower replies, cancellation
-threat, trust concern, competitor), what we do well and where we fall short, opportunities left alone and what to do.
+threat, trust concern, competitor, dependence on one person), what we do well and where we fall short, opportunities left alone and what to do.
 No model writes any of it, and it sees email only.
 
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.

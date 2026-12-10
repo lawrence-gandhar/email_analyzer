@@ -32,3 +32,8 @@ def test_old_words_and_other_escalations_do_not_count():
     found = facts(escalations=[escalation("cancellation_threat", days=100), escalation("formal_complaint")],
                   observations=[seen("trust_concern", days=91)])
     assert kinds(found) == []
+
+
+def test_a_relationship_that_hangs_on_one_person_is_flagged():
+    found = flags(facts(dependency="Only bob@acme.com has written to us.", emails=[email()]), NOW)
+    assert [(f.kind, f.warning) for f in found] == [("dependency", "Only bob@acme.com has written to us.")]

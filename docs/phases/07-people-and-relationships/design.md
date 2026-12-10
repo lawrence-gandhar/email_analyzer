@@ -14,7 +14,7 @@ Contact address on ledger rows, and a `contact` list per client with a role set 
 technical, procurement, project), influence, and sentiment and engagement counted from mail. Silence per contact reuses
 `ledger/silence.py`.
 
-### `[ ]` Dependency risk
+### `[x]` Dependency risk
 One colleague handles 80% or more of a client's messages (15 or more), or only one contact ever writes. Worded as "of
 the connected mailboxes".
 

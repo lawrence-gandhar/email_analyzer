@@ -11,6 +11,7 @@ from app.actions.risk import flags
 from app.actions.rules import BY_KEY, raised
 from app.actions.service import ActionService
 from app.analytics.service import UsageRow
+from app.contacts.pipeline import Line, dependency
 from app.evidence import plain, quotes
 from app.delivery.facts import Gap, Item, Report, Wait
 from app.filters.rules import matches
@@ -492,7 +493,42 @@ def client_growth(report: Callable):
     return read
 
 
-def _action_facts(mailbox_id: str, owner: str, name: str, standing, found: list) -> action_facts.Facts:
+def _depends(lines: list[Line]) -> str:
+    found, said = dependency(lines), []
+    if found.person:
+        said.append(f"Of the connected mailboxes, {found.person} alone holds {found.share}% of their {found.total} "
+                    "messages.")
+    if found.only_contact:
+        said.append(f"Only {found.only_contact} has written to us, in the mail the connected mailboxes hold.")
+    return " ".join(said)
+
+
+def contact_reader(sessions) -> Callable:
+    """The ledger of these mailboxes as the contacts logic reads it."""
+    mail, mailbox, result = MailMessage, Mailbox, PipelineResult
+
+    async def read(mailbox_ids: list[str], client: str | None = None) -> list[Line]:
+        if not mailbox_ids:
+            return []
+        query = select(mail, mailbox.owner_username).join(mailbox, mailbox.uuid == mail.mailbox_id).where(
+            mail.mailbox_id.in_(mailbox_ids), mail.sent_at >= datetime.now(UTC) - HISTORY).order_by(mail.id)
+        if client:
+            query = query.where(mail.client == client)
+        async with sessions() as session:
+            rows = (await session.execute(query)).all()
+            scores = {(box, message): score for box, message, score in await session.execute(select(
+                result.mailbox_id, result.message_id, result.sentiment_score).where(
+                result.mailbox_id.in_(mailbox_ids), result.superseded.is_(False), result.status == "done",
+                result.direction == "in"))}
+        return [Line(owner, row.client, row.message_id, row.thread_key, row.direction, _utc(row.sent_at), row.contact,
+                     tuple((row.recipients or "").split()), row.recipients is not None,
+                     scores.get((row.mailbox_id, row.message_id))) for row, owner in rows]
+
+    return read
+
+
+def _action_facts(mailbox_id: str, owner: str, name: str, standing, found: list,
+                  lines: list[Line]) -> action_facts.Facts:
     """One client, from its standing and its opportunities, as the rules read it."""
     known = standing.facts
     said = {e.result_id: e.quote or e.summary or e.subject for e in known.emails}
@@ -518,19 +554,22 @@ def _action_facts(mailbox_id: str, owner: str, name: str, standing, found: list)
         [email(e) for e in fall.emails] if fall else [], standing.gone_quiet, standing.slowing,
         waiting.unanswered_since if waiting else None,
         [action_facts.Email(s.result_id, s.message_id, s.quote, s.at)
-         for s in sorted(waiting.signals, key=lambda s: s.at, reverse=True)] if waiting else [])
+         for s in sorted(waiting.signals, key=lambda s: s.at, reverse=True)] if waiting else [], _depends(lines))
 
 
 def action_facts_reader(sessions, settings_service) -> Callable:
     """What the warnings and rules know of each client of these mailboxes, taken together."""
     health = health_service(sessions, settings_service)
     opportunities = opportunity_reader(sessions, leak_days(settings_service))
+    people = contact_reader(sessions)
 
     async def read(mailbox_ids: list[str], owner: str = "", client: str | None = None) -> list[action_facts.Facts]:
         standings = await health.clients(mailbox_ids, client)
         found = (await opportunities(mailbox_ids)).opportunities
         mailbox_id = mailbox_ids[0] if len(mailbox_ids) == 1 else ""
-        return [_action_facts(mailbox_id, owner, name, standing, [o for o in found if o.client == name])
+        lines = await people(mailbox_ids, client)
+        return [_action_facts(mailbox_id, owner, name, standing, [o for o in found if o.client == name],
+                              [line for line in lines if line.client == name])
                 for name, standing in standings.items()]
 
     return read

@@ -58,6 +58,7 @@ class Facts:
     slowing: bool = False
     proposal_at: datetime | None = None  # when a proposal nothing has been heard about was sent
     proposal_emails: tuple[Email, ...] | list[Email] = ()
+    dependency: str = ""  # how the relationship hangs on one person, when it does
 
 
 def evidence(item: Seen | Email | Escalation) -> Evidence:
