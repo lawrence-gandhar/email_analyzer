@@ -6,9 +6,9 @@ Branch `feature/commitments`.
 - `[x]` Promise detection, due dates, overdue, queue, closing rules, reply times
 
 ## To do
-- `[ ]` **0. Ask the open questions.**
-- `[ ]` **1. Fulfilment state** (pure, in `loops/`). Tests: every row of the design table.
-- `[ ]` **2. Owner:** migration, `LoopService.assign`, queue control, audit. Test: only visible mailboxes.
+- `[x]` **0. Ask the open questions.**
+- `[x]` **1. Fulfilment state** (pure, in `loops/`). Tests: every row of the design table.
+- `[x]` **2. Owner:** migration, `LoopService.assign`, queue control, audit. Test: only visible mailboxes.
 - `[ ]` **3. Delivery lists** (pure, beside `silence.py`, sharing the reply pairing). Tests: each list, empty folders,
   POP3 with no Sent folder reads "not enough". Commit `feat: unanswered and delayed mail`.
 - `[ ]` **4. Resolution state.** Test: a repeat escalation reads "came back".

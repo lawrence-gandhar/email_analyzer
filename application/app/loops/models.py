@@ -37,3 +37,4 @@ class OpenLoop(Base):
     verdict: Mapped[str] = mapped_column(Text, default="")  # real | not_real: the labelled data
     verdict_by: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = created()
+    owner: Mapped[str] = mapped_column(Text, default="", server_default="")  # the Staff username looking after it

@@ -10,7 +10,7 @@ Show what was promised, what is late, who owns it and whether it was really reso
 
 ## To build
 
-### `[ ]` Fulfilment state
+### `[x]` Fulfilment state
 Worked out from the loop, so the queue behaves as today:
 
 | Loop | Commitment view |
@@ -21,7 +21,7 @@ Worked out from the loop, so the queue behaves as today:
 | closed because we replied | **Unconfirmed**, with a "Mark fulfilled" button |
 | archived | Lapsed |
 
-### `[ ]` Owner
+### `[x]` Owner
 `open_loop.owner` (a username), assigned from the queue. Unowned items older than 2 days are an **ownership gap**.
 
 ### `[ ]` Delivery lists
@@ -40,7 +40,11 @@ The first three come from the ledger; the pairing inside `silence._replies` is r
 ## What could break, and the guard
 Loop closing and ranking are not changed; their tests stay as they are.
 
-## Open questions
-1. A promise loop closes on any later reply, but the plan says a reply is not proof. Keep closing it and show
-   "Unconfirmed" (recommended), or keep it open until someone presses Done?
-2. Reply target: one for everyone (recommended to start) or per client?
+## Decided with the owner (2026-12-10)
+1. A promise still leaves the queue when we reply, and reads **Unconfirmed** until someone presses Mark fulfilled.
+2. One general reply target (Settings), which a client's own value overrides. Management sets a client's value on that
+   client's page; Staff see it. Each change is written to the audit log.
+3. The mailbox's owner can name any active Staff user as owner of an item. The name gives no access to the email.
+4. The health score leaves out Unconfirmed promises and "replied, not confirmed" asks. It counts only confirmed
+   against overdue or lapsed, and done against came back or lapsed.
+5. In expectation against delivery, a promise not yet due reads "Not due yet" with no gap level; a lapsed one is High.

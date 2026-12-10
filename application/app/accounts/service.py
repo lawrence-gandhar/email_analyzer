@@ -35,6 +35,11 @@ class StaffService:
         self._admin_only(actor)
         return await self._repository.all_staff()
 
+    async def active_names(self) -> dict[str, str]:
+        """Username to display name of the Staff who can be named as looking after something."""
+        return {row.username: row.display_name for row in await self._repository.all_staff()
+                if row.is_active and row.role == STAFF_ROLE}
+
     async def add(self, actor: Actor, username: str, display_name: str, password: str,
                   reserved: Collection[str] = (), role: str = STAFF_ROLE) -> Staff:
         self._admin_only(actor)

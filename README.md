@@ -106,6 +106,11 @@ Closing a loop deletes nothing: Done and a quote record the finding as real, Not
 again** does not bring it back. Quotes are recognised by file name or subject, so use **Done** for one that is missed. This is one more model call per matched email, and one per checked reply (counted
 in tokens and spend, not in emails processed). It needs **Track open loops and clients**; it covers email only.
 
+**Owners and promises.** On **Open loops** each waiting item has an **Owner**: any active Staff user, named by the
+mailbox's owner. The name gives no access to the email, and each change is written to the audit log. An item waiting
+more than 2 days with no owner reads **Ownership gap**. A closed promise reads **Fulfilled** (Done), **Unconfirmed**
+(closed by your reply, which is not proof; **Mark fulfilled** confirms it) or **Lapsed** (untouched for 90 days).
+
 **Clients.** The **Clients** page (Staff only, own mailboxes) uses only the recorded dates and directions, no AI. It
 shows when each client was last heard from, how often they usually write, and your and their reply times, the last 30
 days against the year before. **Gone quiet** means quiet for longer than 90% of that client's own past gaps, and at

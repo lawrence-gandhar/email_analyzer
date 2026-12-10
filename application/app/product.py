@@ -23,6 +23,7 @@ AUDIT_ACTIONS = {
     "prompt.reset": "Went back to the system prompt",
     "insight.email_opened": "Opened an email behind an insight",
     "insight.client_viewed": "Viewed a client's page",
+    "loop.assigned": "Named the owner of a waiting item",
 }
 
 
