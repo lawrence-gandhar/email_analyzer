@@ -14,7 +14,7 @@ Branch `feature/observations`.
   `RULES_VERSION`; teach `scripts/e2e/stub_gateway.py` the field.
   Tests: unproven quote dropped; missing field fine; old stored `signals` still renders. The Admin's service list on Settings goes into the locked rules; unlisted names are marked.
   Commit `feat: observations`.
-- `[ ]` **3. Table.** Package, migration, repository, service (record with fingerprint, replace on rerun, not-real);
+- `[x]` **3. Table.** Package, migration, repository, service (record with fingerprint, replace on rerun, not-real);
   add to `FEATURES` in `test_independence.py`. Tests mirror `tests/loops/test_service.py`.
 - `[ ]` **4. Wiring and deletion.** Shared placing helper in `wiring.py`; record observations; extend `clearing.py`.
   Tests: no loop from an observation; delete removes them. Commit `feat: store observations`.

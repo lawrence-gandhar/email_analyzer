@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from app.evidence import plain, same
 from app.loops.models import ARCHIVED, DISMISSED, DONE, OPEN, OpenLoop
 from app.loops.repository import LoopRepository
 
@@ -34,15 +35,6 @@ class Entry:
     asks: int  # how many things are waiting on us in this conversation
     age_days: int
     overdue: bool
-
-
-def _plain(text: str) -> str:
-    return " ".join(text.lower().split()).strip(" .?!")
-
-
-def _same(first: str, second: str) -> bool:
-    first, second = _plain(first), _plain(second)
-    return first in second or second in first
 
 
 def _aware(moment: datetime) -> datetime:
@@ -79,12 +71,12 @@ class LoopService:
         for item in items:
             known = await self._repository.for_message(mailbox_id, item.message_id)
             twin = next((loop for loop in known if (loop.loop_kind, loop.subtype) == (item.loop_kind, item.subtype)
-                         and _same(loop.quote, item.quote)), None)
+                         and same(loop.quote, item.quote)), None)
             if twin:
                 await self._repository.change(OpenLoop, twin.uuid, result_id=item.result_id)
                 continue
             fingerprint = hashlib.sha256("\x00".join(
-                (mailbox_id, item.message_id, item.loop_kind, item.subtype, _plain(item.quote))).encode()).hexdigest()
+                (mailbox_id, item.message_id, item.loop_kind, item.subtype, plain(item.quote))).encode()).hexdigest()
             row = OpenLoop(mailbox_id=mailbox_id, fingerprint=fingerprint, status=OPEN, **vars(item))
             await self._repository.add(row)
             added.append(row)

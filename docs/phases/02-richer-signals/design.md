@@ -33,7 +33,7 @@ The existing `signals` call also returns `observations`, each with `kind`, `topi
   `RULES_VERSION` goes up, so the same text is analyzed again rather than reusing an old answer.
 - Stored under `signals["observations"]`, **never** in `signals["items"]`: every item becomes an open loop.
 
-### `[ ]` `observation` table
+### `[~]` `observation` table
 New package `app/observations/`: `mailbox_id`, `result_id`, `message_id`, `client`, `kind`, `topic`, `value`, `note`,
 `quote`, `confidence`, `observed_at`, `fingerprint`, `verdict`, `verdict_by`. Same pattern as `open_loop`: a rerun
 points the row at the new analysis and keeps a "not real" verdict. Filled from `wiring.PipelineSources.found`; the
