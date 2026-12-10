@@ -151,7 +151,7 @@ have no observations until analyzed again (downgrading drops the table and its "
 
 Next: client intelligence ([design](docs/phases/03-client-intelligence/design.md)), being built ([tasks](docs/phases/03-client-intelligence/plan.md)): so far the data about each client is gathered across
 a set of mailboxes, each email once, and its sentiment trend and a health score out of 100 can be counted from it (no
-model); nothing new is shown yet. How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+model); nothing new is shown yet, though **Settings** already takes the reply target and the score thresholds. How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test
