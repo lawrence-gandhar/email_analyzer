@@ -191,6 +191,9 @@ have no observations until analyzed again (downgrading drops the table and its "
 **What the AI notes.** Besides praise, budgets, competitors and the rest, it now notes an email that asks about
 progress and one that reports a technical issue. Mail analyzed before this has neither until it is reanalyzed.
 
+Migration 0024 adds the `action` table of next best actions (downgrading loses who was named and what was marked done
+or dismissed). Deleting an analyzed email also takes its words out of any action.
+
 Next: commitments and delivery ([design](docs/phases/04-commitments-and-delivery/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
