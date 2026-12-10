@@ -20,6 +20,7 @@ from app.mailboxes.service import MailboxService
 from app.mailrules import address_of, client_of, is_automated, our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
+from app.observations.service import Noticed, ObservationService
 from app.pipeline.findings import signal_quotes
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.prompts.repository import PromptRepository
@@ -37,10 +38,10 @@ ONE_WAY_REPLIES = 0.05
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
                  prompts: PromptRepository, ledger: LedgerService, mail: LedgerRepository, loops: LoopService,
-                 analyzed: Callable, own_domains: tuple[str, ...] = ()) -> None:
+                 observations: ObservationService, analyzed: Callable, own_domains: tuple[str, ...] = ()) -> None:
         self._mailboxes, self._service, self._filters, self._prompts = mailboxes, service, filters, prompts
         self._ledger, self._mail, self._loops, self._own_domains = ledger, mail, loops, own_domains
-        self._analyzed = analyzed
+        self._observations, self._analyzed = observations, analyzed
 
     async def track(self, row, provider) -> list:
         """Bring the mail ledger up to date and give back what we newly sent in conversations that are analyzed.
@@ -56,7 +57,8 @@ class PipelineSources:
         return [sent for sent in synced.new_sent if sent.thread_key in analyzed]
 
     async def found(self, row, records: list[dict]) -> None:
-        """Put what the analyses found on the open loops queue, then close what we have since answered."""
+        """Put what the analyses found on the open loops queue, close what we have since answered, and keep what
+        they tell about each client."""
         if not row.track_loops:
             return
         await self._queue(row, [record for record in records if (record.get("signals") or {}).get("items")])
@@ -64,13 +66,18 @@ class PipelineSources:
         await self._loops.settle(
             row.uuid, loops, await self._mail.latest_replies(row.uuid, list({loop.thread_key for loop in loops})),
             await self._mail.latest_quotes(row.uuid, list({loop.client for loop in loops})))
+        # Only incoming mail looked at for observations; an empty list still clears what an earlier analysis noticed.
+        await self._notice(row, [record for record in records if record["direction"] == "in"
+                                 and "observations" in (record.get("signals") or {})])
 
-    async def _queue(self, row, records: list[dict]) -> None:
+    async def _placed(self, row, records: list[dict]) -> list[tuple[dict, str, str, datetime, bool]]:
+        """Where each analyzed email belongs: its client, conversation and date, and whether that client is only
+        ever heard from. An email nobody is waiting behind is left out."""
         if not records:
-            return
+            return []
         known = await self._mail.messages(row.uuid, [record["message_id"] for record in records])
         ours = our_domains(row.username, self._own_domains)
-        items = []
+        placed = []
         for record in records:
             mail = known.get(record["message_id"])
             if mail:
@@ -84,6 +91,12 @@ class PipelineSources:
                 if isinstance(moment, str):
                     moment = datetime.fromisoformat(moment)
             one_way = record["direction"] == "in" and await self._one_way(row.uuid, client)
+            placed.append((record, client, thread, moment, one_way))
+        return placed
+
+    async def _queue(self, row, records: list[dict]) -> None:
+        items = []
+        for record, client, thread, moment, one_way in await self._placed(row, records):
             for item in record["signals"]["items"]:
                 escalation = item["kind"] in ESCALATIONS
                 kind = "escalation" if escalation else item["kind"]
@@ -92,6 +105,13 @@ class PipelineSources:
                 items.append(Found(kind, item["kind"] if escalation else "", client, thread, record["message_id"],
                                    record["id"], item["note"], item["quote"], item["due"], moment))
         await self._loops.record(row.uuid, items)
+
+    async def _notice(self, row, records: list[dict]) -> None:
+        for record, client, _, moment, one_way in await self._placed(row, records):
+            seen = [] if one_way else record["signals"]["observations"]
+            await self._observations.record(row.uuid, record["message_id"], record["id"], [
+                Noticed(item["kind"], item["topic"], item["value"], item["note"], item["quote"], item["confidence"],
+                        item.get("unlisted", False), client, moment) for item in seen])
 
     async def _one_way(self, mailbox_id: str, client: str) -> bool:
         received, sent = await self._mail.traffic(mailbox_id, client)

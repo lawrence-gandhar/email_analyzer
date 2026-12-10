@@ -23,6 +23,8 @@ from app.mailboxes.hosts import system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.notifications.repository import NotificationRepository
+from app.observations.repository import ObservationRepository
+from app.observations.service import ObservationService
 from app.pipeline import jobs
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
@@ -56,6 +58,7 @@ async def _service() -> AsyncIterator[PipelineService]:
         sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions),
                                   PromptRepository(resources.sessions), LedgerService(mail), mail,
                                   LoopService(LoopRepository(resources.sessions)),
+                                  ObservationService(ObservationRepository(resources.sessions)),
                                   analyzed_threads(resources.sessions), live.own_domains)
         database_url = settings.database_url.get_secret_value()
         yield PipelineService(

@@ -304,7 +304,7 @@ class PipelineService:
             await self._sources.found(row, [record for record in records if record["status"] == "done"])
         except Exception as error:  # noqa: BLE001
             logger.warning("could not update the open loops", extra={"context": {"error": type(error).__name__}})
-            await log("store", "running", "The open loops could not be updated.")
+            await log("store", "running", "The open loops and observations could not be updated.")
 
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
                        total: int = 0, reuse: bool = True, sent: bool = False) -> list[dict]:

@@ -39,7 +39,7 @@ email again (it is fetched from the mail server by its Message-ID, so an email w
 
 **Deleting results.** A Results row (or its **Open** page) has **Delete**; tick rows for **Delete selected**; **Clear
 all** removes every result on every page. It cannot be undone, and **the mail server is never touched**: the application
-only reads mailboxes. For each deleted email these go: its analyses and their history, its open loops, its line in the
+only reads mailboxes. For each deleted email these go: its analyses and their history, its open loops, its observations, its line in the
 client ledger (so Clients figures change), our replies in a conversation left with no email, the saved run logs that
 name it, what is left in Redis, and the LangGraph batch progress of the mailbox. What it cost is kept in
 `cleared_usage` (model, tokens, money, date; no subject, sender, text or Message-ID), so Usage totals stay the same,
@@ -130,7 +130,8 @@ The same call that finds escalations also notes what an email tells about the cl
 and confidence, competitors, interest in services, budget, timeline, renewal, expectations, unmet needs and plans.
 Each needs a quote found in the email and never becomes an open loop. List **Our services** on **Settings** and
 competitor and interest entries are named by that list; other services are kept and marked unlisted. Observations are
-stored with the result and are not shown on a page yet.
+kept per client for mailboxes with **Track open loops and clients** on (not for senders who are never answered); they
+are not shown on a page yet.
 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and

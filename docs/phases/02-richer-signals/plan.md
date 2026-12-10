@@ -16,7 +16,7 @@ Branch `feature/observations`.
   Commit `feat: observations`.
 - `[x]` **3. Table.** Package, migration, repository, service (record with fingerprint, replace on rerun, not-real);
   add to `FEATURES` in `test_independence.py`. Tests mirror `tests/loops/test_service.py`.
-- `[ ]` **4. Wiring and deletion.** Shared placing helper in `wiring.py`; record observations; extend `clearing.py`.
+- `[x]` **4. Wiring and deletion.** Shared placing helper in `wiring.py`; record observations; extend `clearing.py`.
   Tests: no loop from an observation; delete removes them. Commit `feat: store observations`.
 - `[ ]` **5. Result page** lists them with highlighted quotes and "Not real" (`pipeline/findings.py`).
 - `[ ]` **6. Back-fill**: the 90 day button on the Mailboxes page. Commit `feat: back-fill observations`.
