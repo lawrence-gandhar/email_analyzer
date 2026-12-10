@@ -21,6 +21,7 @@ AUDIT_ACTIONS = {
     "settings.saved": "Changed the settings",
     "prompt.saved": "Saved a prompt",
     "prompt.reset": "Went back to the system prompt",
+    "insight.email_opened": "Opened an email behind an insight",
 }
 
 

@@ -18,7 +18,7 @@ All paths are under `application/` unless they start with `shared/`.
 
 ## To build
 
-### `[ ]` Management role
+### `[x]` Management role
 Decided: a separate role sees insights and the supporting emails across all mailboxes; every email opened is audited;
 Admin and Staff keep today's access. A Management account is also a Staff account: it keeps its own mailboxes.
 - `staff.role`: `staff` (default) or `management`, chosen by the Admin on the Staff page.
@@ -27,7 +27,7 @@ Admin and Staff keep today's access. A Management account is also a Staff accoun
 - `Actor` (`shared/service_kit/service_kit/permissions.py`) gets a defaulted `role` field; other code is unaffected.
 - A management account keeps everything Staff may do (`use_mailboxes`, `use_results`, `use_prompts`, `use_loops`).
 
-### `[ ]` One place that says which mailboxes a person sees
+### `[x]` One place that says which mailboxes a person sees
 `app/scope.py`: `own_mailboxes(request)` replaces the same lookup now written in the results, loops, clients,
 dashboard and prompts code. `visible_mailboxes(request)` gives Staff their own, and Management their own plus every mailbox not marked
 private. Existing pages call `own_mailboxes`, so they behave as before.
@@ -41,12 +41,12 @@ mailboxes they leave out. A copy of the same email in a mailbox that is not priv
 **Counting across mailboxes:** the same email can sit in several mailboxes. Every cross-mailbox count takes each
 Message-ID once.
 
-### `[ ]` Shared insight shape
+### `[x]` Shared insight shape
 `app/insight.py`: `Insight(statement, confidence, reason, observed_at, action, evidence)` and
 `Evidence(result_id, message_id, quote, date)`. Every later score, risk and recommendation is shown through it, with one
 template, so "why" and "show me the email" work the same everywhere. `confidence` is empty for counted facts.
 
-### `[ ]` Evidence view for Management
+### `[x]` Evidence view for Management
 `/insights/email/{result_id}`: the email with the quotes highlighted, no run, delete or re-analyze buttons. Opening it
 writes `insight.email_opened` to the audit log. `app/pipeline/evidence.py` moves to `app/evidence.py` so both pages use it.
 

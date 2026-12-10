@@ -1,0 +1,16 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "email_highlight/email_highlight.html" import email_highlight %}
+{% block content %}
+{% call page_header(email.subject or "(no subject)", "From " ~ email.sender) %}{% endcall %}
+{% call page_stack() %}
+  <div class="alert alert-info mb-0">From the mailbox <strong>{{ email.mailbox }}</strong> of {{ email.owner }}, received {{ received }}. Opening this email was recorded in the audit log.</div>
+  {% call card("Email") %}
+  <div class="p-3">
+    {% if email.body %}{{ email_highlight(evidence) }}{% else %}<p class="mb-0 text-muted">The text was not stored for this email; it was analyzed before texts were kept.</p>{% endif %}
+  </div>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

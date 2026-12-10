@@ -1,6 +1,5 @@
 """The Staff pages for results and for running a mailbox now. Another Staff member's data is a 404."""
 
-import json
 from typing import Annotated
 
 from litestar import Controller, Request, Response, get, post
@@ -13,7 +12,7 @@ from service_kit.web import app_page, page, redirect, refused, when
 from ui_kit import Action, Actions, Badge, Check, Column, Stacked, Table
 
 from app.auth import current_actor
-from app.evidence import highlights
+from app.evidence import highlights, quotes
 from app.pipeline.jobs import KIND_TRACK
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
@@ -56,15 +55,6 @@ def sentiment_badge(row: PipelineResult):
 
 def category_badge(row: PipelineResult):
     return Badge(row.category, "neutral") if row.category else "—"
-
-
-def quotes(text: str) -> list[str]:
-    """The stored quotes. A damaged value gives none rather than failing the page."""
-    try:
-        found = json.loads(text or "[]")
-    except ValueError:
-        return []
-    return [quote for quote in found if isinstance(quote, str)] if isinstance(found, list) else []
 
 
 def delete_action(row: PipelineResult, busy: bool = False) -> Action:

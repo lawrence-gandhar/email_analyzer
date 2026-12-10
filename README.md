@@ -21,7 +21,9 @@ docker compose up --build
 - **Management**: a Staff account the Admin gives the Management role (when adding it, or later on **Staff**). It
   does everything Staff do, and alone holds the permission to see insights across mailboxes. Changing a role signs the person out. The owner of a mailbox can **Make private** to keep it
   out of Management's view (a copy of the same email in a mailbox that is not private is still visible); the
-  **Mailboxes** page tells Staff what Management can read.
+  **Mailboxes** page tells Staff what Management can read. `/insights/email/<result id>` shows Management one analyzed
+  email with its quotes highlighted, without the earlier messages it quoted and without any action; each opening is
+  written to the audit log. No page lists those links yet: later phases' insights will.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
   **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.

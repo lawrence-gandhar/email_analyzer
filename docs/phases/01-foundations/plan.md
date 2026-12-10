@@ -32,7 +32,7 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
   Tests first: Management sees two owners' mail; a private mailbox of another owner is left out; only the owner can
   switch it; a shared Message-ID counts once. Commit `feat: cross-mailbox scope`.
 
-- `[ ]` **6. Insight shape and evidence view.** `app/insight.py`, one template, `app/insights/` package with
+- `[x]` **6. Insight shape and evidence view.** `app/insight.py`, one template, `app/insights/` package with
   `/insights/email/{result_id}`; reader for the email in `wiring.py`; audit on open.
   Tests first: audit row written; Staff and Admin refused; unknown id is 404; no action buttons.
   Commit `feat: audited evidence view`.

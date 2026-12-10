@@ -27,6 +27,7 @@ from app.dashboard import dashboard
 from app.filters.controller import FilterController
 from app.filters.repository import FilterRepository
 from app.filters.service import FilterService
+from app.insights.controller import EvidenceController
 from app.ledger.controller import ClientController
 from app.ledger.repository import LedgerRepository
 from app.loops.controller import LoopController
@@ -38,7 +39,7 @@ from app.mailboxes.hosts import Resolver, system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
-from app.wiring import settings_defaults, usage_reader
+from app.wiring import evidence_reader, settings_defaults, usage_reader
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -86,6 +87,7 @@ def create_app(
                                             settings_defaults(settings)),
         "result_repository": ResultRepository(resources.sessions),
         "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
+        "evidence_reader": evidence_reader(resources.sessions),
         "notification_repository": NotificationRepository(resources.sessions),
         "ledger_repository": LedgerRepository(resources.sessions),
         "loop_service": LoopService(LoopRepository(resources.sessions)),
@@ -106,7 +108,8 @@ def create_app(
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
-                  SystemPromptController, PromptController, UsageController, LoopController, ClientController],
+                  SystemPromptController, PromptController, UsageController, LoopController, ClientController,
+                  EvidenceController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 
