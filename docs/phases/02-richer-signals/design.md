@@ -49,6 +49,10 @@ They have no observations and screens say "not analyzed for this". **Analyze aga
 - A model that omits the new field: it defaults to empty.
 - Cost: more output tokens per email, visible on the usage pages.
 
-## Open questions
-1. Back-fill old mail? It means fetching and paying for each again. Recommended: a button for the last 90 days.
-2. Is the service list free text (recommended to start) or a list the Admin keeps in Settings?
+## Decided with the owner (2026-12-10)
+1. Back-fill: a button per mailbox that analyzes again the last 90 days of analyzed mail that has no observations,
+   after showing how many emails that is.
+2. Services: a list the Admin keeps on **Settings**. The AI picks from it for `service_interest` (`value`) and
+   `competitor` (`topic`). A service not on the list is kept under the AI's own name and marked unlisted. While the
+   list is empty, names are free text and nothing is marked.
+3. A long email is `mixed` when one part scores 0.4 or higher and another -0.4 or lower (or any part is `mixed`).

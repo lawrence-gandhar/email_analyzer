@@ -131,7 +131,7 @@ sent replies); 0016 adds the `cleared_usage` table (downgrading drops the costs 
 migrating (compose does) to store the first system prompts. 0017 adds `staff.role`; existing accounts stay Staff. 0018 adds `mailbox.private`; existing mailboxes are visible
 to Management, so tell Staff before giving anyone that role.
 
-How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+Next: richer signals ([design](docs/phases/02-richer-signals/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test
