@@ -135,6 +135,10 @@ email's **Open** page lists them with their quotes highlighted, each labelled as
 **Undo**. A judgement stays through any later analysis. Where nothing is listed the page says why: not analyzed for
 this, tracking off, not kept, or nothing noticed.
 
+**Look back** (a tracking mailbox's row on **Mailboxes**) says how many analyzed emails from the last 90 days have no
+observations, and on confirmation analyzes each again in full, at the usual cost. The new result replaces the old one,
+which stays in the history; a try that fails leaves the old result in place. Nothing is added to **Open loops**.
+
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and

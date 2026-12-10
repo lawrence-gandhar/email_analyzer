@@ -1,0 +1,8 @@
+<h2 id="panel-title" class="offcanvas-title ui-offcanvas__title" hx-swap-oob="true">Look back</h2>
+{% if count %}
+<p><strong>{{ count }} email{{ "s" if count != 1 }}</strong> in {{ mailbox.name }} from the last {{ days }} days {{ "have" if count != 1 else "has" }} not been looked at for observations.</p>
+<p>Each is analyzed again in full, at the usual cost per email. Its new result replaces the old one, which stays in the email's history. Nothing is added to Open loops.</p>
+<button class="btn btn-primary" hx-post="/mailboxes/{{ mailbox.uuid }}/backfill" hx-target="#panel-body" hx-swap="innerHTML" hx-disabled-elt="this">Analyze {{ count }} email{{ "s" if count != 1 }}</button>
+{% else %}
+<p class="mb-0">Nothing to look back at: no analyzed email from the last {{ days }} days is without observations.</p>
+{% endif %}

@@ -29,4 +29,5 @@ def run_view(run_id: str, title: str, subtitle: str = "") -> RunView:
 
 
 def subtitle_for(kind: str, target: str = "") -> str:
-    return "Re-analysis of one email" if kind == "email" else "Mailbox run"
+    names = {"email": "Re-analysis of one email", "backfill": "Looking back for observations"}
+    return names.get(kind, "Mailbox run")

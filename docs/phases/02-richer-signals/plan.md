@@ -19,5 +19,5 @@ Branch `feature/observations`.
 - `[x]` **4. Wiring and deletion.** Shared placing helper in `wiring.py`; record observations; extend `clearing.py`.
   Tests: no loop from an observation; delete removes them. Commit `feat: store observations`.
 - `[x]` **5. Result page** lists them with highlighted quotes and "Not real" (`pipeline/findings.py`).
-- `[ ]` **6. Back-fill**: the 90 day button on the Mailboxes page. Commit `feat: back-fill observations`.
+- `[x]` **6. Back-fill**: the 90 day button on the Mailboxes page. Commit `feat: back-fill observations`.
 - `[ ]` **7. Docs** and end-to-end check.

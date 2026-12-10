@@ -24,14 +24,19 @@ from app.pipeline.repository import ResultRepository
 from app.pipeline.subgraph import build_email_subgraph
 from app.promptspec import INBOUND_TASKS, RULES_VERSION, SENT_TASKS, Prompt, compose, digest
 from app.money import cost_of
-from app.runstate import KIND_EMAIL, KIND_MAILBOX, RUNNING, RunTracker
+from app.runstate import KIND_BACKFILL, KIND_EMAIL, KIND_MAILBOX, RUNNING, RunTracker
 
 FETCH_LIMIT = 50
+BACKFILL_DAYS = 90  # how far back "Look back" reaches for mail that has no observations
 NO_RULES = "No filter rules are on, so nothing was read."
 RuleSet = Sequence[Any]
 # Tells a Staff member something: (username, title, text, tone).
 Notify = Callable[[str, str, str, str], Awaitable[None]]
 logger = logging.getLogger(__name__)
+
+
+def backfill_since() -> datetime:
+    return datetime.now(UTC) - timedelta(days=BACKFILL_DAYS)
 
 
 class MailboxSources(Protocol):
@@ -46,6 +51,7 @@ class MailboxSources(Protocol):
     def matches(self, email: RawEmail, rules: RuleSet) -> bool: ...
     async def track(self, row: Any, provider: Any) -> list: ...
     async def found(self, row: Any, records: list[dict]) -> None: ...
+    async def noticed(self, row: Any, records: list[dict]) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -186,8 +192,74 @@ class PipelineService:
             return  # the run expired before a worker got to it
         if meta.get("kind") == KIND_EMAIL:
             await self.analyze_one(meta["mailbox_id"], run_id, meta.get("target", ""))
+        elif meta.get("kind") == KIND_BACKFILL:
+            await self.backfill(meta["mailbox_id"], run_id)
         else:
             await self.run_mailbox(meta["mailbox_id"], run_id)
+
+    async def backfill(self, mailbox_id: str, run_id: str | None = None) -> None:
+        """Analyze again the recent mail that has no observations. Only observations are handed on: old asks are
+        not put on the open loops queue, and the mailbox's bookmark stays where it is."""
+        row = await self._sources.get(mailbox_id)
+        reason = ""
+        if row is None or not row.is_active:
+            reason = "The mailbox is disabled or gone."
+        elif not row.track_loops:
+            reason = "Turn on Track open loops and clients first."
+        elif row.last_status == RUNNING and row.last_run_at and datetime.now(UTC) - _aware(row.last_run_at) < STALE_AFTER:
+            reason = "Another run of this mailbox is already in progress."
+        if reason:
+            await self._abandon(row, run_id, reason)
+            return
+        run_id = run_id or (new_id() if self._tracker else "")
+        log = await self._begin(row, run_id, KIND_BACKFILL)
+        await self._sources.record(mailbox_id, last_status=RUNNING, last_run_at=datetime.now(UTC),
+                                   **({"last_run_id": run_id} if run_id else {}))
+        problem, tally = False, {"done": 0, "failed": 0, "gone": 0}
+        try:
+            status = await self._look_back(row, log, run_id, tally)
+        except ProviderError as error:
+            status, problem = str(error), True
+        except Exception as error:  # noqa: BLE001 - the job must end cleanly; the mailbox says what happened
+            status, problem = f"Looking back failed ({failure_code(error, 'pipeline')}). Start it again.", True
+        await self._sources.record(mailbox_id, last_status=status, last_run_at=datetime.now(UTC))
+        await self._end(run_id, "failed" if problem else "done", status)
+        await self._tell(row, status, "danger" if problem or tally["failed"] else "success")
+
+    async def _look_back(self, row, log: "_Log", run_id: str, tally: dict[str, int]) -> str:
+        await log("connect", "running", f"Preparing the connection to {row.host}.")
+        provider = self._provider(row.provider_kind, await self._sources.connection(row))
+        await log("connect", "done", f"Ready to read {row.host}:{row.port}.")
+        waiting = [result.message_id for result in await self._results.unobserved(row.uuid, backfill_since())]
+        await log("fetch", "running", f"Looking for {len(waiting)} emails on the mail server.", total=len(waiting))
+        for start in range(0, len(waiting), FETCH_LIMIT):
+            wanted = waiting[start:start + FETCH_LIMIT]
+            mails = [mail for message_id in wanted
+                     if (mail := await asyncio.to_thread(provider.find, message_id)) is not None]
+            tally["gone"] += len(wanted) - len(mails)
+            if not mails:
+                continue
+            records = await self._analyze(row.uuid, mails, log, run_id, total=len(waiting), reuse=False)
+            kept = await self._results.existing_ids(row.uuid, [r["message_id"] for r in records])  # not deleted since
+            records = [r for r in records if r["message_id"] in kept]
+            done = [r for r in records if r["status"] == "done"]
+            await self._results.replace([self._row(row.uuid, record, run_id) for record in done])
+            # A failed try never replaces a good result; it is filed as history so that its cost is still counted.
+            failed = [self._row(row.uuid, r, run_id) for r in records if r["status"] != "done"]
+            for result in failed:
+                result.superseded = True
+            await self._results.store(failed)
+            tally["done"], tally["failed"] = tally["done"] + len(done), tally["failed"] + len(failed)
+            try:
+                await self._sources.noticed(row, done)
+            except Exception as error:  # noqa: BLE001 - the results are stored
+                logger.warning("could not store observations", extra={"context": {"error": type(error).__name__}})
+                await log("store", "running", "The observations could not be updated.")
+            await self._sources.record(row.uuid, last_run_at=datetime.now(UTC))  # still alive: nothing else starts
+        await log("fetch", "done", f"Found {len(waiting) - tally['gone']} of {len(waiting)}.")
+        await log("store", "done", f"Stored {tally['done']} result{'s' if tally['done'] != 1 else ''}.")
+        return (f"Looked back at {len(waiting)} email{'s' if len(waiting) != 1 else ''}: {tally['done']} analyzed, "
+                f"{tally['failed']} failed, {tally['gone']} no longer on the mail server.")
 
     async def analyze_one(self, mailbox_id: str, run_id: str, message_id: str) -> None:
         """Run one stored email through the pipeline again. The mailbox's bookmark and status are left alone."""

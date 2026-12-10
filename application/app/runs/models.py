@@ -17,7 +17,7 @@ class PipelineRun(Base):
     owner_username: Mapped[str] = mapped_column(Text, index=True)
     mailbox_id: Mapped[str] = owner("mailbox")
     mailbox_name: Mapped[str] = mapped_column(Text, default="")
-    kind: Mapped[str] = mapped_column(Text, default="mailbox")  # mailbox | email
+    kind: Mapped[str] = mapped_column(Text, default="mailbox")  # mailbox | email | backfill
     target: Mapped[str] = mapped_column(Text, default="")  # the message id of a single-email run
     status: Mapped[str] = mapped_column(Text)  # done | failed
     summary: Mapped[str] = mapped_column(Text, default="")

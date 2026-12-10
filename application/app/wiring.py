@@ -66,9 +66,14 @@ class PipelineSources:
         await self._loops.settle(
             row.uuid, loops, await self._mail.latest_replies(row.uuid, list({loop.thread_key for loop in loops})),
             await self._mail.latest_quotes(row.uuid, list({loop.client for loop in loops})))
-        # Only incoming mail looked at for observations; an empty list still clears what an earlier analysis noticed.
-        await self._notice(row, [record for record in records if record["direction"] == "in"
-                                 and "observations" in (record.get("signals") or {})])
+        await self.noticed(row, records)
+
+    async def noticed(self, row, records: list[dict]) -> None:
+        """Keep what the analyses of incoming mail tell about each client. An analysis that looked and found
+        nothing still clears what an earlier one noticed."""
+        if row.track_loops:
+            await self._notice(row, [record for record in records if record["direction"] == "in"
+                                     and "observations" in (record.get("signals") or {})])
 
     async def _placed(self, row, records: list[dict]) -> list[tuple[dict, str, str, datetime, bool]]:
         """Where each analyzed email belongs: its client, conversation and date, and whether that client is only

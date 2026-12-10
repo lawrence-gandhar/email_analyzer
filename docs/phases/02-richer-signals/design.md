@@ -41,8 +41,9 @@ client and date lookup now inside `_queue` becomes one helper used by both. Adde
 
 Only mailboxes with **Track open loops and clients** on get observations, as the client comes from the ledger.
 
-### `[~]` Older results
-They have no observations and screens say "not analyzed for this". **Analyze again** fills one email.
+### `[x]` Older results
+They have no observations and screens say "not analyzed for this". **Analyze again** fills one email, and **Look back**
+on the Mailboxes page fills a mailbox's last 90 days.
 
 ## What could break, and the guard
 - Open loops filling with praise: test that observations create no loop.
@@ -56,3 +57,4 @@ They have no observations and screens say "not analyzed for this". **Analyze aga
    `competitor` (`topic`). A service not on the list is kept under the AI's own name and marked unlisted. While the
    list is empty, names are free text and nothing is marked.
 3. A long email is `mixed` when one part scores 0.4 or higher and another -0.4 or lower (or any part is `mixed`).
+4. Look back stores observations only: old asks are not added to the open loops queue.

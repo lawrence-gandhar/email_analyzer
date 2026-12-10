@@ -20,7 +20,8 @@ from app.pipeline.versions import comparison, history_table, task_table
 from app.pipeline.findings import attention, observed, signal_quotes
 from app.money import money, tokens
 from app.promptspec import OBSERVATIONS
-from app.runstate import KIND_EMAIL, KIND_MAILBOX, in_progress
+from app.pipeline.service import BACKFILL_DAYS, backfill_since
+from app.runstate import KIND_BACKFILL, KIND_EMAIL, KIND_MAILBOX, in_progress
 from app.runview import run_view, subtitle_for
 from app.scope import own_mailboxes
 from app.sentiment import TONES
@@ -99,6 +100,7 @@ async def open_runs(request: Request, rows: list, *, kind: str = KIND_MAILBOX, t
     store, queue = request.app.state.run_store, request.app.state.queue
     mailboxes, views = request.app.state.mailbox_service, []
     for row in rows:
+        whole = kind in (KIND_MAILBOX, KIND_BACKFILL)  # a run that takes the mailbox, not one email
         if kind == KIND_MAILBOX and in_progress(row.last_status, row.last_run_at) and row.last_run_id:
             views.append(run_view(row.last_run_id, row.name, subtitle_for(kind)))  # already going: just show it
             continue
@@ -109,7 +111,7 @@ async def open_runs(request: Request, rows: list, *, kind: str = KIND_MAILBOX, t
         except Exception:  # noqa: BLE001 - the queue being down is told to the person, not raised
             await store.delete(run_id)
             return refused(request, "The job queue is not available. Try again in a moment.")
-        if kind == KIND_MAILBOX:
+        if whole:
             await mailboxes.mark_queued(row, run_id)
         views.append(run_view(run_id, row.name, subtitle_for(kind, target)))
     response = page(request, "run_panel.html", runs=views)
@@ -167,6 +169,26 @@ class ResultsController(Controller):
         if not row.is_active:
             return refused(request, "This mailbox is disabled.")
         return await open_runs(request, [row])
+
+    @get("/mailboxes/{mailbox_id:str}/backfill")
+    async def backfill_offer(self, request: Request, mailbox_id: str) -> Template:
+        """What looking back would analyze, before anything is spent."""
+        row = await owned_mailbox(request, mailbox_id)
+        waiting = await results(request).unobserved(row.uuid, backfill_since())
+        return page(request, "backfill_panel.html", mailbox=row, count=len(waiting), days=BACKFILL_DAYS)
+
+    @post("/mailboxes/{mailbox_id:str}/backfill", status_code=200)
+    async def backfill(self, request: Request, mailbox_id: str) -> Response | Template:
+        row = await owned_mailbox(request, mailbox_id)
+        if not row.is_active:
+            return refused(request, "This mailbox is disabled.")
+        if not row.track_loops:
+            return refused(request, "Turn on Track open loops and clients first.")
+        if in_progress(row.last_status, row.last_run_at):
+            return refused(request, "A run of this mailbox is already going. Look back when it has finished.")
+        if not await results(request).unobserved(row.uuid, backfill_since()):
+            return refused(request, "There is nothing to look back at.")
+        return await open_runs(request, [row], kind=KIND_BACKFILL)
 
     @post("/results/analyze", status_code=200)
     async def analyze_now(self, request: Request) -> Response | Template:
