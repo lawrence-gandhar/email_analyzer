@@ -13,6 +13,8 @@ AUDIT_ACTIONS = {
     "mailbox.updated": "Changed a mailbox",
     "mailbox.enabled": "Enabled a mailbox",
     "mailbox.disabled": "Disabled a mailbox",
+    "mailbox.made_private": "Made a mailbox private",
+    "mailbox.made_visible": "Made a mailbox visible to Management",
     "filter.added": "Added a filter rule",
     "filter.toggled": "Switched a filter rule",
     "filter.removed": "Removed a filter rule",

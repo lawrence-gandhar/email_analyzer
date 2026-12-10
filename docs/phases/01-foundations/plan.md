@@ -26,7 +26,7 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
   `product.py` and `service_kit/web.py`. Tests first: a table of role by route (200 or refused) covering every
   existing page. Commit `feat: only Management sees insights`.
 
-- `[ ]` **5. Visible mailboxes** in `scope.py`, with each Message-ID counted once.
+- `[x]` **5. Visible mailboxes** in `scope.py`, with each Message-ID counted once.
   Migration adding `mailbox.private` (default off); the owner switches it on the Mailboxes page, audited, beside the
   notice that Management can read analyzed mail.
   Tests first: Management sees two owners' mail; a private mailbox of another owner is left out; only the owner can

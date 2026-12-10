@@ -4,7 +4,7 @@ from datetime import datetime
 
 from service_kit.columns import created, primary_id, reference_id
 from service_kit.db import Base
-from sqlalchemy import Boolean, DateTime, Integer, Text
+from sqlalchemy import Boolean, DateTime, Integer, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -26,6 +26,7 @@ class Mailbox(Base):
     interval_minutes: Mapped[int] = mapped_column(Integer, default=15)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     track_loops: Mapped[bool] = mapped_column(Boolean, default=True)  # keep the ledger and open loops
+    private: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # kept from Management
     ledger_state: Mapped[str] = mapped_column(Text, default="{}")  # JSON: how far each folder has been recorded
     last_uid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_status: Mapped[str] = mapped_column(Text, default="")
