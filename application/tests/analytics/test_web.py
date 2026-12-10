@@ -50,4 +50,5 @@ def test_only_the_admin_may_look(web):
     assert get(web, address).status_code in (302, 303)
     sign_in(web, "alice", STAFF_PASSWORD)
     assert get(web, address).status_code == 403
-    assert "Total spend" not in get(web, "/").text
+    own = get(web, "/").text  # their own figures, never the table of everybody's
+    assert "Total spend" in own and "Spend by Staff" not in own

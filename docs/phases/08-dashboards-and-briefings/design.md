@@ -6,6 +6,7 @@ Show each audience what needs attention without making them look for it.
 ## Already built
 - `[x]` Staff dashboard: open loops, escalations, clients gone quiet. `app/dashboard.py`
 - `[x]` Admin dashboard: usage, spend, health of services. `app/analytics/`
+- `[x]` Staff dashboard also shows the person's own client trends and their email analysis and cost, and says how much mail the client figures leave out. `app/dashboard.py`
 - `[x]` Notifications. `app/notifications/`
 
 ## To build

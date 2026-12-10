@@ -61,7 +61,7 @@ from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
 from app.wiring import (client_growth, communication_reader, contact_reader, delivery_report, evidence_reader,
-                        health_service, kpi_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
+                        health_service, kpi_reader, left_out_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
                         people_reader,
                         narrative_facts_reader, settings_defaults, usage_reader)
 from app.notifications.controller import NotificationController
@@ -130,6 +130,7 @@ def create_app(
         "narrative_service": NarrativeService(NarrativeRepository(resources.sessions), model_for=narrative_model,
                                               limits=narrative_limits, prompt=narrative_prompt),
         "narrative_facts": narrative_facts_reader(resources.sessions, settings_service, actions),
+        "left_out": left_out_reader(resources.sessions),
         "overview": overview_reader(resources.sessions, settings_service),
         "kpi_facts": kpi_reader(resources.sessions, settings_service),
         "briefing_service": BriefingService(BriefingRepository(resources.sessions)),

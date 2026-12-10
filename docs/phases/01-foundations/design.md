@@ -5,6 +5,7 @@ Keep the working platform, and add what every later phase needs: someone who may
 
 ## Already built
 - `[x]` Sign-in; Admin adds, enables and disables Staff; audit log. `app/accounts/`, `app/auth.py`, `shared/service_kit/`
+- `[x]` Admin deletes accounts (one, ticked or all) with everything stored for them; tokens and cost stay counted. `app/offboarding.py`
 - `[x]` IMAP and POP3 mailboxes, read-only, secrets sealed, connection test. `app/mailboxes/`, `app/mail_providers/`
 - `[x]` Subject and sender rules. `app/filters/`
 - `[x]` LangGraph pipeline: one branch per email, isolated failures, long mail in parts, quoted history set aside,

@@ -123,7 +123,11 @@ days against the year before. **Gone quiet** means quiet for longer than 90% of 
 least a week. **Replies slowing** means your middle reply time rose by more than half, with at least 5 replies in each
 period. Nothing is claimed for a client with fewer than 15 messages or one you never write to, so a POP3 mailbox, which
 has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** shows the counts of open loops,
-escalations and clients gone quiet.
+escalations and clients gone quiet. Below them are the
+person's own client feeling and message volume by month, clients to watch and open escalations, then their email
+analysis: emails processed, tokens and cost over 7, 30 or 90 days or all time, sentiment, categories, and figures by
+mailbox, model and task. Analyzed mail with no entry in the client history (for example from your own company's
+domain) is left out of the client figures, and the page says how much.
 
 **Delivery.** From dates and directions only, over the last 90 days: client mail with no reply past the reply
 target, replies that took longer than it, and conversations where the client wrote twice or more before you answered. A

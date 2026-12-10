@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import literal, select
+from sqlalchemy import func, literal, select
 
 from app.actions import facts as action_facts
 from app.actions.page import ordered, unique
@@ -271,6 +271,20 @@ def usage_reader(sessions):
             narratives = list(await session.scalars(written))
         return [UsageRow(*row[:10], bool(row[10]), *row[11:14], _utc(row[14]), row[15] == "out")
                 for row in found] + [_narrative_usage(row) for row in narratives]
+
+    return read
+
+
+def left_out_reader(sessions) -> Callable:
+    """How many analyzed incoming emails of these mailboxes the client history has no entry for."""
+    result, mail = PipelineResult, MailMessage
+
+    async def read(mailbox_ids: list[str]) -> int:
+        recorded = select(mail.id).where(mail.mailbox_id == result.mailbox_id, mail.message_id == result.message_id)
+        async with sessions() as session:
+            return await session.scalar(select(func.count()).select_from(result).where(
+                result.mailbox_id.in_(mailbox_ids), result.status == "done", result.superseded.is_(False),
+                result.direction == "in", ~recorded.exists()))
 
     return read
 
