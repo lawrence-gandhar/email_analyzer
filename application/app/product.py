@@ -9,6 +9,7 @@ AUDIT_ACTIONS = {
     "staff.enabled": "Enabled a Staff account",
     "staff.disabled": "Disabled a Staff account",
     "staff.role_changed": "Changed a Staff role",
+    "staff.team_changed": "Changed a Staff team",
     "mailbox.added": "Added a mailbox",
     "mailbox.updated": "Changed a mailbox",
     "mailbox.enabled": "Enabled a mailbox",

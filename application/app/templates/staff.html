@@ -9,6 +9,17 @@
 {% endcall %}
 {% call page_stack() %}
   {% call card("Staff accounts") %}{{ table(staff_table) }}{% endcall %}
+  {% if people %}
+  {% call card("Teams") %}
+  <form class="d-flex gap-2 align-items-end p-3" hx-post="/staff/team" hx-swap="none">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <label class="form-label mb-0">Person<select class="form-select" name="staff">{% for value, name in people %}<option value="{{ value }}">{{ name }}</option>{% endfor %}</select></label>
+    <label class="form-label mb-0">Team<input class="form-control" name="team" list="team-names" maxlength="60" placeholder="Empty for none"></label>
+    <datalist id="team-names">{% for name in teams %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+    <button type="submit" class="btn btn-primary">Save</button>
+  </form>
+  {% endcall %}
+  {% endif %}
 {% endcall %}
 <div class="offcanvas offcanvas-end ui-offcanvas ui-offcanvas--form" tabindex="-1" id="staff-panel" data-bs-backdrop="static" aria-labelledby="staff-panel-title">
   <div class="offcanvas-header">

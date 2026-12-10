@@ -8,8 +8,8 @@ Branch `feature/relationships`.
   ledger and silence tests unchanged.
 - `[~]` **2. Contacts and roles:** package, table, deletion, edit form.
 - `[x]` **3. Stakeholder silence and dependency risk** (pure). Tests: your single-employee example.
-- `[ ]` **4. Teams** on Staff.
-- `[ ]` **5. Communication metrics** including proactive and reactive. Tests per metric. Commit `feat: team metrics`.
+- `[x]` **4. Teams** on Staff.
+- `[x]` **5. Communication metrics** including proactive and reactive. Tests per metric. Commit `feat: team metrics`.
 - `[ ]` **6. Relationship views** on the client page and a metrics page.
 - `[x]` **7. Add dependency risk to the risk flags** (phase 06).
 - `[ ]` **8. Docs** and end-to-end check.

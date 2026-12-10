@@ -15,6 +15,7 @@ from app.accounts.repository import StaffRepository
 
 MIN_PASSWORD = 12
 MAX_PASSWORD = 200
+MAX_TEAM = 60
 USERNAME = re.compile(r"[a-z0-9._-]{2,40}")
 
 
@@ -39,6 +40,21 @@ class StaffService:
         """Username to display name of the Staff who can be named as looking after something."""
         return {row.username: row.display_name for row in await self._repository.all_staff()
                 if row.is_active and row.role == STAFF_ROLE}
+
+    async def people(self) -> dict[str, tuple[str, str]]:
+        """Username to display name and team, of every Staff account."""
+        return {row.username: (row.display_name, row.team) for row in await self._repository.all_staff()}
+
+    async def set_team(self, actor: Actor, staff_id: str, team: str) -> None:
+        self._admin_only(actor)
+        team = team.strip()
+        if len(team) > MAX_TEAM:
+            raise Rejected("invalid", {"team": f"Use up to {MAX_TEAM} characters."})
+        row = await self._repository.get_staff(staff_id)
+        if row is None:
+            raise LookupError(staff_id)
+        await self._repository.change(Staff, staff_id, team=team)
+        await self._audit.record(actor.name, "staff.team_changed", row.username, "success", {"team": team})
 
     async def add(self, actor: Actor, username: str, display_name: str, password: str,
                   reserved: Collection[str] = (), role: str = STAFF_ROLE) -> Staff:
