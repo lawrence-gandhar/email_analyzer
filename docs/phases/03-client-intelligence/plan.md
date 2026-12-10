@@ -7,7 +7,7 @@ Branch `feature/client-health`.
 
 ## To do
 - `[x]` **0. Ask the open questions** (answered 2026-12-10).
-- `[ ]` **1. Share date bucketing** from `analytics/service.py`. Existing analytics tests stay green.
+- `[x]` **1. Share date bucketing** from `analytics/service.py`. Existing analytics tests stay green.
 - `[ ]` **2. Client facts reader** in `wiring.py`: results, ledger, loops, observations for a client over a list of
   mailboxes, each Message-ID once. Test: scope and de-duplication.
 - `[ ]` **3. Sentiment trend** (pure). Tests: your four-week deployment example reads as deteriorating; thin data does not.

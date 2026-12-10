@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
+from app.buckets import start, starts
 from app.promptspec import TASKS
 
 
@@ -93,17 +94,10 @@ def over_time(rows: list[UsageRow], first: date | None, today: date) -> list[Buc
     """Spend and emails for each day from `first` to today, empty days included; by month over a long span."""
     first = first or min((row.created_at.date() for row in rows), default=today)
     monthly = (today - first).days > 92
-
-    def start(day: date) -> date:
-        return day.replace(day=1) if monthly else day
-
-    found: dict[date, tuple[Decimal, int]] = {}
-    day = first
-    while day <= today:
-        found.setdefault(start(day), (Decimal(0), 0))
-        day += timedelta(days=1)
+    size = "month" if monthly else "day"
+    found: dict[date, tuple[Decimal, int]] = {key: (Decimal(0), 0) for key in starts(first, today, size)}
     for row in rows:
-        key = start(row.created_at.date())
+        key = start(row.created_at.date(), size)
         if key in found:
             spend, emails = found[key]
             found[key] = (spend + (row.cost or 0), emails + (not row.superseded and not row.sent))
