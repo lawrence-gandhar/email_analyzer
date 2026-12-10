@@ -10,6 +10,7 @@ from app.filters import models as filter_models  # noqa: F401
 from app.ledger import models as ledger_models  # noqa: F401
 from app.loops import models as loop_models  # noqa: F401
 from app.mailboxes import models as mailbox_models  # noqa: F401
+from app.narratives import models as narrative_models  # noqa: F401
 from app.notifications import models as notification_models  # noqa: F401
 from app.observations import models as observation_models  # noqa: F401
 from app.opportunities import models as opportunity_models  # noqa: F401

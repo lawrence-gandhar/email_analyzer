@@ -1,5 +1,6 @@
 """Where the mailbox and filter features are handed to the pipeline, which knows neither."""
 
+import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
@@ -40,6 +41,7 @@ from app.loops.service import Found, LoopService, ownership_gap
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
+from app.narratives.models import NarrativeUsage
 from app.mailrules import address_of, client_of, is_automated, our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
@@ -250,10 +252,24 @@ def usage_reader(sessions):
                 if owner is not None:
                     part = part.where(mailbox.owner_username == owner)
                 found += (await session.execute(part)).all()
-        return [UsageRow(*row[:10], bool(row[10]), *row[11:14],
-                         row[14] if row[14].tzinfo else row[14].replace(tzinfo=UTC), row[15] == "out") for row in found]
+            written = select(NarrativeUsage)
+            if since is not None:
+                written = written.where(NarrativeUsage.created_at >= since)
+            if owner is not None:
+                written = written.where(NarrativeUsage.owner_username == owner)
+            narratives = list(await session.scalars(written))
+        return [UsageRow(*row[:10], bool(row[10]), *row[11:14], _utc(row[14]), row[15] == "out")
+                for row in found] + [_narrative_usage(row) for row in narratives]
 
     return read
+
+
+def _narrative_usage(row: NarrativeUsage) -> UsageRow:
+    """A narrative is paid for like an analysis, but is not an email processed and belongs to no one mailbox."""
+    spent = {"input_tokens": row.input_tokens, "output_tokens": row.output_tokens}
+    return UsageRow(row.owner_username, "", "Narratives", "", row.status, False, row.model, row.input_tokens,
+                    row.output_tokens, row.cost, False, json.dumps({"tasks": {row.kind: spent}}), "", "",
+                    _utc(row.created_at), True)
 
 
 def _utc(moment: datetime) -> datetime:

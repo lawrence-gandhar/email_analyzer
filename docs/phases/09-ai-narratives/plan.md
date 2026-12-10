@@ -6,8 +6,8 @@ Branch one per feature.
 - `[x]` Per-email summary, prompt versions, cost tracking
 
 ## To do
-- `[ ]` **0. Ask the open questions.**
-- `[ ]` **1. Narrative service:** prompt tasks kept apart, citation check, table, cache, deletion, usage reader union.
+- `[x]` **0. Ask the open questions.**
+- `[x]` **1. Narrative service:** prompt tasks kept apart, citation check, table, cache, deletion, usage reader union.
   Tests: uncited text dropped; delete removes; cost appears. Commit `feat: cited narratives`.
 - `[ ]` **2. Client briefing and meeting prep.**
 - `[ ]` **3. Follow-up drafts.** Test: nothing is sent, mailbox stays read-only.

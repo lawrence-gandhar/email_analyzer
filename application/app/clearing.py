@@ -2,7 +2,7 @@
 
 The mailbox's bookmarks go back to before what was deleted, so the next run reads those emails again.
 
-An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, roles of contacts no message names any more, the briefing lines from its mailbox, decisions about opportunities and
+An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, roles of contacts no message names any more, the briefing lines from its mailbox, the narratives written from it, decisions about opportunities and
 actions left with no evidence, with the saved run logs naming it and
 the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
 
@@ -18,6 +18,7 @@ from app.dashboards.models import Briefing
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.mailboxes.models import Mailbox
+from app.narratives.models import Narrative
 from app.observations.models import Observation
 from app.opportunities.models import OpportunityDecision
 from app.pipeline.models import ClearedUsage, PipelineResult
@@ -48,6 +49,7 @@ class Clearing:
                 cleared[mailbox_id] = await self._database(session, mailbox_id, wanted)
             await self._contacts(session)
             await self._briefings(session, {box for box, ids in cleared.items() if ids or emails is None})
+            await self._narratives(session, cleared, emails is None)
         # After the commit: a failure above leaves the logs of emails that are still there.
         for mailbox_id, message_ids in cleared.items():
             await self._runs.purge(mailbox_id, None if emails is None else message_ids)
@@ -135,6 +137,14 @@ class Clearing:
             for section in sections:
                 section["lines"] = [line for line in section["lines"] if not mailbox_ids & set(line["mailboxes"])]
             row.sections = json.dumps(sections)
+
+    @staticmethod
+    async def _narratives(session: AsyncSession, cleared: dict[str, set[str]], everything: bool) -> None:
+        """A narrative may repeat anything it was given, so it goes when any email behind it does."""
+        for row in await session.scalars(select(Narrative)):
+            if any(box in cleared and (everything or message in cleared[box])
+                   for fact in json.loads(row.facts or "[]") for box, message in fact["sources"]):
+                await session.delete(row)
 
     @staticmethod
     async def _contacts(session: AsyncSession) -> None:

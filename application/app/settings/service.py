@@ -18,7 +18,7 @@ from app.settings.repository import SettingsRepository
 PRICES = ("price_input", "price_output")  # USD per 1 million tokens; empty means not set
 FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", "services", "own_domains",
           "reply_hours", "healthy_at", "attention_at", "leak_days", "briefing_frequency", "briefing_hour",
-          "briefing_timezone", *PRICES)
+          "briefing_timezone", "narrative_limit", *PRICES)
 MAX_PRICE = Decimal(1_000_000)
 # Whole numbers for client health: field -> (default, lowest, highest, what to say when it is wrong)
 NUMBERS = {"reply_hours": (24, 1, 720, "Enter a number of hours from 1 to 720."),
@@ -53,6 +53,7 @@ class Live:
     briefing_frequency: str = DAILY
     briefing_hour: int = HOUR
     briefing_timezone: str = ZONE
+    narrative_limit: Decimal | None = None  # USD of narratives a month; None: no limit
 
 
 def price(raw: str) -> Decimal | None:
@@ -144,6 +145,9 @@ def validate(form: dict[str, str]) -> dict[str, str]:
     clean["briefing_timezone"] = form.get("briefing_timezone", "").strip() or ZONE
     if not known_zone(clean["briefing_timezone"]):
         errors["briefing_timezone"] = "Enter a time zone such as UTC, Europe/London or Asia/Kolkata."
+    clean["narrative_limit"] = form.get("narrative_limit", "").strip()
+    if clean["narrative_limit"] and price(clean["narrative_limit"]) is None:
+        errors["narrative_limit"] = "Enter an amount of 0 or more, such as 10, or leave it empty."
     for name in PRICES:
         clean[name] = form.get(name, "").strip()
         if clean[name] and price(clean[name]) is None:
@@ -185,6 +189,7 @@ class SettingsService:
                     briefing_frequency=self._value(rows, "briefing_frequency") or DAILY,
                     briefing_hour=HOUR if (hour := hour_of(self._value(rows, "briefing_hour"))) is None else hour,
                     briefing_timezone=self._value(rows, "briefing_timezone") or ZONE,
+                    narrative_limit=price(self._value(rows, "narrative_limit")),
                     **{name: whole(name, self._value(rows, name)) or NUMBERS[name][0] for name in NUMBERS})
 
     async def client_hours(self) -> dict[str, int]:
@@ -210,6 +215,7 @@ class SettingsService:
                  "briefing_frequency": live.briefing_frequency, "briefing_hour": str(live.briefing_hour),
                  "briefing_timezone": live.briefing_timezone,
                  **{name: str(getattr(live, name)) for name in NUMBERS},
+                 "narrative_limit": "" if live.narrative_limit is None else f"{live.narrative_limit:f}",
                  **{name: "" if (found := getattr(live, name)) is None else f"{found:f}" for name in PRICES}},
                 live.keys_unreadable)
 
