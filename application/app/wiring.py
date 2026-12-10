@@ -32,7 +32,8 @@ from app.observations.models import Observation
 from app.observations.service import NOT_REAL, Noticed, ObservationService
 from app.opportunities.facts import Mention, Report as PipelineReport
 from app.opportunities.models import OpportunityDecision
-from app.opportunities.pipeline import Decision, Detail, Mail, Signal, build
+from app.opportunities.pipeline import (OPEN_STAGES, Decision, Detail, Mail, Signal, build, growth as growth_of,
+                                        merge)
 from app.pipeline.findings import signal_quotes
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.prompts.repository import PromptRepository
@@ -421,6 +422,13 @@ SHOWS_A_SALE = ("service_interest", "expansion", "future_initiative", "renewal")
 DETAILS = ("budget", "timeline")
 
 
+def leak_days(settings_service):
+    async def read() -> int:
+        return (await settings_service.live()).leak_days
+
+    return read
+
+
 def opportunity_reader(sessions, leak_days: Callable):
     """The opportunities of a set of mailboxes, from their loops, observations and ledger, with each competitor
     mention. Nothing crosses from one mailbox to another here: merging is the caller's choice."""
@@ -464,5 +472,16 @@ def opportunity_reader(sessions, leak_days: Callable):
         quiet = {c.name for c in clients((Message(m.mailbox_id, m.thread_key, m.direction, m.client, m.sent_at)
                                           for m in once_per_email(messages)), now) if c.gone_quiet}
         return PipelineReport(found, competitors, quiet)
+
+    return read
+
+
+def client_growth(report: Callable):
+    """A client's growth potential and how many opportunities are open, for the client page."""
+    async def read(mailbox_ids: list[str], client: str, merged: bool) -> tuple[str, int]:
+        found = [item for item in (await report(mailbox_ids)).opportunities if item.client == client]
+        if merged:
+            found = merge(found)
+        return growth_of(found), sum(item.stage in OPEN_STAGES for item in found)
 
     return read

@@ -128,6 +128,17 @@ questions (**came back** when the client escalates again after your reply), expe
 owns. Management has **Delivery insights**, the same across the mailboxes that are not private, read only; each view is
 written to the audit log.
 
+**Opportunities.** The **Opportunities** page (Staff, own mailboxes) turns requests for a quote or more work, service
+interest, expansion, planned work and renewals into one opportunity per client and service; budget and timeline mentions
+add to it. The AI suggests the type, interest level and expected date; the mailbox's owner can change the type and date,
+name an owner and record **Won** or **Lost** with a reason. A reply moves one to Followed up, a quote or proposal sent
+to the client to Proposal sent. After Won or Lost, later mail starts a new one. Views: no owner, leakage (no follow-up
+or proposal unanswered for more than the days on **Settings**, 14 by default), renewals, dormant clients, competitors,
+won and lost, and a forecast counted by stage and quarter. Management has **Opportunity insights**, merged by client and
+service across the mailboxes that are not private, read only; each view is written to the audit log. Client pages show
+**Growth potential**: High (a high-interest open opportunity, or two or more), Medium (one), Low (none open, some
+before). Emails analyzed before this have no suggested type or date until analyzed again.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it

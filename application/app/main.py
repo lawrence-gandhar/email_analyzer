@@ -37,6 +37,9 @@ from app.loops.service import LoopService
 from app.observations.controller import ObservationController
 from app.observations.repository import ObservationRepository
 from app.observations.service import ObservationService
+from app.opportunities.controller import OpportunityController, OpportunityInsightController
+from app.opportunities.repository import OpportunityRepository
+from app.opportunities.service import OpportunityService
 from app.mail_providers.base import build_provider
 from app.mailboxes.controller import MailboxController
 from app.mailboxes.hosts import Resolver, system_resolver
@@ -44,7 +47,8 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
-from app.wiring import delivery_report, evidence_reader, health_service, settings_defaults, usage_reader
+from app.wiring import (client_growth, delivery_report, evidence_reader, health_service, leak_days, opportunity_reader,
+                        settings_defaults, usage_reader)
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -86,6 +90,7 @@ def create_app(
     runs = run_store or RunStore(resources.redis)
     settings_service = SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
                                        settings_defaults(settings))
+    opportunities = opportunity_reader(resources.sessions, leak_days(settings_service))
     state = {
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
@@ -93,6 +98,9 @@ def create_app(
         "settings_service": settings_service,
         "health_service": health_service(resources.sessions, settings_service),
         "audit": resources.audit,
+        "opportunity_report": opportunities,
+        "growth": client_growth(opportunities),
+        "opportunity_service": OpportunityService(OpportunityRepository(resources.sessions)),
         "delivery_report": delivery_report(resources.sessions, settings_service),
         "result_repository": ResultRepository(resources.sessions),
         "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
@@ -121,7 +129,7 @@ def create_app(
                   SystemPromptController, PromptController, UsageController, LoopController, ClientController,
                   ObservationController,
                   EvidenceController, ClientPageController, ClientInsightController, DeliveryController,
-                  DeliveryInsightController],
+                  DeliveryInsightController, OpportunityController, OpportunityInsightController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

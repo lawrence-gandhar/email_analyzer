@@ -1,0 +1,50 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header(item.client, service_name ~ " · " ~ type_name) }}
+{% call page_stack() %}
+  {% if logged %}<div class="alert alert-info mb-0">Across the mailboxes you may see. This view was recorded in the audit log.</div>{% endif %}
+  {% call card("Where it stands") %}
+  <div class="p-3">
+    <p class="mb-1">Stage: <strong>{{ stage_name }}</strong>{% if item.leak %} · {{ item.leak }}{% endif %}</p>
+    <p class="mb-1">Expected: {{ item.expected or "No date" }}{% if item.expected and not item.set_expected %} <span class="ui-badge ui-badge--neutral">AI suggestion</span>{% endif %}{% if item.timeline %} · they wrote “{{ item.timeline }}”{% endif %}</p>
+    <p class="mb-1">Budget: {{ item.budget or "Not mentioned" }}</p>
+    <p class="mb-1">Interest: {{ item.interest or "Not read" }}{% if item.interest %} <span class="ui-badge ui-badge--neutral">AI suggestion</span>{% endif %}</p>
+    <p class="mb-0">Owner: {{ item.owner or "Nobody" }}{% if closed and item.reason %} · Reason: {{ item.reason }}{% endif %}</p>
+  </div>
+  {% endcall %}
+  {% if can_act %}
+  {% call card("Your decisions") %}
+  <div class="p-3">
+    {% if closed %}
+    <button type="button" class="btn btn-light" hx-post="{{ here }}" hx-vals='{"action": "reopen"}' hx-swap="none">Undo {{ stage_name }}</button>
+    {% else %}
+    <form class="d-flex flex-wrap gap-2 align-items-end mb-3" hx-post="{{ here }}" hx-swap="none">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="save">
+      <label class="form-label mb-0">Owner<select class="form-select" name="owner"><option value="">Nobody</option>{% for username, name in staff|dictsort(by="value") %}<option value="{{ username }}"{% if username == item.owner %} selected{% endif %}>{{ name }}</option>{% endfor %}{% if item.owner and item.owner not in staff %}<option value="{{ item.owner }}" selected>{{ item.owner }}</option>{% endif %}</select></label>
+      <label class="form-label mb-0">Type<select class="form-select" name="sale_type"><option value="">As suggested</option>{% for value, name in types.items() %}<option value="{{ value }}"{% if item.set_type and value == item.sale_type %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      <label class="form-label mb-0">Expected<input class="form-control" type="date" name="expected" value="{{ item.expected if item.set_expected else '' }}"></label>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+    <form class="d-flex flex-wrap gap-2 align-items-end" hx-post="{{ here }}" hx-swap="none">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label class="form-label mb-0 flex-grow-1">Why it was won or lost<input class="form-control" type="text" name="reason" maxlength="500"></label>
+      <button type="submit" class="btn btn-light" name="action" value="won">Won</button>
+      <button type="submit" class="btn btn-light" name="action" value="lost">Lost</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endcall %}
+  {% endif %}
+  {% call card("Why this is here") %}
+  <div class="p-3">
+    {% for signal in item.signals %}
+    <p class="mb-2"><mark>{{ signal.quote }}</mark> <span class="small text-muted">{{ signal.at.strftime("%d %b %Y") }}</span> <a href="{{ email_base }}/{{ signal.result_id }}">Open the email</a></p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

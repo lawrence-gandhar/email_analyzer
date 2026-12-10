@@ -117,3 +117,12 @@ def test_growth_potential_is_counted_from_opportunities():
     won = Decision("m1", "acme.com", "Cloud migration", stage="lost", closed_at=ago(1))
     assert growth(found([signal()], decisions=[won])) == "Low"
     assert growth([]) == "Not enough data"
+
+
+def test_naming_the_service_later_keeps_what_was_decided_before_it_had_a_name():
+    request, named = signal("", ident="<1>", kind="request"), signal(days=5, ident="<2>", thread="<1>")
+    [only] = found([request, named], decisions=[Decision("m1", "acme.com", "", owner="bob")])
+    assert (only.service, only.owner) == ("Cloud migration", "bob")
+    won = Decision("m1", "acme.com", "", stage="won", closed_at=ago(10), uuid="u1")
+    both = found([request, named], decisions=[won])
+    assert sorted((o.service, o.stage) for o in both) == [("", "won"), ("Cloud migration", "identified")]

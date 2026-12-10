@@ -74,6 +74,7 @@ def main() -> None:
     send("BOOM refund please", "The stub gateway fails sentiment for this one.")  # matches, one failed
     send("Newsletter", "Nothing to see here.")  # does not match the rule
     threat = send("Cancelling our refund plan", "Sort the refund or we will cancel our contract.")
+    send("Cloud refund and move", "We want to move to the cloud next year.")  # an opportunity
     in_sent()
     suffix = str(int(time.time()))
     with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as admin, \
@@ -98,12 +99,13 @@ def main() -> None:
             sys.exit("FAIL: results did not appear")
         assert "Newsletter" not in page, "FAIL: a non-matching email was read"
         assert "billing" in page and "negative" in page and "Failed" in page, "FAIL: badges missing"
-        print("OK: 3 matching emails read (2 analyzed, 1 failed), 1 skipped by the rule.")
+        print("OK: 4 matching emails read (3 analyzed, 1 failed), 1 skipped by the rule.")
         check_versions_and_usage(admin, staff, mailbox, name)
         check_observations(staff, mailbox)
         check_loops(staff, mailbox, threat)
         check_clients(admin, staff, f"m{suffix}")
         check_delivery(admin, staff, f"m{suffix}", name)
+        check_opportunities(admin, staff, f"m{suffix}")
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -208,6 +210,21 @@ def check_delivery(admin: httpx.Client, staff: httpx.Client, lead_name: str, own
     assert "own target: 4 h" in staff.get("/clients/customer.test").text, "FAIL: Staff cannot read the target"
     assert "Viewed the delivery lists" in admin.get("/audit").text, "FAIL: the delivery view was not audited"
     print("OK: delivery pages, an owner, and a client's own reply target.")
+
+
+def check_opportunities(admin: httpx.Client, staff: httpx.Client, lead_name: str) -> None:
+    page = staff.get("/opportunities").text
+    assert "customer.test" in page and "Cloud migration" in page and "2027 Q" not in page, "FAIL: no opportunity"
+    path = re.search(r'href="(/opportunities/customer\.test\?[^"]+)"', page).group(1).replace("&amp;", "&")
+    detail = staff.get(path).text
+    assert "move to the cloud" in detail and "New project" in detail, "FAIL: no evidence or suggested type"
+    assert post(staff, path, {"action": "won", "reason": "Signed"}).status_code in (200, 204), "FAIL: not closed"
+    assert "Signed" in staff.get("/opportunities?view=closed").text, "FAIL: won is not listed"
+    with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as lead:
+        sign_in(lead, lead_name, "e2e-password-long")
+        assert "recorded in the audit log" in lead.get("/insights/opportunities").text, "FAIL: no insights"
+    assert "Viewed the opportunities" in admin.get("/audit").text, "FAIL: the view was not audited"
+    print("OK: an opportunity with the suggested type, recorded as won, and read by Management.")
 
 
 if __name__ == "__main__":

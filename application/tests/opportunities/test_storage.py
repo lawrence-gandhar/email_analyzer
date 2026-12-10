@@ -4,6 +4,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from ai_kit.errors import Rejected
 from service_kit.db import Base
 from sqlalchemy import create_engine, delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -120,3 +121,21 @@ def test_deleting_the_emails_takes_the_decision_with_the_last_evidence(sessions)
 
     kept, left = asyncio.run(run())
     assert kept == ["acme.com"] and left == []
+
+
+def test_undo_takes_back_only_the_latest_and_keeps_what_was_chosen_since(sessions):
+    async def run():
+        service = OpportunityService(OpportunityRepository(sessions))
+        key = ("m1", "acme.com", "Training")
+        await service.close(*key, "lost", "price", "alice")
+        await service.close(*key, "won", "second try", "alice")
+        repository = OpportunityRepository(sessions)
+        first, second = await repository.for_client("m1", "acme.com")
+        with pytest.raises(Rejected):
+            await service.reopen(["m1"], first.uuid)
+        await service.decide(*key, owner="bob")
+        await service.reopen(["m1"], second.uuid)
+        return await repository.for_client("m1", "acme.com")
+
+    rows = asyncio.run(run())
+    assert [(r.stage, r.owner) for r in rows] == [("lost", ""), ("", "bob")]

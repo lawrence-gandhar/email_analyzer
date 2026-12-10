@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from ai_kit.errors import Rejected
+
 from app.opportunities.models import OpportunityDecision
 from app.opportunities.repository import OpportunityRepository
 
@@ -30,13 +32,18 @@ class OpportunityService:
                           closed_at=self._clock())
 
     async def reopen(self, mailbox_ids: list[str], decision_id: str) -> OpportunityDecision:
-        """Take back Won or Lost. Raises when a newer open one holds the same service."""
+        """Take back Won or Lost, the latest of that service only. What was chosen for a newer open one is kept."""
         row = await self._repository.get(OpportunityDecision, decision_id)
         if row is None or row.mailbox_id not in mailbox_ids:
             raise LookupError(decision_id)
+        if any(other.closed_at and other.id > row.id and other.service.casefold() == row.service.casefold()
+               for other in await self._repository.for_client(row.mailbox_id, row.client)):
+            raise Rejected("invalid", {"row": "A later one has been closed since. Undo that one first."})
         newer = await self._open(row.mailbox_id, row.client, row.service)
+        kept = {}
         if newer and newer.uuid != row.uuid:
+            kept = {name: getattr(newer, name) for name in ("owner", "sale_type", "expected") if getattr(newer, name)}
             await self._repository.remove(OpportunityDecision, OpportunityDecision.uuid == newer.uuid)
         await self._repository.change(OpportunityDecision, row.uuid, stage="", reason="", closed_at=None,
-                                      decided_by="")
+                                      decided_by="", **kept)
         return row

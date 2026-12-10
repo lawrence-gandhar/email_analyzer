@@ -9,7 +9,7 @@ Turn detected interest into a pipeline that cannot be forgotten silently.
 
 ## To build
 
-### `[ ]` `opportunity` table
+### `[x]` `opportunity` table
 Package `app/opportunities/`: client, type (new project, upsell, cross-sell, renewal), service, timeline, budget note,
 interest, stage (identified, followed up, proposal sent, won, lost), owner, outcome reason, last discussed, and the
 loops and observations behind it. Built from opportunity loops and the `service_interest`, `budget`, `timeline`,
@@ -18,7 +18,7 @@ loops and observations behind it. Built from opportunity loops and the `service_
 Stages advance from the ledger (a reply, then a quote); **won** and **lost** are set by hand. Closing an open loop does
 not close the opportunity.
 
-### `[ ]` Views
+### `[x]` Views
 Pipeline with filters; **No owner**; **Leakage** (no follow-up in 14 days, or a proposal unanswered 14 days);
 **Renewals** coming up; **Dormant** (gone quiet, with past interest); **Competitors** (who, how often, why);
 **Won and lost** with reasons; forecast as counts by stage and expected quarter. No probability is invented.

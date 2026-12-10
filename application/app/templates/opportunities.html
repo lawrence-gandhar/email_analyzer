@@ -1,0 +1,25 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Opportunities", "What clients showed interest in, how far it has got and what has been forgotten.") }}
+{% call page_stack() %}
+  {% if logged %}
+  <div class="alert alert-info mb-0">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</div>
+  {% endif %}
+  <ul class="nav nav-pills">
+    {% for value, name in views %}<li class="nav-item"><a class="nav-link{% if value == choice %} active{% endif %}" href="{{ path }}?view={{ value }}">{{ name }}</a></li>{% endfor %}
+  </ul>
+  {% if choice == "pipeline" %}
+  <ul class="nav nav-pills small">
+    {% for value, name in stages %}<li class="nav-item"><a class="nav-link{% if value == stage %} active{% endif %}" href="{{ path }}?view=pipeline&stage={{ value }}&type={{ sale_type }}">{{ name }}</a></li>{% endfor %}
+    {% for value, name in types %}<li class="nav-item{% if loop.first %} ms-auto{% endif %}"><a class="nav-link{% if value == sale_type %} active{% endif %}" href="{{ path }}?view=pipeline&stage={{ stage }}&type={{ value }}">{{ name }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% call card() %}<p class="p-3 mb-0 text-muted">{{ about }}</p>{{ table(opportunity_table) }}{% endcall %}
+  {{ pagination(pages) }}
+{% endcall %}
+{% endblock %}

@@ -30,6 +30,7 @@ class Signal:
     sale_type: str = ""
     interest: str = ""
     expected: str = ""  # YYYY-MM-DD
+    unnamed: bool = False  # it named no service itself and was given one from its email or conversation
 
 
 @dataclass(frozen=True)
@@ -101,9 +102,11 @@ def _key(mailbox_id: str, client: str, service: str) -> tuple[str, str, str]:
     return mailbox_id, client, service.casefold()
 
 
-def _grouped(signals: Iterable[Signal]) -> dict[tuple[str, str, str], list[Signal]]:
+def _grouped(signals: Iterable[Signal], held: dict[tuple[str, str], datetime]
+             ) -> dict[tuple[str, str, str], list[Signal]]:
     """By mailbox, client and service, each piece of evidence once. One naming no service joins the service named
-    in its email, or else in its conversation."""
+    in its email, or else in its conversation, unless it was already won or lost without a name (`held`: until
+    when, by mailbox and client)."""
     unique: dict[tuple, Signal] = {}
     for signal in signals:
         unique.setdefault((signal.mailbox_id, signal.message_id, signal.kind, signal.service.casefold(),
@@ -115,9 +118,14 @@ def _grouped(signals: Iterable[Signal]) -> dict[tuple[str, str, str], list[Signa
             by_thread[signal.mailbox_id, signal.client, signal.thread_key] = signal.service
     found: dict[tuple[str, str, str], list[Signal]] = {}
     for signal in sorted(unique.values(), key=lambda s: aware(s.at)):
-        service = (signal.service or by_email.get((signal.mailbox_id, signal.client, signal.message_id))
-                   or by_thread.get((signal.mailbox_id, signal.client, signal.thread_key)) or "")
-        found.setdefault(_key(signal.mailbox_id, signal.client, service), []).append(replace(signal, service=service))
+        service, unnamed = signal.service, False
+        until = held.get((signal.mailbox_id, signal.client))
+        if not service and not (until and aware(signal.at) <= until):
+            service = (by_email.get((signal.mailbox_id, signal.client, signal.message_id))
+                       or by_thread.get((signal.mailbox_id, signal.client, signal.thread_key)) or "")
+            unnamed = bool(service)
+        found.setdefault(_key(signal.mailbox_id, signal.client, service), []).append(
+            replace(signal, service=service, unnamed=unnamed))
     return found
 
 
@@ -177,8 +185,10 @@ def build(signals: Iterable[Signal], details: Iterable[Detail], decisions: Itera
     extra: dict[tuple[str, str], list[Detail]] = {}
     for detail in details:
         extra.setdefault((detail.mailbox_id, detail.client), []).append(detail)
+    held = {key[:2]: max(aware(d.closed_at) for d in group if d.closed_at)
+            for key, group in chosen.items() if not key[2] and any(d.closed_at for d in group)}
     found = []
-    for key, group in _grouped(signals).items():
+    for key, group in _grouped(signals, held).items():
         who = key[0], key[1]
         closed = sorted((d for d in chosen.get(key, []) if d.closed_at), key=lambda d: aware(d.closed_at))
         rest = group
@@ -190,6 +200,8 @@ def build(signals: Iterable[Signal], details: Iterable[Detail], decisions: Itera
                 found.append(_one(mine, extra.get(who, []), decision, decision.stage, ""))
         if rest:
             decision = next((d for d in chosen.get(key, []) if not d.closed_at), None)
+            if decision is None and any(s.unnamed for s in rest):  # decided before the service had a name
+                decision = next((d for d in chosen.get(_key(*who, ""), []) if not d.closed_at), None)
             stage, leak = _progress(rest, near.get(who, []), leak_days, now)
             found.append(_one(rest, extra.get(who, []), decision, stage, leak))
     return found
