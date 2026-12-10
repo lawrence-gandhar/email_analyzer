@@ -69,7 +69,7 @@ def test_staff_see_why_a_client_scores_as_they_do(web, world):
     _, results, _ = world
     sign_in(web, "alice", STAFF_PASSWORD)
     page = get(web, "/clients/acme.com").text
-    for part in ("acme.com", "of 100", "Sentiment", "Responsiveness", "Engagement", "Not measured yet",
+    for part in ("acme.com", "of 100", "Sentiment", "Responsiveness", "Engagement", "Commitments kept", "Issues resolved",
                  "Deteriorating", "What we do well", "great deployment", "Where we fall short", "we doubt this",
                  "this is a complaint", "Leadership feedback", "your director was clear", "Open opportunities: 1",
                  "AI suggestion", "ui-chart", "ui-timeline", "subject &lt;e4&gt;"):

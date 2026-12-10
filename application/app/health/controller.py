@@ -4,16 +4,18 @@ private, and each of their views is written to the audit log."""
 from datetime import UTC, datetime
 from typing import Annotated
 
-from litestar import Controller, Request, get
+from ai_kit.errors import Rejected
+from litestar import Controller, Request, Response, get, post
+from litestar.enums import RequestEncodingType
 from litestar.exceptions import NotFoundException
-from litestar.params import Parameter
+from litestar.params import Body, Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import paged
-from service_kit.web import app_page
+from service_kit.web import app_page, redirect, refused
 
 from app.auth import current_actor
-from app.health.page import client_list, context, ranked
+from app.health.page import address, client_list, context, ranked
 from app.health.service import HealthService, Standing
 from app.scope import own_mailboxes, visible_mailboxes
 
@@ -38,6 +40,12 @@ async def standing(request: Request, mailboxes: list, client: str) -> Standing:
     return found
 
 
+async def reply_target(request: Request, client: str) -> dict:
+    """The client's own reply target, if any, beside the general one."""
+    settings = request.app.state.settings_service
+    return {"own_hours": (await settings.client_hours()).get(client), "general_hours": (await settings.live()).reply_hours}
+
+
 class ClientPageController(Controller):
     path = STAFF_PATH
     guards = [require("use_loops", "clients")]
@@ -46,7 +54,8 @@ class ClientPageController(Controller):
     async def client(self, request: Request, client: str) -> Template:
         found = await standing(request, await own_mailboxes(request), client)
         return app_page(request, "client.html", STAFF_PATH, title=found.facts.client, email_base="/results",
-                        left_out=0, logged=False, **context(found, datetime.now(UTC)))
+                        left_out=0, logged=False, set_target="",
+                        **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)))
 
 
 class ClientInsightController(Controller):
@@ -69,4 +78,17 @@ class ClientInsightController(Controller):
         await request.app.state.audit.record(actor.name, "insight.client_viewed", found.facts.client, "success", {})
         left_out = await request.app.state.mailbox_service.left_out(actor)
         return app_page(request, "client.html", PATH, title=found.facts.client, email_base="/insights/email",
-                        left_out=left_out, logged=True, **context(found, datetime.now(UTC)))
+                        left_out=left_out, logged=True, set_target=address(PATH, found.facts.client),
+                        **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)))
+
+    @post("/{client:path}", status_code=200)
+    async def set_target(self, request: Request, client: str,
+                         data: Annotated[dict[str, str], Body(media_type=RequestEncodingType.URL_ENCODED)]) -> Response:
+        found = await standing(request, await visible_mailboxes(request), client)
+        actor = await current_actor(request)
+        try:
+            await request.app.state.settings_service.set_client_hours(actor.name, found.facts.client,
+                                                                      data.get("reply_hours", ""))
+        except Rejected as error:
+            return refused(request, error.errors["reply_hours"])
+        return redirect(address(PATH, found.facts.client))

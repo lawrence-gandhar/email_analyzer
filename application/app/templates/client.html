@@ -19,6 +19,20 @@
     {% for insight in feelings %}{{ insight_card(insight, email_base) }}{% endfor %}
     <p class="p-3 mb-0">Open opportunities: {{ opportunities }} <span class="text-muted">(not part of the score)</span></p>
   {% endcall %}
+  {% call card("Reply target") %}
+  <div class="p-3">
+    {% if own_hours %}<p class="mb-2">This client's own target: {{ own_hours }} h. The general target is {{ general_hours }} h.</p>
+    {% else %}<p class="mb-2">Follows the general target of {{ general_hours }} h.</p>{% endif %}
+    {% if set_target %}
+    <form class="d-flex gap-2 align-items-end" hx-post="{{ set_target }}" hx-swap="none">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label class="form-label mb-0">Hours for this client<input class="form-control" type="number" min="1" name="reply_hours" value="{{ own_hours or '' }}" placeholder="{{ general_hours }}"></label>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+    <p class="mb-0 mt-2 small text-muted">Leave it empty to follow the general target.</p>
+    {% endif %}
+  </div>
+  {% endcall %}
   {% call card("Sentiment over time") %}<div class="p-3">{{ column_chart(chart) }}</div>{% endcall %}
   {% for title, entries, nothing in sections %}
   {% call card(title) %}

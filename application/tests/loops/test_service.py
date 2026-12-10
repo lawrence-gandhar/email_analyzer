@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.loops.repository import LoopRepository
-from app.loops.service import Found, LoopService, ranked
+from app.loops.service import Found, LoopService, ownership_gap, ranked
 
 NOW = datetime(2026, 6, 10, tzinfo=UTC)
 
@@ -118,3 +118,35 @@ def test_another_mailbox_cannot_decide(loops):
     [entry] = listed(loops)
     with pytest.raises(LookupError):
         asyncio.run(loops.done(["m2"], entry.loop.uuid, "bob"))
+
+
+def test_an_owner_is_named_only_on_a_loop_of_a_mailbox_you_may_change(loops):
+    record(loops, found("send the invoice"))
+    [only] = listed(loops)
+    with pytest.raises(LookupError):
+        asyncio.run(loops.assign(["m2"], only.loop.uuid, "bob"))
+    asyncio.run(loops.assign(["m1"], only.loop.uuid, "bob"))
+    assert listed(loops)[0].loop.owner == "bob"
+    asyncio.run(loops.assign(["m1"], only.loop.uuid, ""))
+    assert listed(loops)[0].loop.owner == ""
+
+
+def test_an_item_nobody_owns_is_a_gap_after_two_days(loops):
+    record(loops, found("old ask", days=3), found("new ask", message="<2@x>", thread="<2@x>", days=2))
+    gaps = {e.loop.quote: ownership_gap(e.loop, NOW) for e in listed(loops)}
+    assert gaps == {"old ask": True, "new ask": False}
+    [old] = [e for e in listed(loops) if e.loop.quote == "old ask"]
+    asyncio.run(loops.assign(["m1"], old.loop.uuid, "bob"))
+    assert not any(ownership_gap(e.loop, NOW) for e in listed(loops))
+
+
+def test_confirming_what_a_reply_closed_keeps_when_it_was_closed(loops):
+    record(loops, found("by Friday", kind="promise"))
+    [only] = listed(loops)
+    replied = NOW + timedelta(days=1)
+    asyncio.run(loops.settle("m1", [only.loop], {"<1@x>": replied}, {}))
+    later = LoopService(loops._repository, clock=lambda: NOW + timedelta(days=30))
+    [closed] = asyncio.run(loops.closed(["m1"]))
+    asyncio.run(later.done(["m1"], closed.uuid, "alice"))
+    [confirmed] = asyncio.run(later.closed(["m1"]))
+    assert confirmed.closed_reason == "manual" and confirmed.closed_at == closed.closed_at

@@ -24,6 +24,7 @@ from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
+from app.delivery.controller import DeliveryController, DeliveryInsightController
 from app.filters.controller import FilterController
 from app.filters.repository import FilterRepository
 from app.filters.service import FilterService
@@ -43,7 +44,7 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
-from app.wiring import evidence_reader, health_service, settings_defaults, usage_reader
+from app.wiring import delivery_report, evidence_reader, health_service, settings_defaults, usage_reader
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -92,6 +93,7 @@ def create_app(
         "settings_service": settings_service,
         "health_service": health_service(resources.sessions, settings_service),
         "audit": resources.audit,
+        "delivery_report": delivery_report(resources.sessions, settings_service),
         "result_repository": ResultRepository(resources.sessions),
         "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
         "evidence_reader": evidence_reader(resources.sessions),
@@ -118,7 +120,8 @@ def create_app(
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
                   SystemPromptController, PromptController, UsageController, LoopController, ClientController,
                   ObservationController,
-                  EvidenceController, ClientPageController, ClientInsightController],
+                  EvidenceController, ClientPageController, ClientInsightController, DeliveryController,
+                  DeliveryInsightController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

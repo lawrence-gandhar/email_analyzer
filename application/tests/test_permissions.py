@@ -11,9 +11,9 @@ STAFF = Actor("sam", staff=True, role="staff")
 MANAGEMENT = Actor("mia", staff=True, role="management")
 
 ADMIN_PAGES = ("/audit", "/staff", "/settings", "/system-prompts")
-OWN_WORK_PAGES = ("/mailboxes", "/results", "/loops", "/clients", "/prompts", "/notifications", "/notifications/count")
+OWN_WORK_PAGES = ("/mailboxes", "/results", "/loops", "/delivery", "/clients", "/prompts", "/notifications", "/notifications/count")
 SHARED_PAGES = ("/",)
-MANAGEMENT_PAGES = ("/insights/clients",)
+MANAGEMENT_PAGES = ("/insights/clients", "/insights/delivery")
 OPEN_PAGES = ("/login", "/health")
 
 

@@ -12,5 +12,6 @@ from app.observations import models as observation_models  # noqa: F401
 from app.pipeline import models as pipeline_models  # noqa: F401
 from app.prompts import models as prompt_models  # noqa: F401
 from app.runs import models as run_models  # noqa: F401
+from app.settings import models as settings_models  # noqa: F401
 
 run_migrations(Base.metadata)

@@ -106,6 +106,11 @@ Closing a loop deletes nothing: Done and a quote record the finding as real, Not
 again** does not bring it back. Quotes are recognised by file name or subject, so use **Done** for one that is missed. This is one more model call per matched email, and one per checked reply (counted
 in tokens and spend, not in emails processed). It needs **Track open loops and clients**; it covers email only.
 
+**Owners and promises.** On **Open loops** each waiting item has an **Owner**: any active Staff user, named by the
+mailbox's owner. The name gives no access to the email, and each change is written to the audit log. An item waiting
+more than 2 days with no owner reads **Ownership gap**. A closed promise reads **Fulfilled** (Done), **Unconfirmed**
+(closed by your reply, which is not proof; **Mark fulfilled** confirms it) or **Lapsed** (untouched for 90 days).
+
 **Clients.** The **Clients** page (Staff only, own mailboxes) uses only the recorded dates and directions, no AI. It
 shows when each client was last heard from, how often they usually write, and your and their reply times, the last 30
 days against the year before. **Gone quiet** means quiet for longer than 90% of that client's own past gaps, and at
@@ -113,6 +118,15 @@ least a week. **Replies slowing** means your middle reply time rose by more than
 period. Nothing is claimed for a client with fewer than 15 messages or one you never write to, so a POP3 mailbox, which
 has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** shows the counts of open loops,
 escalations and clients gone quiet.
+
+**Delivery.** From dates and directions only, over the last 90 days: client mail with no reply past the reply
+target, replies that took longer than it, and conversations where the client wrote twice or more before you answered. A
+mailbox with no sent mail recorded (POP3 has no Sent folder) is not judged, nor is a sender who is never answered.
+The **Delivery** page (Staff, own mailboxes) shows these lists beside the promises and how they stand, escalations and
+questions (**came back** when the client escalates again after your reply), expectations beside what was promised
+(High: nothing promised, overdue or lapsed; Medium: late or unconfirmed; Low: fulfilled), and waiting items nobody
+owns. Management has **Delivery insights**, the same across the mailboxes that are not private, read only; each view is
+written to the audit log.
 
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
@@ -142,10 +156,14 @@ which stays in the history; a try that fails leaves the old result in place. Not
 **Client pages.** On **Clients**, each client has a health score that opens their page: the score with each part and
 why, whether sentiment is deteriorating, sentiment by week, what we do well, where we fall short, leadership feedback
 and a timeline, each AI finding with its quote and a link to the email. The score is counted, not asked of a model:
-sentiment (25), our replies within the target (15) and engagement against the client's own past (15), rescaled to 100;
-commitments and resolution are not measured yet. A part without enough data is left out; under 15 messages or two parts
+sentiment (25), our replies within the target (15), promises kept (20), engagement against the client's own past (15)
+and issues resolved (15), rescaled to 100 over the parts measured. Promises and issues need 3 decided in the last six
+months: kept (Done) against overdue or lapsed, and Done against came back or lapsed. What only a reply closed is left
+out. A part without enough data is left out; under 15 messages or two parts
 there is no score. **Deteriorating** means the mean sentiment fell by 0.3 or more between two 28-day periods (3 emails
 in each) or two 14-day periods (2 in each). The Admin sets the reply target and thresholds on **Settings**.
+Management can give a client **its own reply target** on that client's page, which overrides the general one; Staff see
+it. Each change is written to the audit log. It is a setting, so deleting analyzed emails leaves it in place.
 Management also has **Client insights**: every client of the mailboxes that are not private, each email counted once,
 lowest score first. Each client page Management opens is written to the audit log.
 

@@ -11,6 +11,7 @@ from app.loops.repository import LoopRepository
 
 
 UNTOUCHED = timedelta(days=90)  # a loop this old with nothing happening is put away
+UNOWNED = timedelta(days=2)  # waiting longer than this with no owner is a gap
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,10 @@ class Entry:
 
 def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def ownership_gap(loop: OpenLoop, now: datetime) -> bool:
+    return loop.status == OPEN and not loop.owner and now - _aware(loop.opened_at) > UNOWNED
 
 
 def ranked(loops: list[OpenLoop], now: datetime) -> list[Entry]:
@@ -103,8 +108,11 @@ class LoopService:
         return await self._repository.in_status([mailbox_id], OPEN)
 
     async def done(self, mailbox_ids: list[str], loop_id: str, username: str) -> None:
+        """Also confirms one a reply had closed, which keeps its time: confirming late does not make it late."""
+        loop = await self._repository.get(OpenLoop, loop_id)
+        closed = {} if loop and loop.status == DONE else {"closed_at": self._clock()}
         await self._decide(mailbox_ids, loop_id, status=DONE, closed_reason="manual", verdict="real",
-                           verdict_by=username, closed_at=self._clock())
+                           verdict_by=username, **closed)
 
     async def not_real(self, mailbox_ids: list[str], loop_id: str, username: str) -> None:
         """The finding was wrong. The row stays, as a labelled example."""
@@ -115,11 +123,16 @@ class LoopService:
         await self._decide(mailbox_ids, loop_id, status=OPEN, closed_reason="", verdict="", verdict_by="",
                            closed_at=self._clock())
 
-    async def _decide(self, mailbox_ids: list[str], loop_id: str, **values) -> None:
+    async def assign(self, mailbox_ids: list[str], loop_id: str, owner: str) -> OpenLoop:
+        """Say who looks after it; an empty name takes the owner away. The caller has checked the name."""
+        return await self._decide(mailbox_ids, loop_id, owner=owner)
+
+    async def _decide(self, mailbox_ids: list[str], loop_id: str, **values) -> OpenLoop:
         loop = await self._repository.get(OpenLoop, loop_id)
         if loop is None or loop.mailbox_id not in mailbox_ids:
             raise LookupError(loop_id)
         await self._repository.change(OpenLoop, loop.uuid, **values)
+        return loop
 
     async def closed(self, mailbox_ids: list[str], kind: str = "") -> list[OpenLoop]:
         """What is no longer waiting, the latest first."""

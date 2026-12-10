@@ -150,6 +150,19 @@ class Actions:
 
 
 @dataclass(frozen=True)
+class Choice:
+    """A drop-down in a table cell that posts as soon as it is changed."""
+
+    name: str
+    post: str
+    options: Sequence[tuple[str, str]]
+    selected: str = ""
+    label: str = ""  # read aloud: which row the drop-down is for
+    note: str = ""  # a warning under it
+    kind: str = "choice"
+
+
+@dataclass(frozen=True)
 class GraphNode:
     """One box of a pipeline picture. `state` is pending, running, done, failed or skipped."""
 

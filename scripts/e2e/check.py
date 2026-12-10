@@ -103,6 +103,7 @@ def main() -> None:
         check_observations(staff, mailbox)
         check_loops(staff, mailbox, threat)
         check_clients(admin, staff, f"m{suffix}")
+        check_delivery(admin, staff, f"m{suffix}", name)
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -190,6 +191,23 @@ def check_clients(admin: httpx.Client, staff: httpx.Client, name: str) -> None:
         assert "recorded in the audit log" in lead.get("/insights/clients/customer.test").text, "FAIL: no page"
     assert "customer.test" in admin.get("/audit").text, "FAIL: the view was not audited"
     print("OK: the client page for Staff and for Management, whose view is audited.")
+
+
+def check_delivery(admin: httpx.Client, staff: httpx.Client, lead_name: str, owner: str) -> None:
+    promises = staff.get("/delivery?view=promises").text
+    assert "Send the credit note" in promises or "credit note by Friday" in promises, "FAIL: no promise listed"
+    assert "Replied, not confirmed" in staff.get("/delivery?view=asks").text, "FAIL: the threat has no resolution"
+    loop = re.search(r"/loops/([0-9a-f]{32})/assign", staff.get("/loops").text).group(1)
+    assert post(staff, f"/loops/{loop}/assign", {"owner": owner}).status_code in (200, 204), "FAIL: no owner"
+    assert f'value="{owner}" selected' in staff.get("/loops").text, "FAIL: the owner was not kept"
+    with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as lead:
+        sign_in(lead, lead_name, "e2e-password-long")
+        assert post(lead, "/insights/clients/customer.test", {"reply_hours": "4"}).status_code in (200, 204)
+        assert "own target: 4 h" in lead.get("/insights/clients/customer.test").text, "FAIL: no target of its own"
+        assert "recorded in the audit log" in lead.get("/insights/delivery").text, "FAIL: no delivery insights"
+    assert "own target: 4 h" in staff.get("/clients/customer.test").text, "FAIL: Staff cannot read the target"
+    assert "Viewed the delivery lists" in admin.get("/audit").text, "FAIL: the delivery view was not audited"
+    print("OK: delivery pages, an owner, and a client's own reply target.")
 
 
 if __name__ == "__main__":

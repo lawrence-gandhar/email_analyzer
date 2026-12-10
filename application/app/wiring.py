@@ -7,18 +7,21 @@ from sqlalchemy import literal, select
 
 from app.analytics.service import UsageRow
 from app.evidence import plain, quotes
+from app.delivery.facts import Gap, Item, Report, Wait
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
 from app.health.facts import ClientFacts, EmailFact, LoopFact, MessageFact, SeenFact
 from app.health.score import Targets
 from app.health.service import HealthService
 from app.insights.controller import OpenedEmail
+from app.ledger.delivery import WINDOW as DELIVERY_WINDOW, delivery
 from app.ledger.models import MailMessage
 from app.ledger.repository import LedgerRepository
 from app.ledger.service import HISTORY, LedgerService
-from app.ledger.silence import Message, clients
-from app.loops.models import OpenLoop
-from app.loops.service import Found, LoopService
+from app.ledger.silence import Message, clients, one_way
+from app.loops.fulfilment import fulfilment, gap, late, resolution
+from app.loops.models import DISMISSED, OPEN, OpenLoop
+from app.loops.service import Found, LoopService, ownership_gap
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
@@ -36,11 +39,6 @@ from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.runs.tracker import RunTracker
 from app.scope import once_per_email
-
-# A client who writes this often and almost never gets an answer is a newsletter or a feed, not someone waiting.
-ONE_WAY_MINIMUM = 20
-ONE_WAY_REPLIES = 0.05
-
 
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
@@ -126,8 +124,7 @@ class PipelineSources:
                         item.get("unlisted", False), client, moment) for item in seen])
 
     async def _one_way(self, mailbox_id: str, client: str) -> bool:
-        received, sent = await self._mail.traffic(mailbox_id, client)
-        return received >= ONE_WAY_MINIMUM and sent / received < ONE_WAY_REPLIES
+        return one_way(*await self._mail.traffic(mailbox_id, client))
 
     async def get(self, mailbox_id: str):
         return await self._mailboxes.get(Mailbox, mailbox_id)
@@ -274,6 +271,20 @@ def client_reader(sessions):
                 OpenLoop.mailbox_id.in_(mailbox_ids), *one_client(OpenLoop.client)).order_by(OpenLoop.id)))
             seen = list(await session.scalars(select(Observation).where(
                 Observation.mailbox_id.in_(mailbox_ids), *one_client(Observation.client)).order_by(Observation.id)))
+        sent: dict[str, list[datetime]] = {}
+        for message in messages:
+            if message.direction == "out":
+                sent.setdefault(message.thread_key, []).append(message.sent_at)
+        loops = _one_of_each_loop(loops)
+        escalations = [row for row in loops if row.loop_kind == "escalation"]
+
+        def state(row: OpenLoop) -> str:
+            if row.loop_kind == "promise":
+                return fulfilment(row, datetime.now(UTC).date()) or ""
+            if row.loop_kind in ("escalation", "question"):
+                return resolution(row, escalations, sent.get(row.thread_key, [])) or ""
+            return ""
+
         found: dict[str, ClientFacts] = {}
         for row in once_per_email(messages):
             found.setdefault(row.client, ClientFacts(row.client)).messages.append(
@@ -285,12 +296,12 @@ def client_reader(sessions):
                 found[name].emails.append(EmailFact(row.uuid, row.message_id, _utc(sent_at), row.subject,
                                                     row.sentiment_label, row.sentiment_score, row.summary,
                                                     next(iter(quotes(row.sentiment_evidence)), "")))
-        for row in _judged_once(loops, lambda r: (r.message_id, r.loop_kind, r.subtype, plain(r.quote))):
+        for row in loops:
             if row.client in found:
                 found[row.client].loops.append(LoopFact(row.result_id, row.loop_kind, row.subtype, row.note,
-                                                        row.quote, _utc(row.opened_at), row.status))
-        for row in _judged_once(seen, lambda r: (r.message_id, r.kind, r.value.casefold(), r.topic.casefold(),
-                                                 plain(r.quote))):
+                                                        row.quote, _utc(row.opened_at), row.status, state(row),
+                                                        row.message_id))
+        for row in _one_of_each_observation(seen):
             if row.client in found:
                 found[row.client].observations.append(SeenFact(
                     row.result_id, row.message_id, row.kind, row.value, row.topic, row.note, row.quote,
@@ -304,7 +315,7 @@ def health_service(sessions, settings_service) -> HealthService:
     """Client health, handed the reader, the Admin's targets and the ledger's own silence flags."""
     async def targets() -> Targets:
         live = await settings_service.live()
-        return Targets(live.reply_hours, live.healthy_at, live.attention_at)
+        return Targets(live.reply_hours, live.healthy_at, live.attention_at, await settings_service.client_hours())
 
     def silence(found: dict[str, ClientFacts], now: datetime) -> dict:
         messages = (Message(m.mailbox_id, m.thread_key, m.direction, name, m.sent_at)
@@ -312,3 +323,87 @@ def health_service(sessions, settings_service) -> HealthService:
         return {client.name: client for client in clients(messages, now)}
 
     return HealthService(client_reader(sessions), targets, silence)
+
+
+# What needs attention first, in each list.
+PROMISE_ORDER = ("overdue", "unconfirmed", "awaiting", "lapsed", "fulfilled")
+ASK_ORDER = ("came back", "waiting", "replied", "lapsed", "done")
+GAP_ORDER = ("High", "Medium", "", "Low")
+
+
+def _one_of_each_loop(rows: list) -> list:
+    return _judged_once(rows, lambda r: (r.message_id, r.loop_kind, r.subtype, plain(r.quote)))
+
+
+def _one_of_each_observation(rows: list) -> list:
+    return _judged_once(rows, lambda r: (r.message_id, r.kind, r.value.casefold(), r.topic.casefold(),
+                                         plain(r.quote)))
+
+
+def _item(loop: OpenLoop, state: str) -> Item:
+    return Item(loop.uuid, loop.client, loop.mailbox_id, loop.loop_kind, loop.subtype, loop.quote, loop.due, state,
+                loop.owner, loop.result_id, _utc(loop.opened_at), loop.note)
+
+
+def delivery_report(sessions, settings_service):
+    """Where delivery stands in a set of mailboxes: the ledger's late mail beside the loops and expectations."""
+    result, mail = PipelineResult, MailMessage
+
+    async def read(mailbox_ids: list[str]) -> Report:
+        if not mailbox_ids:
+            return Report()
+        now = datetime.now(UTC)
+        since = now - DELIVERY_WINDOW
+        async with sessions() as session:
+            messages = list(await session.scalars(select(mail).where(
+                mail.mailbox_id.in_(mailbox_ids), mail.sent_at >= now - HISTORY).order_by(mail.id)))
+            loops = list(await session.scalars(select(OpenLoop).where(
+                OpenLoop.mailbox_id.in_(mailbox_ids)).order_by(OpenLoop.id)))
+            expected = list(await session.scalars(select(Observation).where(
+                Observation.mailbox_id.in_(mailbox_ids), Observation.kind == "expectation",
+                Observation.observed_at >= since).order_by(Observation.id)))
+            analyzed = {row.message_id: row for row in await session.execute(select(
+                result.message_id, result.uuid, result.subject).where(
+                result.mailbox_id.in_(mailbox_ids), result.superseded.is_(False), result.status == "done"))}
+        general, own = (await settings_service.live()).reply_hours, await settings_service.client_hours()
+        late_mail = delivery((Message(m.mailbox_id, m.thread_key, m.direction, m.client, m.sent_at, m.message_id)
+                              for m in messages), lambda client: own.get(client, general), now)
+
+        def waits(found) -> list[Wait]:
+            rows = []
+            for w in found:
+                email = analyzed.get(w.message_id)
+                rows.append(Wait(w.client, w.mailbox_id, w.since, w.waited, w.messages, w.answered,
+                                 email.uuid if email else "", email.subject if email else ""))
+            return rows
+
+        threads = {m.message_id: m.thread_key for m in messages}
+        sent: dict[str, list[datetime]] = {}
+        for message in messages:
+            if message.direction == "out":
+                sent.setdefault(message.thread_key, []).append(message.sent_at)
+        loops = _one_of_each_loop(loops)
+        recent = [r for r in loops if r.status != DISMISSED and (r.status == OPEN or _utc(r.opened_at) >= since)]
+        escalations = [r for r in loops if r.loop_kind == "escalation"]
+        promises = [r for r in recent if r.loop_kind == "promise"]
+        gaps = []
+        for seen in _one_of_each_observation(expected):
+            thread = threads.get(seen.message_id, seen.message_id)
+            made = max((r for r in loops if r.loop_kind == "promise" and r.status != DISMISSED
+                        and r.thread_key == thread), key=lambda r: _utc(r.opened_at), default=None)
+            state = fulfilment(made, now.date()) if made else None
+            gaps.append(Gap(seen.client, seen.mailbox_id, seen.quote, seen.result_id, _utc(seen.observed_at),
+                            made.quote if made else "", made.result_id if made else "", made.due if made else "",
+                            state or "", gap(state, bool(made) and late(made))))
+        return Report(
+            waits(late_mail.unanswered), waits(late_mail.delayed), waits(late_mail.repeated),
+            sorted((_item(r, fulfilment(r, now.date())) for r in promises),
+                   key=lambda i: PROMISE_ORDER.index(i.state)),
+            sorted((_item(r, resolution(r, escalations, sent.get(r.thread_key, [])))
+                    for r in recent if r.loop_kind in ("escalation", "question")),
+                   key=lambda i: ASK_ORDER.index(i.state)),
+            sorted(gaps, key=lambda g: GAP_ORDER.index(g.level)),
+            [_item(r, "waiting") for r in sorted(loops, key=lambda r: _utc(r.opened_at)) if ownership_gap(r, now)],
+            len(late_mail.unjudged))
+
+    return read

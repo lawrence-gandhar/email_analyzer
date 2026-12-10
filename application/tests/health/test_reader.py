@@ -81,3 +81,15 @@ def test_one_client_can_be_asked_for_and_replaced_or_failed_analyses_are_not_cou
     found = read(rows, ["m1"], "acme.com")
     assert list(found) == ["acme.com"] and [e.score for e in found["acme.com"].emails] == [0.2]
     assert read([], []) == {}
+
+
+def test_each_promise_and_ask_says_how_it_stands(read):
+    promise = OpenLoop(mailbox_id="m1", fingerprint="p", loop_kind="promise", client="acme.com", thread_key="<1>",
+                       message_id="<2>", result_id="r", quote="by Friday", opened_at=NOW - timedelta(days=3),
+                       status="done", closed_reason="replied")
+    ask = OpenLoop(mailbox_id="m1", fingerprint="a", loop_kind="escalation", client="acme.com", thread_key="<1>",
+                   message_id="<1>", result_id="r", quote="not good", opened_at=NOW - timedelta(days=3),
+                   status="open")
+    found = read([message("m1", "<1>"), promise, ask], ["m1"])
+    states = {loop.kind: (loop.state, loop.message_id) for loop in found["acme.com"].loops}
+    assert states == {"promise": ("unconfirmed", "<2>"), "escalation": ("waiting", "<1>")}
