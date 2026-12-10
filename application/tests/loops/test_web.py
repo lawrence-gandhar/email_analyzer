@@ -64,3 +64,26 @@ def test_a_reply_we_sent_has_a_page_but_is_not_listed_or_analyzed_again(web):
     assert "A reply you sent" in text and "Analyze again" not in text
     assert "Re: dates" not in get(web, "/results").text
     assert "read once" in post(web, f"/results/{reply}/reanalyze", {}).text
+
+
+def loop_id(web):
+    with Session(create_engine(web.db_url.replace("+aiosqlite", ""))) as session:
+        return session.query(OpenLoop).one().uuid
+
+
+def test_a_loop_is_dismissed_shown_as_closed_and_can_be_undone(web):
+    mailbox, result = alice_with_result(web)
+    add_loop(web, mailbox, result)
+    ident = loop_id(web)
+    assert f"/loops/{ident}/not-real" in get(web, "/loops").text
+    assert post(web, f"/loops/{ident}/not-real", {}).headers["HX-Redirect"] == "/loops"
+    assert "we will cancel" not in get(web, "/loops").text
+    closed = get(web, "/loops?view=closed").text
+    assert "Marked not real by alice" in closed and f"/loops/{ident}/reopen" in closed
+    sign_out(web)
+    sign_in(web, "bob", STAFF_PASSWORD)
+    assert post(web, f"/loops/{ident}/reopen", {}).status_code == 404
+    sign_out(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, f"/loops/{ident}/reopen", {})
+    assert "we will cancel" in get(web, "/loops").text

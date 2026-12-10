@@ -78,7 +78,13 @@ given to the model. Every claim needs a quote that is really in the new text, or
 (Staff only, own mailboxes) lists them, filtered by kind and ordered by counting, not by AI grading: escalations,
 then overdue promises, then the conversations with the most asks, then the oldest. The result page shows the
 frustration level and each finding with its quote highlighted. A sender with 20 or more emails and fewer than one
-reply for every 20 gets no loops. This is one more model call per matched email, and one per checked reply (counted
+reply for every 20 gets no loops.
+
+A loop closes by itself, with no model deciding: a question, escalation or promise when you send a later reply in that
+conversation, an opportunity when you send that client a quote or proposal. One that stays untouched for 90 days is
+archived. **Done** and **Not real** close a row by hand, and **Show closed** lists what left the queue, with **Undo**.
+Nothing is deleted: Done and a quote record the finding as real, Not real as wrong, with who and when, and **Analyze
+again** does not bring it back. Quotes are recognised by file name or subject, so use **Done** for one that is missed. This is one more model call per matched email, and one per checked reply (counted
 in tokens and spend, not in emails processed). It needs **Track open loops and clients**; it covers email only.
 
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.

@@ -64,3 +64,57 @@ def test_escalations_come_first_then_overdue_promises_then_asks_and_age(loops):
 def test_another_mailbox_sees_nothing(loops):
     record(loops, found("x y z"))
     assert asyncio.run(loops.queue(["m2"], "")) == []
+
+
+def at(days_ago):
+    return NOW - timedelta(days=days_ago)
+
+
+def settle(loops, replies=None, quotes=None):
+    asyncio.run(loops.settle("m1", asyncio.run(loops.waiting("m1")), replies or {}, quotes or {}))
+
+
+def reasons(loops):
+    return {loop.quote: (loop.status, loop.closed_reason, loop.verdict) for loop in asyncio.run(loops.closed(["m1"]))}
+
+
+def test_a_later_reply_closes_what_was_asked_but_not_an_opportunity(loops):
+    record(loops, found("a question", days=3), found("the price", "opportunity", days=3),
+           found("a promise", "promise", days=1))
+    settle(loops, replies={"<1@x>": at(2)})
+    assert reasons(loops) == {"a question": ("done", "replied", "")}  # the promise is newer than the reply
+    settle(loops, quotes={"acme.com": at(0)})
+    assert reasons(loops)["the price"] == ("done", "quote_sent", "real")
+    assert [entry.loop.quote for entry in listed(loops)] == ["a promise"]
+
+
+def test_what_nobody_touched_for_90_days_is_archived(loops):
+    record(loops, found("ancient", days=91), found("recent", message="<2>", thread="<2>", days=89))
+    settle(loops)
+    assert reasons(loops) == {"ancient": ("archived", "expired", "")}
+
+
+def test_a_verdict_is_kept_and_a_rerun_does_not_bring_it_back(loops):
+    record(loops, found("not a real one"))
+    [entry] = listed(loops)
+    asyncio.run(loops.not_real(["m1"], entry.loop.uuid, "alice"))
+    record(loops, found("Not a real one!", result="r2"))
+    assert listed(loops) == []
+    [closed] = asyncio.run(loops.closed(["m1"]))
+    assert (closed.verdict, closed.verdict_by, closed.status) == ("not_real", "alice", "dismissed")
+
+
+def test_undo_reopens_and_old_replies_do_not_close_it_again(loops):
+    record(loops, found("a question", days=100))
+    [entry] = listed(loops)
+    asyncio.run(loops.done(["m1"], entry.loop.uuid, "alice"))
+    asyncio.run(loops.reopen(["m1"], entry.loop.uuid))
+    settle(loops, replies={"<1@x>": at(50)})
+    assert [e.loop.verdict for e in listed(loops)] == [""]
+
+
+def test_another_mailbox_cannot_decide(loops):
+    record(loops, found("a question"))
+    [entry] = listed(loops)
+    with pytest.raises(LookupError):
+        asyncio.run(loops.done(["m2"], entry.loop.uuid, "bob"))

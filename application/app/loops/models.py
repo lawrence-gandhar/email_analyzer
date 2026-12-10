@@ -32,6 +32,7 @@ class OpenLoop(Base):
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(Text, default=OPEN)
     closed_reason: Mapped[str] = mapped_column(Text, default="")  # replied | quote_sent | manual | not_real | expired
+    # When it was closed; on an open row, when it was reopened: only what happens after that closes it again.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     verdict: Mapped[str] = mapped_column(Text, default="")  # real | not_real: the labelled data
     verdict_by: Mapped[str] = mapped_column(Text, default="")

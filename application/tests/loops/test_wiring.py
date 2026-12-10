@@ -105,3 +105,11 @@ def test_a_sender_who_is_never_answered_gets_no_reply_based_loops(world):
     asyncio.run(world.mail.add([message(f"<{n}@x>") for n in range(1, 22)]))
     asyncio.run(world.sources().found(ROW, [record("question", "opportunity", "cancellation_threat")]))
     assert queued(world) == []
+
+
+def test_a_reply_in_the_ledger_closes_the_question(world):
+    reply = message("<out>", "out", thread="<1@x>")
+    reply.sent_at = datetime(2026, 6, 11, tzinfo=UTC)
+    asyncio.run(world.mail.add([message("<1@x>"), reply]))
+    asyncio.run(world.sources().found(ROW, [record("question")]))
+    assert queued(world) == []

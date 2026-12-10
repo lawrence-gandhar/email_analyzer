@@ -2,7 +2,7 @@
 
 from service_kit.repository import Repository
 
-from app.loops.models import OpenLoop
+from app.loops.models import OPEN, OpenLoop
 
 
 class LoopRepository(Repository):
@@ -13,3 +13,9 @@ class LoopRepository(Repository):
         if not mailbox_ids:
             return []
         return await self.find(OpenLoop, OpenLoop.mailbox_id.in_(mailbox_ids), OpenLoop.status == status)
+
+    async def closed(self, mailbox_ids: list[str]) -> list[OpenLoop]:
+        if not mailbox_ids:
+            return []
+        return await self.find(OpenLoop, OpenLoop.mailbox_id.in_(mailbox_ids), OpenLoop.status != OPEN,
+                               order=OpenLoop.closed_at.desc())

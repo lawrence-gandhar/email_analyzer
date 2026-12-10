@@ -53,9 +53,17 @@ class PipelineSources:
         return [sent for sent in synced.new_sent if sent.thread_key in analyzed]
 
     async def found(self, row, records: list[dict]) -> None:
-        """Put what the analyses found on the open loops queue."""
-        records = [record for record in records if (record.get("signals") or {}).get("items")]
-        if not row.track_loops or not records:
+        """Put what the analyses found on the open loops queue, then close what we have since answered."""
+        if not row.track_loops:
+            return
+        await self._queue(row, [record for record in records if (record.get("signals") or {}).get("items")])
+        loops = await self._loops.waiting(row.uuid)
+        await self._loops.settle(
+            row.uuid, loops, await self._mail.latest_replies(row.uuid, list({loop.thread_key for loop in loops})),
+            await self._mail.latest_quotes(row.uuid, list({loop.client for loop in loops})))
+
+    async def _queue(self, row, records: list[dict]) -> None:
+        if not records:
             return
         known = await self._mail.messages(row.uuid, [record["message_id"] for record in records])
         ours = our_domains(row.username, self._own_domains)

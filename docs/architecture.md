@@ -48,7 +48,8 @@ parent graph (one run of one mailbox)
   ids already stored, runs the graph, stores one `pipeline_result` per email and moves `last_uid` forward. A
   mailbox or model problem is written to `last_status`; it never fails the job.
 - After the incoming mail is stored the ledger is brought up to date; replies newly sent in an analyzed conversation
-  are read for promises. `wiring.PipelineSources.found` then puts the findings on `open_loop`. A failure in either is
+  are read for promises. `wiring.PipelineSources.found` then puts the findings on `open_loop`, then
+  closes the loops the ledger shows were answered (`LoopService.settle`). A failure in either is
   logged and leaves the run's results in place.
 - Triggers: **Run now** (queues `pipeline.run_mailbox`) and Celery beat's `pipeline.schedule_due` every minute,
   which queues mailboxes whose `interval_minutes` has passed.
