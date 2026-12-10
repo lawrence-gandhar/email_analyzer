@@ -33,6 +33,7 @@ class Item:
     owner: str
     result_id: str
     opened_at: datetime
+    note: str = ""  # what was asked or promised, in the AI's words
 
 
 @dataclass(frozen=True)

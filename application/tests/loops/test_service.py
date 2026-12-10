@@ -138,3 +138,15 @@ def test_an_item_nobody_owns_is_a_gap_after_two_days(loops):
     [old] = [e for e in listed(loops) if e.loop.quote == "old ask"]
     asyncio.run(loops.assign(["m1"], old.loop.uuid, "bob"))
     assert not any(ownership_gap(e.loop, NOW) for e in listed(loops))
+
+
+def test_confirming_what_a_reply_closed_keeps_when_it_was_closed(loops):
+    record(loops, found("by Friday", kind="promise"))
+    [only] = listed(loops)
+    replied = NOW + timedelta(days=1)
+    asyncio.run(loops.settle("m1", [only.loop], {"<1@x>": replied}, {}))
+    later = LoopService(loops._repository, clock=lambda: NOW + timedelta(days=30))
+    [closed] = asyncio.run(loops.closed(["m1"]))
+    asyncio.run(later.done(["m1"], closed.uuid, "alice"))
+    [confirmed] = asyncio.run(later.closed(["m1"]))
+    assert confirmed.closed_reason == "manual" and confirmed.closed_at == closed.closed_at

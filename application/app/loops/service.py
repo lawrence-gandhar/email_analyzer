@@ -108,8 +108,11 @@ class LoopService:
         return await self._repository.in_status([mailbox_id], OPEN)
 
     async def done(self, mailbox_ids: list[str], loop_id: str, username: str) -> None:
+        """Also confirms one a reply had closed, which keeps its time: confirming late does not make it late."""
+        loop = await self._repository.get(OpenLoop, loop_id)
+        closed = {} if loop and loop.status == DONE else {"closed_at": self._clock()}
         await self._decide(mailbox_ids, loop_id, status=DONE, closed_reason="manual", verdict="real",
-                           verdict_by=username, closed_at=self._clock())
+                           verdict_by=username, **closed)
 
     async def not_real(self, mailbox_ids: list[str], loop_id: str, username: str) -> None:
         """The finding was wrong. The row stays, as a labelled example."""

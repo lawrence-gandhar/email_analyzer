@@ -53,7 +53,7 @@ def world(web):
           expects("send the documents", "overdue"),
           loop("promise", "we fix it by then", "late", due=ago(9).date().isoformat(), status="done",
                closed_reason="manual", closed_at=ago(6)),
-          loop("promise", "documents coming", "overdue", due=ago(3).date().isoformat()),
+          loop("promise", "documents coming", "overdue", due=ago(3).date().isoformat(), note="Send the handover pack"),
           loop("promise", "minutes to follow", "slow", status="done", closed_reason="replied", closed_at=ago(15)),
           loop("escalation", "this is unacceptable", "slow", subtype="formal_complaint", status="done",
                closed_reason="replied", closed_at=ago(15)))
@@ -84,6 +84,7 @@ def test_staff_see_how_promises_and_asks_stand(web, world):
     page = view(web, "promises")
     for part in ("Overdue", "documents coming", "Fulfilled", "Unconfirmed", "minutes to follow", "Mark fulfilled"):
         assert part in page, part
+    assert "Send the handover pack" in page and "Send the handover pack" in view(web, "unowned")
     page = view(web, "asks")
     assert "this is unacceptable" in page and "Replied, not confirmed" in page
     page = view(web, "unowned")

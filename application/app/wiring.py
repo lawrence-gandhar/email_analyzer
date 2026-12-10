@@ -342,7 +342,7 @@ def _one_of_each_observation(rows: list) -> list:
 
 def _item(loop: OpenLoop, state: str) -> Item:
     return Item(loop.uuid, loop.client, loop.mailbox_id, loop.loop_kind, loop.subtype, loop.quote, loop.due, state,
-                loop.owner, loop.result_id, _utc(loop.opened_at))
+                loop.owner, loop.result_id, _utc(loop.opened_at), loop.note)
 
 
 def delivery_report(sessions, settings_service):

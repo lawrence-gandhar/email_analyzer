@@ -51,7 +51,7 @@ def _badge(state: str) -> Badge:
 
 
 def _what(item: Item) -> Stacked:
-    return Stacked(ESCALATIONS.get(item.subtype) or KINDS[item.kind], f"“{item.quote}”")
+    return Stacked(ESCALATIONS.get(item.subtype) or item.note or KINDS[item.kind], f"“{item.quote}”")
 
 
 def waits(reader: Reader, rows: list[Wait], empty: str) -> Table:

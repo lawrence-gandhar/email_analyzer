@@ -15,4 +15,4 @@ Branch `feature/commitments`.
 - `[x]` **5. Expectation gaps** in `wiring.py`. Tests: your three example rows.
 - `[x]` **6. Delivery pages** for Staff (own) and Management (all), with evidence.
 - `[x]` **7. Plug fulfilment and resolution into the health score** (phase 03).
-- `[ ]` **8. Docs** and end-to-end check.
+- `[x]` **8. Docs** and end-to-end check.
