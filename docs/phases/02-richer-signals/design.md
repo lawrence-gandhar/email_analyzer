@@ -15,7 +15,7 @@ Capture, once per email, everything later phases count.
 A fourth label for mail that clearly praises and complains. A long email with both strong positive and strong negative
 parts is also `mixed`. The label column is text, so no migration; badges and charts learn the new label.
 
-### `[ ]` Observations
+### `[x]` Observations
 The existing `signals` call also returns `observations`, each with `kind`, `topic`, `value`, `note`, `quote`,
 `confidence`:
 

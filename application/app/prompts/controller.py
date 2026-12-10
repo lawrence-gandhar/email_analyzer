@@ -51,7 +51,7 @@ class Card:
 
 async def cards(request: Request, mailbox_id: str, base: str) -> list[Card]:
     prompts = await service(request).in_force(mailbox_id)
-    categories = (await request.app.state.settings_service.live()).categories
+    live = await request.app.state.settings_service.live()
     out = []
     for task in TASKS:
         current, history = prompts[task], await service(request).history(mailbox_id, task)
@@ -60,7 +60,8 @@ async def cards(request: Request, mailbox_id: str, base: str) -> list[Card]:
                             row.instructions or "Went back to the system prompt.",
                             f"{base}/{task}/restore/{row.uuid}" if row.instructions and row.uuid != current.version_id
                             else "") for row in history]
-        out.append(Card(TITLES[task], current.label, own, current.instructions, rules(task, categories),
+        out.append(Card(TITLES[task], current.label, own, current.instructions,
+                        rules(task, live.categories, live.services),
                         f"{base}/{task}/edit", f"{base}/{task}/reset" if own else "", versions))
     return out
 

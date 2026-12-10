@@ -85,7 +85,8 @@ def metered(task: str, step):
 
 
 def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace | None = None,
-                         lookup: Lookup | None = None, prompts: dict[str, Prompt] | None = None, sent: bool = False):
+                         lookup: Lookup | None = None, prompts: dict[str, Prompt] | None = None, sent: bool = False,
+                         services: tuple[str, ...] = ()):
     """Read one email, then every task for it side by side. A reply we `sent` is only read for promises."""
     graph = StateGraph(EmailState)
     use = {task: prompt.instructions for task, prompt in (built_in() | (prompts or {})).items()}
@@ -95,7 +96,7 @@ def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace
         steps = {"analyze_sentiment": ("sentiment", make_analyze_sentiment(llm, use["sentiment"])),
                  "classify_email": ("category", make_classify_email(llm, categories, use["category"])),
                  "summarize_email": ("summary", make_summarize_email(llm, use["summary"])),
-                 "detect_signals": ("signals", make_detect_signals(llm, use["signals"]))}
+                 "detect_signals": ("signals", make_detect_signals(llm, use["signals"], services))}
     read = isolated(make_read_email(None if sent else lookup), item_key="item_id")
     graph.add_node("read_email", traced(BOXES["read_email"], read, trace))
     graph.add_edge(START, "read_email")

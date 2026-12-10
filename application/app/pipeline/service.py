@@ -57,10 +57,11 @@ class _Analysis:
     prompts: dict[str, Prompt]
     prices: tuple[Decimal | None, Decimal | None]
     tasks: tuple[str, ...] = INBOUND_TASKS
+    services: tuple[str, ...] = ()
 
     @property
     def hashes(self) -> dict[str, str]:
-        return {task: digest(compose(task, self.prompts[task].instructions, self.categories)) for task in self.tasks}
+        return {task: digest(compose(task, self.prompts[task].instructions, self.categories, self.services)) for task in self.tasks}
 
     @property
     def key(self) -> str:
@@ -128,11 +129,12 @@ class PipelineService:
                  llm: LanguageModel, categories: list[str], *, max_concurrency: int = 2,
                  saver: Callable[[], AbstractAsyncContextManager] = lambda: nullcontext(None),
                  notify: Notify | None = None, tracker: RunTracker | None = None, model: str = "",
-                 prices: tuple[Decimal | None, Decimal | None] = (None, None)) -> None:
+                 prices: tuple[Decimal | None, Decimal | None] = (None, None),
+                 services: tuple[str, ...] = ()) -> None:
         self._sources, self._results, self._provider = sources, results, provider_factory
         self._llm, self._categories, self._concurrency, self._saver = llm, categories, max_concurrency, saver
         self._notify, self._tracker = notify, tracker
-        self._model, self._prices = model, prices
+        self._model, self._prices, self._services = model, prices, services
 
     async def run_mailbox(self, mailbox_id: str, run_id: str | None = None) -> RunSummary:
         """Never raises for a mailbox or model problem: the outcome is written on the mailbox's `last_status`.
@@ -311,14 +313,14 @@ class PipelineService:
 
         # Read once, so every email of the run is analyzed with the same versions.
         analysis = _Analysis(self._model, self._categories, await self._sources.prompts(mailbox_id), self._prices,
-                             SENT_TASKS if sent else INBOUND_TASKS)
+                             SENT_TASKS if sent else INBOUND_TASKS, self._services)
 
         async def lookup(body_hash: str) -> dict | None:
             found = await self._results.find_by_hash(mailbox_id, body_hash, analysis.key)
             return self._reusable(found) if found else None
 
         subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None,
-                                        lookup if reuse else None, analysis.prompts, sent)
+                                        lookup if reuse else None, analysis.prompts, sent, self._services)
         async with self._saver() as saver:
             graph = build_parent_graph(subgraph, lambda: [asdict(mail) for mail in emails], saver)
             thread = f"mailbox-{mailbox_id}-{uuid4().hex}"

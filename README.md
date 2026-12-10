@@ -126,6 +126,12 @@ so. **Analyze again** always does a real run. Results stored before this change 
 Sentiment is positive, neutral, negative or **mixed** (an email that clearly praises and complains). Results made
 before mixed existed keep their label until analyzed again.
 
+The same call that finds escalations also notes what an email tells about the client (**observations**): praise, trust
+and confidence, competitors, interest in services, budget, timeline, renewal, expectations, unmet needs and plans.
+Each needs a quote found in the email and never becomes an open loop. List **Our services** on **Settings** and
+competitor and interest entries are named by that list; other services are kept and marked unlisted. Observations are
+stored with the result and are not shown on a page yet.
+
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and

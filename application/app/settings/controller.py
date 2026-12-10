@@ -32,6 +32,10 @@ def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_
               required=True, error=errors.get("max_concurrency", "")),
         Field("categories", "Categories", value=data.get("categories", ""), required=True,
               error=errors.get("categories", ""), help="Comma separated. The classifier answers with one of them."),
+        Field("services", "Our services", value=data.get("services", ""), error=errors.get("services", ""),
+              placeholder="Cloud hosting, Cyber security",
+              help="Comma separated. The AI names competitors' and clients' interest by these. Others are marked "
+                   "as unlisted. Leave empty to let it use its own names."),
         Field("own_domains", "Our email domains", value=data.get("own_domains", ""),
               error=errors.get("own_domains", ""), placeholder="example.com, example.co.uk",
               help="Comma separated. Mail among these is internal. Each mailbox's own domain counts already."),

@@ -10,7 +10,7 @@ Branch `feature/observations`.
 - `[x]` **1. Mixed label.** `SentimentReply`, `_label` combining parts, `promptspec.rules`, `TONES` (move the two
   copies in `pipeline/controller.py` and `analytics/view.py` to one shared module first).
   Tests: `tests/pipeline/test_nodes.py`. Commit `feat: mixed sentiment`.
-- `[ ]` **2. Observation extraction.** `Observation` model in `nodes.py`, `_proven` reused, kinds in the locked rules,
+- `[x]` **2. Observation extraction.** `Observation` model in `nodes.py`, `_proven` reused, kinds in the locked rules,
   `RULES_VERSION`; teach `scripts/e2e/stub_gateway.py` the field.
   Tests: unproven quote dropped; missing field fine; old stored `signals` still renders. The Admin's service list on Settings goes into the locked rules; unlisted names are marked.
   Commit `feat: observations`.
