@@ -5,6 +5,7 @@ matching email in parallel.
 
 Design: [docs/superpowers/specs/2026-12-09-email-analyzer-portal-design.md](docs/superpowers/specs/2026-12-09-email-analyzer-portal-design.md)
 Plan: [docs/superpowers/plans/2026-12-09-email-analyzer-portal.md](docs/superpowers/plans/2026-12-09-email-analyzer-portal.md)
+Roadmap and status by phase: [docs/phases/README.md](docs/phases/README.md)
 
 ## Setup
 
