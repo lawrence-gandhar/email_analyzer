@@ -10,6 +10,7 @@ import smtplib
 import subprocess
 import sys
 import time
+from urllib.parse import unquote
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from pathlib import Path
@@ -113,6 +114,7 @@ def main() -> None:
         check_people(admin, staff, f"m{suffix}")
         check_refetch(staff, mailbox)
         check_dashboards(admin, staff, f"m{suffix}")
+        check_narratives(staff)
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -313,6 +315,16 @@ def check_dashboards(admin: httpx.Client, staff: httpx.Client, lead_name: str) -
             sys.exit("FAIL: no briefing was built")
         assert "Management attention required" in lead.get("/insights/briefing").text, "FAIL: no shared briefing"
     print("OK: the new tiles, three dashboards, KPIs and a briefing for Staff and Management.")
+
+
+def check_narratives(staff: httpx.Client) -> None:
+    client = re.search(r'href="/clients/([^"?]+)"', staff.get("/clients").text).group(1)
+    for kind in ("client_briefing", "follow_up"):
+        assert post(staff, f"/prepare/{kind}", {"client": unquote(client)}).status_code in (200, 204), f"FAIL: {kind}"
+    page = staff.get(f"/prepare?client={client}").text
+    assert "Stub: where things stand." in page and "Stub: cites nothing." not in page, "FAIL: citations not checked"
+    assert "Subject: Stub follow-up" in page, "FAIL: no follow-up draft"
+    print("OK: a cited briefing and a follow-up draft.")
 
 
 if __name__ == "__main__":

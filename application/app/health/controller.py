@@ -76,6 +76,7 @@ class ClientPageController(Controller):
         mailboxes = await own_mailboxes(request)
         found = await standing(request, mailboxes, client)
         return app_page(request, "client.html", STAFF_PATH, title=found.facts.client, email_base="/results",
+                        prepare="/prepare",
                         left_out=0, logged=False, set_target="", here=address(STAFF_PATH, found.facts.client),
                         **await tabbed(request, mailboxes, found.facts.client, tab, merged=False),
                         **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)),
@@ -103,6 +104,7 @@ class ClientInsightController(Controller):
         await request.app.state.audit.record(actor.name, "insight.client_viewed", found.facts.client, "success", {})
         left_out = await request.app.state.mailbox_service.left_out(actor)
         return app_page(request, "client.html", PATH, title=found.facts.client, email_base="/insights/email",
+                        prepare="/insights/prepare",
                         left_out=left_out, logged=True, set_target=address(PATH, found.facts.client),
                         here=address(PATH, found.facts.client),
                         **await tabbed(request, mailboxes, found.facts.client, tab, merged=True),

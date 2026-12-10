@@ -12,7 +12,7 @@ from service_kit.web import FormData, app_page, page, redirect, when
 from ui_kit import Field
 
 from app.auth import current_actor
-from app.promptspec import MAX_INSTRUCTIONS, TASKS, TITLES, rules
+from app.promptspec import MAX_INSTRUCTIONS, NARRATIVE_TASKS, TASKS, TITLES, rules
 from app.prompts.models import SYSTEM
 from app.prompts.service import PromptService, label
 from app.scope import own_mailboxes
@@ -23,6 +23,11 @@ OWN_PATH = "/prompts"
 
 def service(request: Request) -> PromptService:
     return request.app.state.prompt_service
+
+
+def tasks(mailbox_id: str) -> tuple[str, ...]:
+    """The Admin also words the narratives; a mailbox only what is asked about its email."""
+    return TASKS + NARRATIVE_TASKS if mailbox_id == SYSTEM else TASKS
 
 
 def admin(request: Request) -> Actor:
@@ -53,7 +58,7 @@ async def cards(request: Request, mailbox_id: str, base: str) -> list[Card]:
     prompts = await service(request).in_force(mailbox_id)
     live = await request.app.state.settings_service.live()
     out = []
-    for task in TASKS:
+    for task in tasks(mailbox_id):
         current, history = prompts[task], await service(request).history(mailbox_id, task)
         own = mailbox_id != SYSTEM and bool(history) and bool(history[0].instructions)
         versions = [Version(label(row), f"{when(row.created_at)} by {row.created_by}",
@@ -73,7 +78,7 @@ def form(request: Request, action: str, text: str, error: str = "") -> Template:
 
 
 async def edit_form(request: Request, mailbox_id: str, base: str, task: str) -> Template:
-    if task not in TASKS:
+    if task not in tasks(mailbox_id):
         raise NotFoundException()
     current = (await service(request).in_force(mailbox_id))[task]
     return form(request, f"{base}/{task}", current.instructions)

@@ -32,7 +32,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [06 Risk and next best action](06-risk-and-next-action/design.md) | `[x]` | 03, 04, 05 |
 | [07 People and relationships](07-people-and-relationships/design.md) | `[x]` | 01, 02 |
 | [08 Dashboards and briefings](08-dashboards-and-briefings/design.md) | `[x]` | 03 to 07 |
-| [09 AI narratives](09-ai-narratives/design.md) | `[~]` per-email summary done | 02 to 07 |
+| [09 AI narratives](09-ai-narratives/design.md) | `[~]` summary, briefing and follow-up drafts done | 02 to 07 |
 | [10 Ask your business intelligence](10-ask-business-intelligence/design.md) | `[ ]` | all of the above |
 
 ## Where each item of the project plan is built
@@ -67,7 +67,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 6 Employee and team intelligence, proactive vs reactive | 07 | `[x]` |
 | 7 Communication gaps and root causes | 09 | `[ ]` |
 | 8 Leadership, business development, delivery, employee dashboards | 08 | `[x]` |
-| 9 Client briefing, meeting prep, follow-up assistant | 09 | `[ ]` |
+| 9 Client briefing, meeting prep, follow-up assistant | 09 | `[x]` |
 | 9 Conversation timeline | 03 | `[x]` |
 | 9 Win/loss analysis | 05, 09 | `[~]` won and lost recorded with reasons |
 | 10 Client relationship mapping | 07 | `[x]` |

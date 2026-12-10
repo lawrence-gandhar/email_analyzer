@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from app.buckets import start, starts
-from app.promptspec import TASKS
+from app.promptspec import NARRATIVE_TASKS, TASKS
 
 
 @dataclass(frozen=True)
@@ -105,16 +105,17 @@ def over_time(rows: list[UsageRow], first: date | None, today: date) -> list[Buc
 
 
 def tokens_by_task(rows: list[UsageRow]) -> dict[str, int]:
-    found = dict.fromkeys(TASKS, 0)
+    found = dict.fromkeys((*TASKS, *NARRATIVE_TASKS), 0)
     for row in rows:
         try:
             tasks = json.loads(row.prompts or "{}").get("tasks", {})
-            for task in TASKS:
+            for task in found:
                 spent = tasks.get(task, {})
                 found[task] += (spent.get("input_tokens") or 0) + (spent.get("output_tokens") or 0)
         except (ValueError, AttributeError, TypeError):
             continue  # a damaged value adds nothing
-    return found
+    # Narratives are listed once one has been written.
+    return {task: count for task, count in found.items() if task in TASKS or count}
 
 
 def mix(rows: list[UsageRow], name: str) -> list[tuple[str, int]]:

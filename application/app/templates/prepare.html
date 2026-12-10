@@ -1,0 +1,51 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header(client or "Prepare", "Written by the AI from what is stored about this client. Check it before you rely on it.") }}
+{% call page_stack() %}
+  <p class="mb-0"><a href="{{ back }}">{{ "Back to the client" if client else "Choose a client to prepare for" }}</a></p>
+  {% for item in cards %}
+  {% call card(item.title) %}
+  <div class="p-3">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <span class="text-muted">{% if item.written %}Written {{ item.written }}{% else %}{{ item.about }}{% endif %}</span>
+      {% if item.outdated %}<span class="ui-badge ui-badge--warning">Out of date: the mail has changed since</span>{% endif %}
+      <form class="ms-auto" hx-post="{{ base }}/{{ item.kind }}" hx-swap="none" hx-disabled-elt="find button">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="client" value="{{ client }}">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="las la-pen"></i> {{ "Write it again" if item.written else "Write it" }}</button>
+      </form>
+    </div>
+    {% if item.written and item.kind == "follow_up" %}
+    <p class="small text-muted mb-1">A draft to copy. It is never sent from here.</p>
+    <div class="mb-3">
+      {% if item.draft %}
+      <div class="ui-copy align-items-start">
+        <textarea class="form-control ui-copy__value" rows="12" readonly aria-label="Follow-up draft">{{ item.draft }}</textarea>
+        <button type="button" class="btn btn-sm btn-light ui-button ui-copy__button" data-copy><i class="las la-copy"></i><span>Copy</span></button>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% for heading, maybe, statements in item.parts %}
+    <h6>{{ heading }} <span class="ui-badge ui-badge--neutral">AI {{ "hypothesis" if maybe else "summary" }}</span></h6>
+    <ul>
+      {% for statement in statements %}
+      <li>{{ statement.text }} {% for number in statement.cites %}{% set fact = item.facts[number - 1] %}{% if fact.result_id %}<a href="{{ email_base }}/{{ fact.result_id }}" title="{{ fact.text }}">[{{ number }}]</a>{% else %}<span title="{{ fact.text }}">[{{ number }}]</span>{% endif %} {% endfor %}</li>
+      {% else %}<li class="text-muted">Nothing the facts support.</li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+    {% if item.facts %}
+    <details>
+      <summary>The facts it was written from ({{ item.facts | length }})</summary>
+      <ol class="small mb-0">{% for fact in item.facts %}<li>{{ fact.text }}{% if fact.result_id %} <a href="{{ email_base }}/{{ fact.result_id }}">Open the email</a>{% endif %}</li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+  </div>
+  {% endcall %}
+  {% endfor %}
+{% endcall %}
+{% endblock %}

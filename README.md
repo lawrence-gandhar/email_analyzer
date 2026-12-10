@@ -237,7 +237,19 @@ Staff accounts, which the Admin sets on the Staff page.
 Migration 0029 adds the `briefing` table (downgrading drops the stored briefings). Briefings are built by `beat` and
 `worker`, so restart both after upgrading.
 
-Next: AI narratives ([design](docs/phases/09-ai-narratives/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+**AI narratives** are written only when someone asks. The model is given numbered facts from the stored mail data, and
+any statement that names none of them, or a number that was not given, is dropped. A narrative is kept until its facts
+change, is deleted when an email behind it is deleted, and its cost appears on the usage pages. The Admin words the
+prompts on **System prompts** and can set a **monthly spend limit** on **Settings** (needs both model prices).
+
+Each client page has a **Prepare** tab with a **briefing and meeting preparation** note: where things stand, what to
+raise, and, kept apart, what is only a possibility. Each statement links to the facts it rests on. Staff write it from
+their own mailboxes; Management from those not private, and their views are written to the audit log. The same tab
+writes a **follow-up email draft** about what is still open, to copy into your own mail; the application never sends it.
+
+Migration 0030 adds the `narrative` and `narrative_usage` tables (downgrading drops them and the narrative costs).
+
+Next: the rest of AI narratives ([design](docs/phases/09-ai-narratives/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test

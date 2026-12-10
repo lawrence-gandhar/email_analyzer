@@ -61,6 +61,10 @@ def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_
               help="Used to cost each analysis from now on. Both prices are needed; results already stored keep theirs."),
         Field("price_output", "Price per 1 million output tokens (USD)", value=data.get("price_output", ""),
               error=errors.get("price_output", ""), placeholder="0.60"),
+        Field("narrative_limit", "Monthly spend limit for narratives (USD)", value=data.get("narrative_limit", ""),
+              error=errors.get("narrative_limit", ""), placeholder="10",
+              help="Once this month's narratives have cost this much, no more are written. Needs both prices. "
+                   "Empty means no limit; 0 switches narratives off."),
     ]
 
 

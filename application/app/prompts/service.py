@@ -9,7 +9,7 @@ from service_kit.audit.service import AuditService
 from service_kit.permissions import Actor
 from sqlalchemy.exc import IntegrityError
 
-from app.promptspec import MAX_INSTRUCTIONS, TASKS, TITLES, Prompt, built_in
+from app.promptspec import DEFAULTS, MAX_INSTRUCTIONS, NARRATIVE_TASKS, TASKS, TITLES, Prompt, built_in
 from app.prompts.models import SYSTEM, PromptVersion
 from app.prompts.repository import PromptRepository
 
@@ -30,7 +30,9 @@ async def in_force(repository: PromptRepository, mailbox_id: str = SYSTEM) -> di
     for row in await repository.for_scope(mailbox_id):
         latest[row.mailbox_id, row.task] = row  # oldest first, so the last one stands
     found = built_in()
-    for task in TASKS:
+    if mailbox_id == SYSTEM:  # narratives have the Admin's prompts only, and no mailbox of their own
+        found |= {task: Prompt(task, DEFAULTS[task]) for task in NARRATIVE_TASKS}
+    for task in list(found):
         for scope in (SYSTEM, mailbox_id):  # the mailbox's own is looked at last, and wins
             row = latest.get((scope, task))
             if row is not None and row.instructions:
@@ -52,7 +54,7 @@ class PromptService:
         return await in_force(self._repository, mailbox_id)
 
     async def history(self, mailbox_id: str, task: str) -> list[PromptVersion]:
-        return await self._repository.versions(mailbox_id, self._task(task))
+        return await self._repository.versions(mailbox_id, self._task(task, mailbox_id))
 
     async def save_system(self, actor: Actor, task: str, text: str) -> None:
         self._admin_only(actor)
@@ -83,8 +85,8 @@ class PromptService:
             raise PermissionError("Only the Admin changes system prompts")
 
     @staticmethod
-    def _task(task: str) -> str:
-        if task not in TASKS:
+    def _task(task: str, mailbox_id: str) -> str:
+        if task not in (TASKS + NARRATIVE_TASKS if mailbox_id == SYSTEM else TASKS):
             raise LookupError(task)
         return task
 

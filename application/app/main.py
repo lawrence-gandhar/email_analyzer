@@ -7,6 +7,7 @@ import base64
 from collections.abc import Callable
 
 from ai_kit.jobs import CeleryQueue, JobQueue
+from ai_kit.llm.live import GatewayConfig, LiveGatewayClient
 from litestar import Litestar
 from service_kit.app import build_resources, create_web_app
 from service_kit.auth.limiter import LoginLimiter
@@ -61,9 +62,12 @@ from app.health.controller import ClientInsightController, ClientPageController
 from app.wiring import (client_growth, communication_reader, contact_reader, delivery_report, evidence_reader,
                         health_service, kpi_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
                         people_reader,
-                        settings_defaults, usage_reader)
+                        narrative_facts_reader, settings_defaults, usage_reader)
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
+from app.narratives.controller import PrepareController, PrepareInsightController
+from app.narratives.repository import NarrativeRepository
+from app.narratives.service import Limits, NarrativeService
 from app.pipeline.controller import ResultsController
 from app.runs.controller import RunController
 from app.runs.repository import RunRepository
@@ -106,7 +110,24 @@ def create_app(
     opportunities = opportunity_reader(resources.sessions, leak_days(settings_service))
     actions = ActionService(ActionRepository(resources.sessions))
     contact_service = ContactService(ContactRepository(resources.sessions))
+    prompt_service = PromptService(PromptRepository(resources.sessions), resources.audit, mailboxes.get_for_staff)
+
+    async def narrative_model() -> LiveGatewayClient:
+        live = await settings_service.live()
+        return LiveGatewayClient(lambda: GatewayConfig(live.url, live.key, live.model, settings.llm_timeout,
+                                                       keys_unreadable=live.keys_unreadable))
+
+    async def narrative_limits() -> Limits:
+        live = await settings_service.live()
+        return Limits(live.narrative_limit, live.price_input, live.price_output)
+
+    async def narrative_prompt(task: str):
+        return (await prompt_service.in_force())[task]
+
     state = {
+        "narrative_service": NarrativeService(NarrativeRepository(resources.sessions), model_for=narrative_model,
+                                              limits=narrative_limits, prompt=narrative_prompt),
+        "narrative_facts": narrative_facts_reader(resources.sessions, settings_service, actions),
         "overview": overview_reader(resources.sessions, settings_service),
         "kpi_facts": kpi_reader(resources.sessions, settings_service),
         "briefing_service": BriefingService(BriefingRepository(resources.sessions)),
@@ -140,8 +161,7 @@ def create_app(
         # The filters package never imports mailboxes: it is handed the ownership check.
         "filter_service": FilterService(FilterRepository(resources.sessions), resources.audit,
                                         mailboxes.get_for_staff),
-        "prompt_service": PromptService(PromptRepository(resources.sessions), resources.audit,
-                                        mailboxes.get_for_staff),
+        "prompt_service": prompt_service,
     }
     return create_web_app(
         settings, resources, build_product(),
@@ -156,7 +176,8 @@ def create_app(
                   DeliveryInsightController, OpportunityController, OpportunityInsightController,
                   ActionController, ActionInsightController,
                   ContactController, TeamController, TeamInsightController, BriefingController,
-                  BriefingInsightController, DashboardInsightController, KpiController],
+                  BriefingInsightController, DashboardInsightController, KpiController,
+                  PrepareController, PrepareInsightController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 
