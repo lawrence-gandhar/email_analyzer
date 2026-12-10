@@ -30,6 +30,16 @@ when it ends it is saved in the `pipeline_run` table and deleted from Redis, and
 **View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that
 email again (it is fetched from the mail server by its Message-ID, so an email without that header cannot be analyzed again).
 
+**Deleting results.** A Results row (or its **Open** page) has **Delete**; tick rows for **Delete selected**; **Clear
+all** removes every result on every page. It cannot be undone, and **the mail server is never touched**: the application
+only reads mailboxes. For each deleted email these go: its analyses and their history, its open loops, its line in the
+client ledger (so Clients figures change), our replies in a conversation left with no email, the saved run logs that
+name it, what is left in Redis, and the LangGraph batch progress of the mailbox. What it cost is kept in
+`cleared_usage` (model, tokens, money, date; no subject, sender, text or Message-ID), so Usage totals stay the same,
+though its sentiment and category leave the charts. Nothing marks the email as deleted: a normal run does not read it
+again, but changing the mailbox's server or a POP3 maildrop that shrank can bring it back. Deleting waits while a run
+of that mailbox is going. Run notifications, which hold only counts, stay.
+
 **Open** on a Results row shows a summary of the email, the reason for its sentiment and category, and the whole email
 text with the passages the AI quoted as support highlighted (one colour for the sentiment, one for the category). A quote
 the AI gave that is not in the email is listed apart, so wrong output is easy to spot. The whole text of every analyzed
@@ -84,7 +94,7 @@ reply for every 20 gets no loops.
 A loop closes by itself, with no model deciding: a question, escalation or promise when you send a later reply in that
 conversation, an opportunity when you send that client a quote or proposal. One that stays untouched for 90 days is
 archived. **Done** and **Not real** close a row by hand, and **Show closed** lists what left the queue, with **Undo**.
-Nothing is deleted: Done and a quote record the finding as real, Not real as wrong, with who and when, and **Analyze
+Closing a loop deletes nothing: Done and a quote record the finding as real, Not real as wrong, with who and when, and **Analyze
 again** does not bring it back. Quotes are recognised by file name or subject, so use **Done** for one that is missed. This is one more model call per matched email, and one per checked reply (counted
 in tokens and spend, not in emails processed). It needs **Track open loops and clients**; it covers email only.
 
@@ -110,7 +120,7 @@ migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
 cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), 0013 the `prompt_version` table, 0014 the `mail_message` table and the mailbox's tracking columns, and 0015 the
 `open_loop` table and the `direction` and `signals` columns of `pipeline_result` (downgrading 0015 deletes the analyses of
-sent replies). Run `python -m app.seed` after
+sent replies); 0016 adds the `cleared_usage` table (downgrading drops the costs of deleted analyses). Run `python -m app.seed` after
 migrating (compose does) to store the first system prompts.
 
 How it works: [docs/architecture.md](docs/architecture.md).

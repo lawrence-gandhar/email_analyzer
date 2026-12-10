@@ -1,0 +1,105 @@
+"""Deleting analyzed emails: everything the application stored about them. The mailbox is never connected to.
+
+An email is (mailbox, Message-ID). Its analyses, open loops and ledger line go, with the saved run logs naming it and
+the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
+
+import json
+
+from service_kit.audit.service import AuditService
+from sqlalchemy import delete, inspect, select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.ledger.models import MailMessage
+from app.loops.models import OpenLoop
+from app.pipeline.models import ClearedUsage, PipelineResult
+from app.runs.models import PipelineRun
+from app.runs.store import RunStore
+
+CHECKPOINT_TABLES = ("checkpoint_writes", "checkpoint_blobs", "checkpoints")  # LangGraph's own
+
+
+def _usage(row: PipelineResult) -> ClearedUsage:
+    return ClearedUsage(mailbox_id=row.mailbox_id, status=row.status, superseded=row.superseded,
+                        direction=row.direction, model=row.model, input_tokens=row.input_tokens,
+                        output_tokens=row.output_tokens, cost=row.cost, reused=bool(row.reused_from),
+                        prompts=row.prompts, created_at=row.created_at)
+
+
+class Clearing:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], runs: RunStore, audit: AuditService) -> None:
+        self._sessions, self._runs, self._audit = sessions, runs, audit
+
+    async def clear(self, actor: str, mailbox_ids: list[str], emails: set[tuple[str, str]] | None = None) -> int:
+        """These `(mailbox_id, message_id)` emails, or everything in the mailboxes. The caller has checked that the
+        mailboxes are this person's and that none is running. Gives back how many emails went."""
+        cleared: dict[str, set[str]] = {}
+        async with self._sessions.begin() as session:
+            for mailbox_id in mailbox_ids:
+                wanted = None if emails is None else {message for box, message in emails if box == mailbox_id}
+                cleared[mailbox_id] = await self._database(session, mailbox_id, wanted)
+        # After the commit: a failure above leaves the logs of emails that are still there.
+        for mailbox_id, message_ids in cleared.items():
+            await self._runs.purge(mailbox_id, None if emails is None else message_ids)
+        total = sum(len(found) for found in cleared.values())
+        await self._audit.record(actor, "results.cleared", "results", "success", {"emails": total})
+        return total
+
+    async def _database(self, session: AsyncSession, mailbox_id: str, wanted: set[str] | None) -> set[str]:
+        stored = list(await session.scalars(select(PipelineResult).where(PipelineResult.mailbox_id == mailbox_id)))
+        if wanted is None:
+            ids = {row.message_id for row in stored}
+        else:
+            ids = wanted | await self._replies(session, mailbox_id, stored, wanted)
+        rows = [row for row in stored if row.message_id in ids]
+        session.add_all([_usage(row) for row in rows])
+        for row in rows:
+            await session.delete(row)
+        for model in (OpenLoop, MailMessage):
+            query = delete(model).where(model.mailbox_id == mailbox_id)
+            if model is OpenLoop and wanted is None:
+                await session.execute(query)
+            else:
+                await session.execute(query.where(model.message_id.in_(ids)))
+        await self._saved_runs(session, mailbox_id, rows, [r for r in stored if r.message_id not in ids],
+                               None if wanted is None else ids)
+        await self._checkpoints(session, mailbox_id)
+        return ids
+
+    @staticmethod
+    async def _replies(session: AsyncSession, mailbox_id: str, stored: list[PipelineResult],
+                       wanted: set[str]) -> set[str]:
+        """Our own replies in conversations that are left with no incoming email: they quote what is being deleted."""
+        threads = dict((await session.execute(select(MailMessage.message_id, MailMessage.thread_key).where(
+            MailMessage.mailbox_id == mailbox_id))).all())
+        going = {threads[i] for i in wanted if i in threads}
+        staying = {threads.get(row.message_id) for row in stored
+                   if row.direction == "in" and row.message_id not in wanted}
+        return {row.message_id for row in stored
+                if row.direction == "out" and threads.get(row.message_id) in going - staying}
+
+    @staticmethod
+    async def _saved_runs(session: AsyncSession, mailbox_id: str, gone: list[PipelineResult],
+                          kept: list[PipelineResult], ids: set[str] | None) -> None:
+        """A saved log names emails by subject. `ids` is None when everything is being deleted."""
+        mine = PipelineRun.mailbox_id == mailbox_id
+        if ids is None:
+            await session.execute(delete(PipelineRun).where(mine))
+            return
+        await session.execute(delete(PipelineRun).where(mine, PipelineRun.kind == "email", PipelineRun.target.in_(ids)))
+        names = {name for row in gone for name in (row.subject, row.message_id) if name}
+        touched = {row.run_id for row in gone if row.run_id}
+        still_used = {row.run_id for row in kept}
+        for run in await session.scalars(select(PipelineRun).where(mine, PipelineRun.uuid.in_(touched))):
+            if run.uuid not in still_used:
+                await session.delete(run)
+            else:
+                run.log = json.dumps([e for e in json.loads(run.log or "[]") if e.get("item") not in names])
+
+    @staticmethod
+    async def _checkpoints(session: AsyncSession, mailbox_id: str) -> None:
+        """Batch progress holds whole email bodies. No run is going, so all of the mailbox's can go."""
+        found = await session.run_sync(lambda s: set(inspect(s.connection()).get_table_names()))
+        for table in CHECKPOINT_TABLES:
+            if table in found:
+                await session.execute(text(f"DELETE FROM {table} WHERE thread_id LIKE :mine"),
+                                      {"mine": f"mailbox-{mailbox_id}-%"})

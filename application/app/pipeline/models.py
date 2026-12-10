@@ -50,3 +50,24 @@ class PipelineResult(Base):
     cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 8), nullable=True)  # at the price in force then
     reused_from: Mapped[str] = mapped_column(Text, default="")  # the result whose answers were copied
     created_at: Mapped[datetime] = created()
+
+
+class ClearedUsage(Base):
+    """What is left of a deleted analysis: what it cost and when, so the Usage figures stay true. Nothing that says
+    which email it was or what it held."""
+
+    __tablename__ = "cleared_usage"
+
+    id: Mapped[int] = primary_id()
+    uuid: Mapped[str] = reference_id()
+    mailbox_id: Mapped[str] = owner("mailbox")
+    status: Mapped[str] = mapped_column(Text)
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False)
+    direction: Mapped[str] = mapped_column(Text, default="in")
+    model: Mapped[str] = mapped_column(Text, default="")
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 8), nullable=True)
+    reused: Mapped[bool] = mapped_column(Boolean, default=False)
+    prompts: Mapped[str] = mapped_column(Text, default="{}")  # JSON: per task the prompt version and its tokens
+    created_at: Mapped[datetime] = created()  # when the analysis was made, not when it was deleted

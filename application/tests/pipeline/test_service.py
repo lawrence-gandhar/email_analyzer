@@ -233,3 +233,26 @@ def test_each_run_updates_the_ledger_and_a_ledger_failure_never_fails_the_run(se
     sources.mailbox.last_status = ""
     summary = run(service(sessions, sources, FetchingProvider([mail(1)])).run_mailbox("m1"))
     assert summary.done == 1 and "1 analyzed" in sources.mailbox.last_status
+
+
+def test_a_deleted_email_is_not_brought_back_by_a_waiting_rerun(sessions):
+    llm = FakeLLM()
+    run(service(sessions, FakeSources(), FetchingProvider([mail(1)]), llm).analyze_one("m1", "", "<1@x>"))
+    assert count(sessions) == 0 and llm.count() == 0
+
+
+def test_batch_progress_is_dropped_once_a_run_ends(sessions):
+    from contextlib import asynccontextmanager
+
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    saver = InMemorySaver()
+
+    @asynccontextmanager
+    async def saved():
+        yield saver
+
+    svc = PipelineService(FakeSources(), ResultRepository(sessions), FetchingProvider([mail(1)]), FakeLLM(),
+                          CATEGORIES, saver=saved)
+    run(svc.run_mailbox("m1"))
+    assert count(sessions) == 1 and not saver.storage

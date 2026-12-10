@@ -51,7 +51,9 @@ class RunStore:
 
     async def add(self, run_id: str, event: dict) -> None:
         """Store one event (its `seq` is set by the caller) and, when it names a box, that box's new state."""
-        _, nodes, events = self._keys(run_id)
+        meta, nodes, events = self._keys(run_id)
+        if not await self._redis.exists(meta):
+            return  # deleted while it ran: writing now would leave its keys behind for good
         await self._redis.xadd(events, {"data": json.dumps(event)}, id=f"{event['seq']}-0")
         if event.get("node_state"):
             await self._redis.hset(nodes, event["node"], json.dumps(
@@ -62,6 +64,18 @@ class RunStore:
         found = await self._redis.xread({self._keys(run_id)[2]: f"{after}-0"}, block=block_ms)
         return [json.loads(_text(fields[b"data"] if b"data" in fields else fields["data"]))
                 for _stream, entries in found for _id, fields in entries]
+
+    async def purge(self, mailbox_id: str, message_ids: set[str] | None = None) -> None:
+        """Drop what is still in Redis for this mailbox. With `message_ids`, a re-analysis of some other email is
+        left alone: it may be running."""
+        async for key in self._redis.scan_iter(match="run:*"):
+            parts = _text(key).split(":")
+            if len(parts) != 2:
+                continue  # a run's boxes and events go with it
+            meta = await self.meta(parts[1])
+            if meta and meta.get("mailbox_id") == mailbox_id and (
+                    message_ids is None or meta.get("kind") != "email" or meta.get("target") in message_ids):
+                await self.delete(parts[1])
 
     async def delete(self, run_id: str) -> None:
         await self._redis.delete(*self._keys(run_id))

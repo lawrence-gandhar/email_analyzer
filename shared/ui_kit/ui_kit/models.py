@@ -8,6 +8,18 @@ from dataclasses import dataclass, field
 class Column:
     key: str
     label: str
+    select_all: bool = False  # the header is a box that ticks every Check in the column
+
+
+@dataclass(frozen=True)
+class Check:
+    """A box in a table row. Its table's id is what buttons marked data-needs-selection name."""
+
+    name: str
+    value: str
+    label: str  # read aloud; nothing is shown beside the box
+    disabled: bool = False
+    kind: str = "check"
 
 
 @dataclass(frozen=True)

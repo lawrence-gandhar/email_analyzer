@@ -5,6 +5,7 @@
 {% macro cell(value) %}
 {%- if value.kind is defined and value.kind == "badge" %}{{ badge(value) }}
 {%- elif value.kind is defined and value.kind == "badges" %}{{ badge_list(value) }}
+{%- elif value.kind is defined and value.kind == "check" %}<input type="checkbox" class="form-check-input ui-table__check" name="{{ value.name }}" value="{{ value.value }}" aria-label="{{ value.label }}"{% if value.disabled %} disabled{% endif %}>
 {%- elif value.kind is defined and value.kind == "copy" %}{{ copy_field(value) }}
 {%- elif value.kind is defined and value.kind == "stacked" %}<span class="ui-table__primary">{{ value.primary }}</span><span class="ui-table__secondary">{{ value.secondary }}</span>
 {%- elif value.kind is defined and value.kind == "actions" %}<div class="ui-table__actions">
@@ -21,7 +22,7 @@
 <div class="ui-table" id="{{ data.id }}">
   {% if data.rows %}
   <table class="table mb-0">
-    <thead><tr>{% for column in data.columns %}<th scope="col">{{ column.label }}</th>{% endfor %}</tr></thead>
+    <thead><tr>{% for column in data.columns %}<th scope="col">{% if column.select_all %}<input type="checkbox" class="form-check-input ui-table__select-all" aria-label="Select all on this page">{% else %}{{ column.label }}{% endif %}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for row in data.rows %}
       <tr>{% for column in data.columns %}<td>{{ cell(row[column.key]) }}</td>{% endfor %}</tr>

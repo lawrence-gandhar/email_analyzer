@@ -67,6 +67,7 @@
   <div class="px-3 pb-3 d-flex gap-2">
     {% if row.direction != "out" %}<button class="btn btn-primary" hx-post="/results/{{ row.uuid }}/reanalyze" hx-target="#panel-body" hx-swap="innerHTML">Analyze again</button>{% endif %}
     {% if row.run_id %}<button class="btn btn-light" hx-get="/runs/{{ row.run_id }}" hx-target="#panel-body" hx-swap="innerHTML">View pipeline run</button>{% endif %}
+    <button class="btn btn-outline-danger ms-auto" hx-post="/results/{{ row.uuid }}/delete" hx-swap="none" hx-confirm="Delete this email's results? The email stays in your mailbox."{% if busy %} disabled{% endif %}>Delete</button>
   </div>
   {% endcall %}
   {% if runs > 1 %}{% call card("History") %}{{ table(history_table) }}{% endcall %}{% endif %}
