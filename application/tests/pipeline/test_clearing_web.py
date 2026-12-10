@@ -187,10 +187,11 @@ def test_results_page_offers_the_ways_to_delete(web):
 
 
 def test_deleting_emails_takes_their_words_out_of_the_actions(web):
-    mailbox, first, _ = two_emails(web)
+    mailbox, first, second = two_emails(web)
+    results = {"<1@x>": first, "<2@x>": second}
 
     def action(rule, *messages):
-        quotes = [{"result_id": first, "message_id": m, "quote": f"said {m}", "date": NOW.isoformat()}
+        quotes = [{"result_id": results[m], "message_id": m, "quote": f"said {m}", "date": NOW.isoformat()}
                   for m in messages]
         return Action(mailbox_id=mailbox, client="example.com", rule=rule, status="open", reason="Counted.",
                       evidence=json.dumps(quotes), evidence_at=NOW)
