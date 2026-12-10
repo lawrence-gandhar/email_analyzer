@@ -1,6 +1,7 @@
 """Deleting analyzed emails: everything the application stored about them. The mailbox is never connected to.
 
-An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, with decisions about opportunities left with no evidence, with the saved run logs naming it and
+An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, decisions about opportunities and
+actions left with no evidence, with the saved run logs naming it and
 the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
 
 import json
@@ -9,6 +10,7 @@ from service_kit.audit.service import AuditService
 from sqlalchemy import delete, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.actions.models import Action
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.observations.models import Observation
@@ -63,6 +65,7 @@ class Clearing:
             else:
                 await session.execute(query.where(model.message_id.in_(ids)))
         await self._decisions(session, mailbox_id, wanted is None)
+        await self._actions(session, mailbox_id, None if wanted is None else ids, {row.uuid for row in rows})
         await self._saved_runs(session, mailbox_id, rows, [r for r in stored if r.message_id not in ids],
                                None if wanted is None else ids)
         await self._checkpoints(session, mailbox_id)
@@ -89,6 +92,24 @@ class Clearing:
                     else row.client in asked or any(client == row.client for client, _ in named))
             if not kept:
                 await session.delete(row)
+
+    @staticmethod
+    async def _actions(session: AsyncSession, mailbox_id: str, ids: set[str] | None, results: set[str]) -> None:
+        """An action quotes emails: those words go, and the action with the last of them. `ids` is None when
+        everything is being deleted."""
+        mine = Action.mailbox_id == mailbox_id
+        if ids is None:
+            await session.execute(delete(Action).where(mine))
+            return
+        for row in await session.scalars(select(Action).where(mine)):
+            quoted = json.loads(row.evidence or "[]")
+            kept = [e for e in quoted if e["result_id"] not in results and (not e["message_id"]
+                                                                            or e["message_id"] not in ids)]
+            if not kept:
+                await session.delete(row)
+            elif len(kept) < len(quoted):
+                # The sentence may repeat what a deleted email said; an open one is worded again at the next run.
+                row.evidence, row.reason = json.dumps(kept), "Some of the emails behind this were deleted."
 
     @staticmethod
     async def _replies(session: AsyncSession, mailbox_id: str, stored: list[PipelineResult],

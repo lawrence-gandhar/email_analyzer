@@ -15,6 +15,9 @@ from service_kit.crypto import AesGcmCipher
 from service_kit.logs import configure_logging
 
 from app.accounts.authenticator import StaffAuthenticator
+from app.actions.controller import ActionController, ActionInsightController
+from app.actions.repository import ActionRepository
+from app.actions.service import ActionService
 from app.accounts.controller import StaffController
 from app.accounts.repository import StaffRepository
 from app.accounts.service import StaffService
@@ -47,8 +50,8 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
-from app.wiring import (client_growth, delivery_report, evidence_reader, health_service, leak_days, opportunity_reader,
-                        settings_defaults, usage_reader)
+from app.wiring import (client_growth, delivery_report, evidence_reader, health_service, leak_days, missing_reader,
+                        opportunity_reader, settings_defaults, usage_reader)
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -91,7 +94,10 @@ def create_app(
     settings_service = SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
                                        settings_defaults(settings))
     opportunities = opportunity_reader(resources.sessions, leak_days(settings_service))
+    actions = ActionService(ActionRepository(resources.sessions))
     state = {
+        "action_service": actions,
+        "missing": missing_reader(resources.sessions, settings_service, actions),
         "settings": settings,
         "staff_service": StaffService(staff_repository, resources.audit),
         "mailbox_service": mailboxes,
@@ -129,7 +135,8 @@ def create_app(
                   SystemPromptController, PromptController, UsageController, LoopController, ClientController,
                   ObservationController,
                   EvidenceController, ClientPageController, ClientInsightController, DeliveryController,
-                  DeliveryInsightController, OpportunityController, OpportunityInsightController],
+                  DeliveryInsightController, OpportunityController, OpportunityInsightController,
+                  ActionController, ActionInsightController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

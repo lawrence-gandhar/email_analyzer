@@ -19,6 +19,7 @@ application/app/
   observations/  what each email tells about the client (praise, competitors, budget and so on), with "not real"
   insights/   the audited view of one email behind an insight, for Management
   health/     client health score, sentiment trend and the client pages; counted from facts `wiring.py` reads
+  actions/    early warnings and the eight next-best-action rules (pure), the stored actions and their pages
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   mailrules.py      client, direction, automated mail and quote rules, shared
   scope.py          which mailboxes a page is about: own, or all visible to Management

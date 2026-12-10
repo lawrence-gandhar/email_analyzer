@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
+from app.actions.models import Action
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.mailboxes.models import Mailbox
@@ -183,3 +184,21 @@ def test_results_page_offers_the_ways_to_delete(web):
     text = get(web, "/results").text
     assert f"/results/{result}/delete" in text and "/results/clear" in text and 'name="ids"' in text
     assert f"/results/{result}/delete" in get(web, f"/results/{result}").text
+
+
+def test_deleting_emails_takes_their_words_out_of_the_actions(web):
+    mailbox, first, second = two_emails(web)
+    results = {"<1@x>": first, "<2@x>": second}
+
+    def action(rule, *messages):
+        quotes = [{"result_id": results[m], "message_id": m, "quote": f"said {m}", "date": NOW.isoformat()}
+                  for m in messages]
+        return Action(mailbox_id=mailbox, client="example.com", rule=rule, status="open", reason="Counted.",
+                      evidence=json.dumps(quotes), evidence_at=NOW)
+
+    store(web, action("engagement", "<1@x>"), action("root_cause", "<1@x>", "<2@x>"))
+    sign_in(web, "alice", STAFF_PASSWORD)
+    assert post(web, f"/results/{first}/delete", {}).status_code == 204
+    [kept] = all_of(web, Action)
+    assert kept.rule == "root_cause" and "<1@x>" not in kept.evidence and "<2@x>" in kept.evidence
+    assert kept.reason == "Some of the emails behind this were deleted."  # it may have repeated their words

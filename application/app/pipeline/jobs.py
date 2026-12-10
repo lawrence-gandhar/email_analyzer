@@ -10,6 +10,8 @@ KIND = "pipeline.run_mailbox"
 KIND_TRACK = "pipeline.track"  # the item is a run id: its details say which mailbox, and which email if one
 SCHEDULE_TASK = "pipeline.schedule_due"
 SCHEDULE_EVERY_SECONDS = 60
+ACTIONS_TASK = "actions.refresh_all"  # time alone changes what is due: a silence grows without any new mail
+ACTIONS_HOUR = 1  # UTC
 
 
 async def handle(service: PipelineService, kind: str, item_id: str) -> None:

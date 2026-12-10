@@ -11,6 +11,8 @@ from ai_kit.llm.live import GatewayConfig, LiveGatewayClient
 from service_kit.app import build_resources
 from service_kit.crypto import AesGcmCipher
 
+from app.actions.repository import ActionRepository
+from app.actions.service import ActionService
 from app.celery_app import create_celery_app
 from app.config import load_settings
 from app.filters.repository import FilterRepository
@@ -31,7 +33,9 @@ from app.pipeline.service import PipelineService
 from app.prompts.repository import PromptRepository
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
-from app.wiring import PipelineSources, analyzed_threads, notifier, pipeline_categories, run_tracker, settings_defaults
+from app.mailboxes.models import Mailbox
+from app.wiring import (PipelineSources, action_refresher, analyzed_threads, notifier, pipeline_categories, run_tracker,
+                        settings_defaults)
 
 settings = load_settings()
 celery_app = create_celery_app(settings)
@@ -39,6 +43,11 @@ celery_app = create_celery_app(settings)
 
 def _gateway(live) -> GatewayConfig:
     return GatewayConfig(live.url, live.key, live.model, settings.llm_timeout, keys_unreadable=live.keys_unreadable)
+
+
+def _actions(resources, settings_service: SettingsService):
+    return action_refresher(resources.sessions, settings_service, ActionService(ActionRepository(resources.sessions)),
+                            notifier(NotificationRepository(resources.sessions)))
 
 
 @asynccontextmanager
@@ -52,8 +61,13 @@ async def _service() -> AsyncIterator[PipelineService]:
         mailbox_service = MailboxService(mailboxes, cipher, resources.audit, resolve=system_resolver,
                                          allowed_hosts=settings.allowed_mail_host_list)
         # Read once at the start of the job: a change on the Settings page applies to the next run.
-        live = await SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
-                                     settings_defaults(settings)).live()
+        settings_service = SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
+                                           settings_defaults(settings))
+        live = await settings_service.live()
+        refresh = _actions(resources, settings_service)
+
+        async def follow_up(row) -> None:
+            await refresh([row])
         mail = LedgerRepository(resources.sessions)
         sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions),
                                   PromptRepository(resources.sessions), LedgerService(mail), mail,
@@ -66,7 +80,7 @@ async def _service() -> AsyncIterator[PipelineService]:
             pipeline_categories(live), max_concurrency=live.max_concurrency,
             saver=lambda: open_checkpointer(database_url), notify=notifier(NotificationRepository(resources.sessions)),
             tracker=run_tracker(resources.redis, resources.sessions), model=live.model,
-            prices=(live.price_input, live.price_output), services=live.services)
+            prices=(live.price_input, live.price_output), services=live.services, follow_up=follow_up)
     finally:
         await resources.close()
 
@@ -81,6 +95,19 @@ async def _schedule() -> int:
         return await jobs.schedule_due(service, CeleryQueue(celery_app))
 
 
+async def _refresh_actions() -> int:
+    resources = build_resources(settings)
+    try:
+        key_id = settings.encryption_key_id
+        cipher = AesGcmCipher({key_id: base64.b64decode(settings.encryption_key.get_secret_value())}, key_id)
+        settings_service = SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
+                                           settings_defaults(settings))
+        mailboxes = await MailboxRepository(resources.sessions).find(Mailbox, Mailbox.is_active.is_(True))
+        return await _actions(resources, settings_service)(mailboxes)
+    finally:
+        await resources.close()
+
+
 @celery_app.task(name=TASK_NAME)
 def deliver(kind: str, item_id: str) -> None:
     asyncio.run(_run(kind, item_id))
@@ -89,3 +116,8 @@ def deliver(kind: str, item_id: str) -> None:
 @celery_app.task(name=jobs.SCHEDULE_TASK)
 def schedule_due() -> int:
     return asyncio.run(_schedule())
+
+
+@celery_app.task(name=jobs.ACTIONS_TASK)
+def refresh_actions() -> int:
+    return asyncio.run(_refresh_actions())
