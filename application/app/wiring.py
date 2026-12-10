@@ -41,6 +41,8 @@ from app.loops.service import Found, LoopService, ownership_gap
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
+from app.narratives import facts as narrative_facts
+from app.narratives.cite import Fact
 from app.narratives.models import NarrativeUsage
 from app.mailrules import address_of, client_of, is_automated, our_domains
 from app.notifications.models import Notification
@@ -642,6 +644,39 @@ def missing_reader(sessions, settings_service, actions: ActionService) -> Callab
         return {"flags": [flag for known in await facts(mailbox_ids, client=client) for flag in flags(known, now)],
                 "missed": [o for o in found if o.stage in OPEN_STAGES and (o.leak or not o.owner)],
                 "todo": [(BY_KEY[row.rule], row) for row in (unique(todo) if merged else todo) if row.rule in BY_KEY]}
+
+    return read
+
+
+def narrative_facts_reader(sessions, settings_service, actions: ActionService) -> Callable:
+    """The facts about one client of these mailboxes that a narrative may use, each with every stored copy of the
+    email behind it. None when they hold no mail from the client."""
+    health = health_service(sessions, settings_service)
+    opportunities = opportunity_reader(sessions, leak_days(settings_service))
+    result = PipelineResult
+
+    async def read(mailbox_ids: list[str], client: str, kind: str, merged: bool) -> list[Fact] | None:
+        standing = (await health.clients(mailbox_ids, client)).get(client) if mailbox_ids else None
+        if standing is None:
+            return None
+        found = [o for o in (await opportunities(mailbox_ids)).opportunities if o.client == client]
+        if merged:
+            found = merge(found)
+        todo = ordered(await actions.listed(mailbox_ids, client), "open")
+        lines = narrative_facts.briefing(
+            standing, [o for o in found if o.stage in OPEN_STAGES],
+            [(BY_KEY[row.rule].action, row.due, row.quotes[0].result_id if row.quotes else "")
+             for row in (unique(todo) if merged else todo) if row.rule in BY_KEY])
+        async with sessions() as session:
+            named = dict((await session.execute(select(result.uuid, result.message_id).where(
+                result.uuid.in_([result_id for _, result_id in lines if result_id])))).all())
+            copies: dict[str, list[str]] = {}
+            for message_id, box in await session.execute(select(result.message_id, result.mailbox_id).where(
+                    result.mailbox_id.in_(mailbox_ids), result.message_id.in_(set(named.values()))).distinct()):
+                copies.setdefault(message_id, []).append(box)
+        return [Fact(text, result_id, tuple(sorted((box, named[result_id])
+                                                   for box in copies.get(named.get(result_id), ()))))
+                for text, result_id in lines]
 
     return read
 

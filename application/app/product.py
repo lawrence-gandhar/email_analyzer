@@ -38,6 +38,8 @@ AUDIT_ACTIONS = {
     "insight.dashboard_viewed": "Viewed a dashboard",
     "insight.kpis_viewed": "Viewed the KPIs",
     "insight.briefing_viewed": "Viewed the briefing",
+    "insight.narrative_viewed": "Viewed a client's narratives",
+    "narrative.written": "Had a narrative written",
 }
 
 

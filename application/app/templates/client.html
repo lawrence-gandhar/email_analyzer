@@ -29,6 +29,7 @@
     <li class="nav-item"><a class="nav-link{% if not tab %} active{% endif %}" href="{{ here }}">Overview</a></li>
     <li class="nav-item"><a class="nav-link{% if tab == "people" %} active{% endif %}" href="{{ here }}?tab=people">People</a></li>
     <li class="nav-item"><a class="nav-link{% if tab == "missing" %} active{% endif %}" href="{{ here }}?tab=missing">What are we missing?</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ prepare }}?client={{ standing.facts.client | urlencode }}">Prepare</a></li>
   </ul>
   {% if tab == "people" %}
   {% call card("Contacts") %}<p class="p-3 mb-0 text-muted">From the connected mailboxes' mail. Role and influence are set by hand and shared by everyone who deals with this contact.</p>{{ table(contacts) }}{% endcall %}

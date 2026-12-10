@@ -10,7 +10,7 @@ Add written explanation on top of counted facts.
 All use one narrative service (`app/narratives/`): numbered facts and quotes in, text with citations out. A statement
 citing nothing, or an unknown number, is dropped. Facts and hypotheses are in separate parts of the reply.
 
-- `[ ]` Client briefing and meeting preparation
+- `[x]` Client briefing and meeting preparation
 - `[ ]` Follow-up email draft, to copy; never sent
 - `[ ]` Root causes of recurring problems ("possible factors", never stated as fact)
 - `[ ]` Cross-client trends, client voice, emerging service demand and capability gaps
