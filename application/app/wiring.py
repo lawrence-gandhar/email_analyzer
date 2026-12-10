@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import literal, select
+from sqlalchemy import func, literal, select
 
 from app.actions import facts as action_facts
 from app.actions.page import ordered, unique
@@ -54,7 +54,7 @@ from app.opportunities.models import OpportunityDecision
 from app.opportunities.pipeline import (OPEN_STAGES, Decision, Detail, Mail, Signal, build, growth as growth_of,
                                         merge)
 from app.pipeline.findings import signal_quotes
-from app.pipeline.models import ClearedUsage, PipelineResult
+from app.pipeline.models import ClearedUsage, KeptUsage, PipelineResult
 from app.prompts.repository import PromptRepository
 from app.prompts.service import in_force
 from app.promptspec import ESCALATIONS, Prompt
@@ -254,6 +254,15 @@ def usage_reader(sessions):
                 if owner is not None:
                     part = part.where(mailbox.owner_username == owner)
                 found += (await session.execute(part)).all()
+            kept = KeptUsage
+            former = select(kept.owner_username, literal(""), literal("Deleted mailboxes"), literal(""), kept.status,
+                            kept.superseded, kept.model, kept.input_tokens, kept.output_tokens, kept.cost,
+                            kept.reused, kept.prompts, literal(""), literal(""), kept.created_at, kept.direction)
+            if since is not None:
+                former = former.where(kept.created_at >= since)
+            if owner is not None:
+                former = former.where(kept.owner_username == owner)
+            found += (await session.execute(former)).all()
             written = select(NarrativeUsage)
             if since is not None:
                 written = written.where(NarrativeUsage.created_at >= since)
@@ -262,6 +271,20 @@ def usage_reader(sessions):
             narratives = list(await session.scalars(written))
         return [UsageRow(*row[:10], bool(row[10]), *row[11:14], _utc(row[14]), row[15] == "out")
                 for row in found] + [_narrative_usage(row) for row in narratives]
+
+    return read
+
+
+def left_out_reader(sessions) -> Callable:
+    """How many analyzed incoming emails of these mailboxes the client history has no entry for."""
+    result, mail = PipelineResult, MailMessage
+
+    async def read(mailbox_ids: list[str]) -> int:
+        recorded = select(mail.id).where(mail.mailbox_id == result.mailbox_id, mail.message_id == result.message_id)
+        async with sessions() as session:
+            return await session.scalar(select(func.count()).select_from(result).where(
+                result.mailbox_id.in_(mailbox_ids), result.status == "done", result.superseded.is_(False),
+                result.direction == "in", ~recorded.exists()))
 
     return read
 

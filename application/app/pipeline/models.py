@@ -72,3 +72,24 @@ class ClearedUsage(Base):
     reused: Mapped[bool] = mapped_column(Boolean, default=False)
     prompts: Mapped[str] = mapped_column(Text, default="{}")  # JSON: per task the prompt version and its tokens
     created_at: Mapped[datetime] = created()  # when the analysis was made, not when it was deleted
+
+
+class KeptUsage(Base):
+    """What a deleted account's analyses cost. Its mailboxes are gone, so it names the person only, as
+    `<username> (deleted)`: no account can take that name."""
+
+    __tablename__ = "kept_usage"
+
+    id: Mapped[int] = primary_id()
+    uuid: Mapped[str] = reference_id()
+    owner_username: Mapped[str] = mapped_column(Text, index=True)
+    status: Mapped[str] = mapped_column(Text)
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False)
+    direction: Mapped[str] = mapped_column(Text, default="in")
+    model: Mapped[str] = mapped_column(Text, default="")
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 8), nullable=True)
+    reused: Mapped[bool] = mapped_column(Boolean, default=False)
+    prompts: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = created()  # when the analysis was made

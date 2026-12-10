@@ -105,6 +105,11 @@ def staff_table(report: Report, staff: Sequence, choice: str) -> Table:
                      "tokens": f"{usage.input_tokens + usage.output_tokens:,}", "spend": money(usage.cost),
                      "actions": Actions([Action("Usage", "la-chart-bar",
                                                 href=f"/staff/{person.uuid}/usage?days={choice}")])})
+    for name, usage in found.items():  # what deleted accounts spent: no page left to open
+        if name.endswith(" (deleted)"):
+            rows.append({"name": name, "emails": f"{usage.emails:,}", "analyses": f"{usage.analyses:,}",
+                         "tokens": f"{usage.input_tokens + usage.output_tokens:,}", "spend": money(usage.cost),
+                         "actions": Actions([])})
     return Table("staff-spend", [Column("name", "Staff"), Column("emails", "Emails"), Column("analyses", "Analyses"),
                                  Column("tokens", "Tokens"), Column("spend", "Spend"), Column("actions", "")], rows,
                  "No Staff yet.")

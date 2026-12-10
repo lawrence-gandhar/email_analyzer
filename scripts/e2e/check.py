@@ -115,6 +115,24 @@ def main() -> None:
         check_refetch(staff, mailbox)
         check_dashboards(admin, staff, f"m{suffix}")
         check_narratives(staff)
+        check_offboarding(admin, staff, name)  # last: it deletes every account
+
+
+def check_offboarding(admin: httpx.Client, staff: httpx.Client, name: str) -> None:
+    page = staff.get("/?days=all").text
+    assert "Your email analysis and usage" in page and "Client feeling by month" in page, "FAIL: staff dashboard"
+
+    def total_spend() -> str:
+        return re.search(r'Total spend</div><div class="ui-tile__value">([^<]+)', admin.get("/?days=all").text).group(1)
+
+    before = total_spend()
+    reply = post(admin, "/staff/delete-all", {"confirm": "DELETE"})
+    assert reply.status_code in (200, 204), "FAIL: delete all"
+    assert total_spend() == before, "FAIL: spend changed when the accounts were deleted"
+    assert f"{name} (deleted)" in admin.get("/?days=all").text, "FAIL: deleted spend is not listed"
+    assert "No Staff yet" in admin.get("/staff").text, "FAIL: accounts remain"
+    assert staff.get("/results", follow_redirects=False).status_code != 200, "FAIL: still signed in"
+    print("OK: staff dashboard complete; deleting every account kept the spend.")
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:

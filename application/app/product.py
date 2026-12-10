@@ -6,6 +6,7 @@ from ui_kit import Brand, Step
 STEPS = (("connect", "Connect"), ("filter", "Filter"), ("analyze", "Analyze"), ("results", "Results"))
 AUDIT_ACTIONS = {
     "staff.added": "Added a Staff account",
+    "staff.deleted": "Deleted a Staff account",
     "staff.enabled": "Enabled a Staff account",
     "staff.disabled": "Disabled a Staff account",
     "staff.role_changed": "Changed a Staff role",

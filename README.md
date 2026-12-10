@@ -16,7 +16,8 @@ docker compose up --build
 
 ## Roles
 
-- **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
+- **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff (passwords of 4 to 200 characters) and
+  deletes them, reads the audit log, sets the
   AI gateway, concurrency, categories and token prices on **Settings**, and writes the **System prompts**.
 - **Management**: a Staff account the Admin gives the Management role (when adding it, or later on **Staff**). It
   does everything Staff do, and alone holds the permission to see insights across mailboxes. Changing a role signs the person out. The owner of a mailbox can **Make private** to keep it
@@ -122,7 +123,11 @@ days against the year before. **Gone quiet** means quiet for longer than 90% of 
 least a week. **Replies slowing** means your middle reply time rose by more than half, with at least 5 replies in each
 period. Nothing is claimed for a client with fewer than 15 messages or one you never write to, so a POP3 mailbox, which
 has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** shows the counts of open loops,
-escalations and clients gone quiet.
+escalations and clients gone quiet. Below them are the
+person's own client feeling and message volume by month, clients to watch and open escalations, then their email
+analysis: emails processed, tokens and cost over 7, 30 or 90 days or all time, sentiment, categories, and figures by
+mailbox, model and task. Analyzed mail with no entry in the client history (for example from your own company's
+domain) is left out of the client figures, and the page says how much.
 
 **Delivery.** From dates and directions only, over the last 90 days: client mail with no reply past the reply
 target, replies that took longer than it, and conversations where the client wrote twice or more before you answered. A
@@ -251,6 +256,12 @@ Migration 0030 adds the `narrative` and `narrative_usage` tables (downgrading dr
 
 Next: the rest of AI narratives ([design](docs/phases/09-ai-narratives/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
+
+**Deleting accounts.** On **Staff** the Admin deletes one account, the ticked ones, or all of them (type `DELETE`).
+It cannot be undone: the login, the person's mailboxes and everything read from them, their briefings, narratives,
+notifications and mailbox prompts are removed, and anything assigned to them on other mailboxes becomes unassigned.
+Tokens and cost stay counted under `<username> (deleted)`, and the audit log is kept. Mail servers are not touched.
+Nothing is deleted while one of those mailboxes is being analyzed. Upgrading needs migration 0031.
 
 ## Test
 

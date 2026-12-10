@@ -8,7 +8,19 @@
   <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#staff-panel"><i class="las la-plus"></i> Add Staff</button>
 {% endcall %}
 {% call page_stack() %}
-  {% call card("Staff accounts") %}{{ table(staff_table) }}{% endcall %}
+  {% call card("Staff accounts") %}
+    {% if people %}
+    <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 px-3 py-2">
+      <button type="button" class="btn btn-sm btn-outline-danger" data-needs-selection="staff" disabled hx-post="/staff/delete" hx-include="#staff input[name='ids']:checked" hx-swap="none" hx-confirm="Delete the ticked accounts, their mailboxes and everything read from them? This cannot be undone.">Delete selected</button>
+      <form class="d-flex gap-2" hx-post="/staff/delete-all" hx-swap="none" hx-confirm="Delete every Staff and Management account and all their data? This cannot be undone.">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input class="form-control form-control-sm" name="confirm" placeholder="Type DELETE" aria-label="Type DELETE to delete all accounts" autocomplete="off" required>
+        <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Delete all</button>
+      </form>
+    </div>
+    {% endif %}
+    {{ table(staff_table) }}
+  {% endcall %}
   {% if people %}
   {% call card("Teams") %}
   <form class="d-flex gap-2 align-items-end p-3" hx-post="/staff/team" hx-swap="none">

@@ -30,6 +30,7 @@ from app.contacts.service import ContactService
 from app.team.controller import TeamController, TeamInsightController
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
+from app.offboarding import Offboarding
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
 from app.dashboards.controller import (BriefingController, BriefingInsightController, DashboardInsightController,
@@ -60,7 +61,7 @@ from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
 from app.wiring import (client_growth, communication_reader, contact_reader, delivery_report, evidence_reader,
-                        health_service, kpi_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
+                        health_service, kpi_reader, left_out_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
                         people_reader,
                         narrative_facts_reader, settings_defaults, usage_reader)
 from app.notifications.controller import NotificationController
@@ -124,10 +125,12 @@ def create_app(
     async def narrative_prompt(task: str):
         return (await prompt_service.in_force())[task]
 
+    clearing = Clearing(resources.sessions, runs, resources.audit)
     state = {
         "narrative_service": NarrativeService(NarrativeRepository(resources.sessions), model_for=narrative_model,
                                               limits=narrative_limits, prompt=narrative_prompt),
         "narrative_facts": narrative_facts_reader(resources.sessions, settings_service, actions),
+        "left_out": left_out_reader(resources.sessions),
         "overview": overview_reader(resources.sessions, settings_service),
         "kpi_facts": kpi_reader(resources.sessions, settings_service),
         "briefing_service": BriefingService(BriefingRepository(resources.sessions)),
@@ -155,7 +158,8 @@ def create_app(
         "loop_service": LoopService(LoopRepository(resources.sessions)),
         "observation_service": ObservationService(ObservationRepository(resources.sessions)),
         "run_store": runs,
-        "clearing": Clearing(resources.sessions, runs, resources.audit),
+        "clearing": clearing,
+        "offboarding": Offboarding(resources.sessions, clearing, resources.audit),
         "run_repository": RunRepository(resources.sessions),
         "queue": queue or CeleryQueue(create_celery_app(settings)),
         # The filters package never imports mailboxes: it is handed the ownership check.
