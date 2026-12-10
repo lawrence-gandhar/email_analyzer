@@ -24,7 +24,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 
 | Phase | Status | Needs |
 |---|---|---|
-| [01 Foundations](01-foundations/design.md) | `[~]` platform done; Management access to do | |
+| [01 Foundations](01-foundations/design.md) | `[x]` done | |
 | [02 Richer signals](02-richer-signals/design.md) | `[~]` sentiment and four signal kinds done | 01 (for cross-mailbox reading) |
 | [03 Client intelligence](03-client-intelligence/design.md) | `[~]` silence and reply times done | 01, 02 |
 | [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[~]` promises, escalations, reply times done | 01, 02 |

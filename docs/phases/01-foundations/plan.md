@@ -22,9 +22,10 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
   Tests first: default role, Admin changes it, a changed role ends the old session (new `session_stamp`).
   Commit `feat: Management role`.
 
-- `[~]` **4. Permissions and menu.** `use_insights` and a management-only set in `auth.py`; management navigation in
+- `[x]` **4. Permissions and menu.** `use_insights` and a management-only set in `auth.py`; management navigation in
   `product.py` and `service_kit/web.py`. Tests first: a table of role by route (200 or refused) covering every
   existing page. Commit `feat: only Management sees insights`.
+  The menu entry moved to the first phase that adds an insights page (decided 2026-12-10): there is nothing to link to yet.
 
 - `[x]` **5. Visible mailboxes** in `scope.py`, with each Message-ID counted once.
   Migration adding `mailbox.private` (default off); the owner switches it on the Mailboxes page, audited, beside the
@@ -37,4 +38,4 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
   Tests first: audit row written; Staff and Admin refused; unknown id is 404; no action buttons.
   Commit `feat: audited evidence view`.
 
-- `[ ]` **7. Docs.** Mark this phase, update `docs/architecture.md`, both READMEs; run the end-to-end check.
+- `[x]` **7. Docs.** Mark this phase, update `docs/architecture.md`, both READMEs; run the end-to-end check.

@@ -59,6 +59,8 @@ writes `insight.email_opened` to the audit log. `app/pipeline/evidence.py` moves
 1. Staff are told by a notice on the Mailboxes page.
 2. Staff may keep a mailbox out of Management's view by marking it private.
 3. One account can be both Management and own mailboxes.
+4. Management gets menu entries with the first insights page, not in this phase.
+5. The evidence view hides the earlier messages an email quoted: it shows only what the sender newly wrote.
 
 ## Out of scope
 Single sign-on, teams (phase 07), row-level database security.

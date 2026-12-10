@@ -8,7 +8,7 @@ shared/                      ported from the resume screener; never import the a
   ui_kit/                    Jinja components and the Table/Field/Badge/Action models
   ai_kit/                    LangGraph helpers (fan-out, isolated steps, outcomes, checkpointer), LLM gateway client
 application/app/
-  accounts/   Admin adds Staff; Staff sign in
+  accounts/   Admin adds Staff and gives the Management role; Staff sign in
   mailboxes/  Staff add mailboxes (secret sealed), connection test
   filters/    Staff choose which subjects and senders are read
   pipeline/   LangGraph graphs, run service, queued job, results pages
@@ -16,13 +16,17 @@ application/app/
   ledger/     who wrote to whom and when, from Inbox and Sent headers; no subjects or text. silence.py
               counts quiet clients and reply times for the Clients page
   loops/      what is waiting (escalations, questions, promises, opportunities), ranked by counting
+  insights/   what Management sees across mailboxes: for now, the audited view of one email
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   mailrules.py      client, direction, automated mail and quote rules, shared
+  scope.py          which mailboxes a page is about: own, or all visible to Management
+  insight.py        the one shape of a score, risk or recommendation, with its supporting quotes
+  evidence.py       finds the AI's quotes in an email so a page can highlight them
   wiring.py   hands mailbox and filter data to the pipeline
 ```
 
 Rules, enforced by `tests/test_independence.py`: the kits never import `app`; a feature package imports only
-itself, `mail_providers` and `auth`. `wiring.py` and `main.py` are where features meet.
+itself and the shared app modules the test lists (`mail_providers`, `auth`, `scope`, `evidence` and so on). `wiring.py` and `main.py` are where features meet.
 
 ## The pipeline
 
@@ -58,6 +62,9 @@ parent graph (one run of one mailbox)
 
 ## Security notes
 
+- Three kinds of sign-in: Admin, Staff, and Staff with the Management role. Only Management holds `use_insights`;
+  the Admin is refused it. Management reads across mailboxes except those their owner marked private, every
+  email opened is audited (ids only, no subject or text), and a private or unknown email is the same 404.
 - Mailbox passwords and the gateway key are sealed with AES-GCM bound to their record, and never rendered,
   logged or audited. Another Staff member's mailbox or result is a 404.
 - IMAP is opened read-only and nothing is marked as read. POP3 only retrieves; nothing is deleted from the server.
