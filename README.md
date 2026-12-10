@@ -155,6 +155,8 @@ sentiment (25), our replies within the target (15) and engagement against the cl
 commitments and resolution are not measured yet. A part without enough data is left out; under 15 messages or two parts
 there is no score. **Deteriorating** means the mean sentiment fell by 0.3 or more between two 28-day periods (3 emails
 in each) or two 14-day periods (2 in each). The Admin sets the reply target and thresholds on **Settings**.
+Management can give a client **its own reply target** on that client's page, which overrides the general one; Staff see
+it. Each change is written to the audit log. It is a setting, so deleting analyzed emails leaves it in place.
 Management also has **Client insights**: every client of the mailboxes that are not private, each email counted once,
 lowest score first. Each client page Management opens is written to the audit log.
 

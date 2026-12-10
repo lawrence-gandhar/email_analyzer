@@ -2,7 +2,8 @@
 
 A part without enough data is left out and the others rescaled; with too little there is no score at all."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from app.health.facts import ClientFacts
@@ -28,6 +29,10 @@ class Targets:
     reply_hours: int = 24
     healthy: int = 80
     attention: int = 60
+    own_hours: Mapping[str, int] = field(default_factory=dict)  # clients with a reply target of their own
+
+    def hours_for(self, client: str) -> int:
+        return self.own_hours.get(client, self.reply_hours)
 
 
 @dataclass(frozen=True)
@@ -90,7 +95,7 @@ def _engagement(messages: list, as_of: datetime) -> Dimension:
 
 def score(facts: ClientFacts, as_of: datetime, targets: Targets = Targets()) -> Health:
     messages = sorted((m for m in facts.messages if m.sent_at <= as_of), key=lambda m: m.sent_at)
-    dimensions = [_sentiment(facts, as_of), _responsiveness(messages, as_of, targets.reply_hours),
+    dimensions = [_sentiment(facts, as_of), _responsiveness(messages, as_of, targets.hours_for(facts.client)),
                   _dimension("commitment", None, NOT_MEASURED), _engagement(messages, as_of),
                   _dimension("resolution", None, NOT_MEASURED)]
     measured = [d for d in dimensions if d.value is not None]

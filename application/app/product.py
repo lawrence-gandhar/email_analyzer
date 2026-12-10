@@ -24,6 +24,7 @@ AUDIT_ACTIONS = {
     "insight.email_opened": "Opened an email behind an insight",
     "insight.client_viewed": "Viewed a client's page",
     "loop.assigned": "Named the owner of a waiting item",
+    "client.target_set": "Changed a client's reply target",
 }
 
 

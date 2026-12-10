@@ -160,6 +160,19 @@ class SettingsService:
                     tuple(normalise_services(self._value(rows, "services"))),
                     **{name: whole(name, self._value(rows, name)) or NUMBERS[name][0] for name in NUMBERS})
 
+    async def client_hours(self) -> dict[str, int]:
+        """The reply target of each client that has its own."""
+        return {row.client: row.reply_hours for row in await self._repository.client_targets()}
+
+    async def set_client_hours(self, actor: str, client: str, raw: str) -> None:
+        """An empty value puts the client back on the general target."""
+        raw = str(raw).strip()
+        hours = whole("reply_hours", raw) if raw else None
+        if raw and hours is None:
+            raise Rejected("invalid", {"reply_hours": NUMBERS["reply_hours"][3]})
+        await self._repository.put_client_target(client, hours, actor)
+        await self._audit.record(actor, "client.target_set", client, "success", {"hours": hours})
+
     async def draft(self) -> tuple[dict[str, str], bool]:
         """What the page shows: the key as a mask and its last four characters. Second item: key unreadable."""
         live = await self.live()

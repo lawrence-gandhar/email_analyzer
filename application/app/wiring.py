@@ -298,7 +298,7 @@ def health_service(sessions, settings_service) -> HealthService:
     """Client health, handed the reader, the Admin's targets and the ledger's own silence flags."""
     async def targets() -> Targets:
         live = await settings_service.live()
-        return Targets(live.reply_hours, live.healthy_at, live.attention_at)
+        return Targets(live.reply_hours, live.healthy_at, live.attention_at, await settings_service.client_hours())
 
     def silence(found: dict[str, ClientFacts], now: datetime) -> dict:
         messages = (Message(m.mailbox_id, m.thread_key, m.direction, name, m.sent_at)
