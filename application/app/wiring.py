@@ -30,6 +30,9 @@ from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
 from app.observations.models import Observation
 from app.observations.service import NOT_REAL, Noticed, ObservationService
+from app.opportunities.facts import Mention, Report as PipelineReport
+from app.opportunities.models import OpportunityDecision
+from app.opportunities.pipeline import Decision, Detail, Mail, Signal, build
 from app.pipeline.findings import signal_quotes
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.prompts.repository import PromptRepository
@@ -39,6 +42,11 @@ from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.runs.tracker import RunTracker
 from app.scope import once_per_email
+
+def _sales(item: dict) -> dict[str, str]:
+    """The model's suggestions about a possible sale; results made before they were asked for have none."""
+    return {name: item.get(name, "") for name in ("sale_type", "interest", "expected")}
+
 
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
@@ -113,7 +121,7 @@ class PipelineSources:
                 if one_way and kind != "promise":
                     continue
                 items.append(Found(kind, item["kind"] if escalation else "", client, thread, record["message_id"],
-                                   record["id"], item["note"], item["quote"], item["due"], moment))
+                                   record["id"], item["note"], item["quote"], item["due"], moment, **_sales(item)))
         await self._loops.record(row.uuid, items)
 
     async def _notice(self, row, records: list[dict]) -> None:
@@ -121,7 +129,7 @@ class PipelineSources:
             seen = [] if one_way else record["signals"]["observations"]
             await self._observations.record(row.uuid, record["message_id"], record["id"], [
                 Noticed(item["kind"], item["topic"], item["value"], item["note"], item["quote"], item["confidence"],
-                        item.get("unlisted", False), client, moment) for item in seen])
+                        item.get("unlisted", False), client, moment, **_sales(item)) for item in seen])
 
     async def _one_way(self, mailbox_id: str, client: str) -> bool:
         return one_way(*await self._mail.traffic(mailbox_id, client))
@@ -405,5 +413,56 @@ def delivery_report(sessions, settings_service):
             sorted(gaps, key=lambda g: GAP_ORDER.index(g.level)),
             [_item(r, "waiting") for r in sorted(loops, key=lambda r: _utc(r.opened_at)) if ownership_gap(r, now)],
             len(late_mail.unjudged))
+
+    return read
+
+
+SHOWS_A_SALE = ("service_interest", "expansion", "future_initiative", "renewal")
+DETAILS = ("budget", "timeline")
+
+
+def opportunity_reader(sessions, leak_days: Callable):
+    """The opportunities of a set of mailboxes, from their loops, observations and ledger, with each competitor
+    mention. Nothing crosses from one mailbox to another here: merging is the caller's choice."""
+    mail = MailMessage
+
+    async def read(mailbox_ids: list[str]) -> PipelineReport:
+        if not mailbox_ids:
+            return PipelineReport()
+        now = datetime.now(UTC)
+        async with sessions() as session:
+            messages = list(await session.scalars(select(mail).where(
+                mail.mailbox_id.in_(mailbox_ids), mail.sent_at >= now - HISTORY).order_by(mail.id)))
+            loops = list(await session.scalars(select(OpenLoop).where(
+                OpenLoop.mailbox_id.in_(mailbox_ids), OpenLoop.loop_kind == "opportunity",
+                OpenLoop.status != DISMISSED).order_by(OpenLoop.id)))
+            seen = list(await session.scalars(select(Observation).where(
+                Observation.mailbox_id.in_(mailbox_ids), Observation.verdict != NOT_REAL,
+                Observation.kind.in_((*SHOWS_A_SALE, *DETAILS, "competitor"))).order_by(Observation.id)))
+            decided = list(await session.scalars(select(OpportunityDecision).where(
+                OpportunityDecision.mailbox_id.in_(mailbox_ids)).order_by(OpportunityDecision.id)))
+        threads = {(m.mailbox_id, m.message_id): m.thread_key for m in messages}
+
+        def thread(row) -> str:
+            return threads.get((row.mailbox_id, row.message_id), row.message_id)
+
+        signals = [Signal(r.mailbox_id, r.client, "", "request", r.message_id, r.thread_key, r.result_id, r.quote,
+                          _utc(r.opened_at), r.sale_type, r.interest, r.expected) for r in loops]
+        signals += [Signal(r.mailbox_id, r.client, r.value if r.kind == "service_interest" else r.topic, r.kind,
+                           r.message_id, thread(r), r.result_id, r.quote, _utc(r.observed_at), r.sale_type,
+                           r.interest, r.expected) for r in seen if r.kind in SHOWS_A_SALE]
+        details = [Detail(r.mailbox_id, r.client, r.kind, r.value or r.quote, r.message_id, thread(r),
+                          _utc(r.observed_at), r.expected) for r in seen if r.kind in DETAILS]
+        found = build(signals, details,
+                      [Decision(d.mailbox_id, d.client, d.service, d.owner, d.sale_type, d.expected, d.stage, d.reason,
+                                _utc(d.closed_at) if d.closed_at else None, d.uuid) for d in decided],
+                      [Mail(m.mailbox_id, m.thread_key, m.direction, m.client, _utc(m.sent_at), m.carries_quote)
+                       for m in messages], await leak_days(), now)
+        competitors = [Mention(r.value or "Not named", r.topic, r.client, r.note, r.quote, r.result_id,
+                               _utc(r.observed_at)) for r in _one_of_each_observation(
+                           [row for row in seen if row.kind == "competitor"])]
+        quiet = {c.name for c in clients((Message(m.mailbox_id, m.thread_key, m.direction, m.client, m.sent_at)
+                                          for m in once_per_email(messages)), now) if c.gone_quiet}
+        return PipelineReport(found, competitors, quiet)
 
     return read
