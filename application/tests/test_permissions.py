@@ -1,0 +1,40 @@
+"""Which role reaches which page."""
+
+import pytest
+from service_kit.permissions import Actor
+
+from app.auth import STAFF_ALLOWED, RoleChecker
+from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME, STAFF_PASSWORD, get, post, sign_in
+
+ADMIN = Actor("admin", is_admin=True)
+STAFF = Actor("sam", staff=True, role="staff")
+MANAGEMENT = Actor("mia", staff=True, role="management")
+
+ADMIN_PAGES = ("/audit", "/staff", "/settings", "/system-prompts")
+OWN_WORK_PAGES = ("/mailboxes", "/results", "/loops", "/clients", "/prompts", "/notifications", "/notifications/count")
+SHARED_PAGES = ("/",)
+OPEN_PAGES = ("/login", "/health")
+
+
+@pytest.mark.parametrize("actor, allowed", [(ADMIN, False), (STAFF, False), (MANAGEMENT, True), (None, False)])
+def test_only_management_uses_insights(actor, allowed):
+    assert RoleChecker(STAFF_ALLOWED).allows(actor, "use_insights", "insights") is allowed
+
+
+def test_every_page_is_in_the_table(web):
+    pages = {route.path for route in web.app.routes
+             if "GET" in getattr(route, "methods", ()) and "{" not in route.path}
+    assert pages == set(ADMIN_PAGES + OWN_WORK_PAGES + SHARED_PAGES + OPEN_PAGES)
+
+
+@pytest.mark.parametrize("who", ["admin", "staff", "management"])
+def test_pages_by_role(web, who):
+    sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
+    if who != "admin":
+        post(web, "/staff", {"username": "sam", "display_name": "Sam", "password": STAFF_PASSWORD, "role": who})
+        web.post("/logout", data={"_csrf_token": web.cookies.get("app_csrftoken")}, follow_redirects=False)
+        sign_in(web, "sam", STAFF_PASSWORD)
+    refused = OWN_WORK_PAGES if who == "admin" else ADMIN_PAGES
+    allowed = SHARED_PAGES + (ADMIN_PAGES if who == "admin" else OWN_WORK_PAGES)
+    assert {path: get(web, path).status_code for path in allowed} == dict.fromkeys(allowed, 200)
+    assert {path: get(web, path).status_code for path in refused} == dict.fromkeys(refused, 403)

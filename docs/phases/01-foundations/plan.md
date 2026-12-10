@@ -22,7 +22,7 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
   Tests first: default role, Admin changes it, a changed role ends the old session (new `session_stamp`).
   Commit `feat: Management role`.
 
-- `[ ]` **4. Permissions and menu.** `use_insights` and a management-only set in `auth.py`; management navigation in
+- `[~]` **4. Permissions and menu.** `use_insights` and a management-only set in `auth.py`; management navigation in
   `product.py` and `service_kit/web.py`. Tests first: a table of role by route (200 or refused) covering every
   existing page. Commit `feat: only Management sees insights`.
 

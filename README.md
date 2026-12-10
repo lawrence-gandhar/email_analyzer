@@ -19,7 +19,7 @@ docker compose up --build
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
   AI gateway, concurrency, categories and token prices on **Settings**, and writes the **System prompts**.
 - **Management**: a Staff account the Admin gives the Management role (when adding it, or later on **Staff**). It
-  does everything Staff do. Changing a role signs the person out.
+  does everything Staff do, and alone holds the permission to see insights across mailboxes. Changing a role signs the person out.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
   **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
