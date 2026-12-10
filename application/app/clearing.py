@@ -1,5 +1,7 @@
 """Deleting analyzed emails: everything the application stored about them. The mailbox is never connected to.
 
+The mailbox's bookmarks go back to before what was deleted, so the next run reads those emails again.
+
 An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, roles of contacts no message names any more, decisions about opportunities and
 actions left with no evidence, with the saved run logs naming it and
 the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
@@ -14,6 +16,7 @@ from app.actions.models import Action
 from app.contacts.models import Contact
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
+from app.mailboxes.models import Mailbox
 from app.observations.models import Observation
 from app.opportunities.models import OpportunityDecision
 from app.pipeline.models import ClearedUsage, PipelineResult
@@ -71,7 +74,34 @@ class Clearing:
         await self._saved_runs(session, mailbox_id, rows, [r for r in stored if r.message_id not in ids],
                                None if wanted is None else ids)
         await self._checkpoints(session, mailbox_id)
+        await self._rewind(session, mailbox_id, rows, wanted is None)
         return ids
+
+    @staticmethod
+    async def _rewind(session: AsyncSession, mailbox_id: str, gone: list[PipelineResult], everything: bool) -> None:
+        """Put the mailbox's bookmark before the earliest deleted email, and have its ledger lines read again. What
+        is still stored is recognised and left alone. An email stored before its number was kept leaves only one way
+        back: starting the mailbox over, which reads its newest emails."""
+        box = await session.scalar(select(Mailbox).where(Mailbox.uuid == mailbox_id))
+        if box is None or not (gone or everything):
+            return
+        arrived = [row.uid for row in gone if row.direction == "in"]
+        if (everything and not arrived) or any(uid is None for uid in arrived):
+            box.last_uid = None
+        elif arrived and box.last_uid is not None:
+            box.last_uid = min(box.last_uid, min(arrived) - 1)
+        state = json.loads(box.ledger_state or "{}")
+        replies = [row.uid for row in gone if row.direction == "out" and row.uid is not None]
+        for folder, cursor in state.items():
+            if cursor.get("missing"):
+                continue
+            kept = {key: cursor[key] for key in ("validity", "people") if key in cursor}
+            if folder == "sent" and replies:  # as new again, so that they are checked for promises
+                before = min(cursor.get("high", 0), min(replies) - 1)
+                state[folder] = kept | {"low": before, "high": before}
+            elif folder == "inbox" or everything:
+                state[folder] = kept
+        box.ledger_state = json.dumps(state)
 
     @staticmethod
     async def _decisions(session: AsyncSession, mailbox_id: str, everything: bool) -> None:

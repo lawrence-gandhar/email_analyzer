@@ -50,6 +50,7 @@ class PipelineResult(Base):
     cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 8), nullable=True)  # at the price in force then
     reused_from: Mapped[str] = mapped_column(Text, default="")  # the result whose answers were copied
     created_at: Mapped[datetime] = created()
+    uid: Mapped[int | None] = mapped_column(Integer, nullable=True)  # its number on the mail server, to rewind to
 
 
 class ClearedUsage(Base):

@@ -217,3 +217,72 @@ def test_deleting_the_last_email_of_a_contact_removes_what_was_recorded_about_th
     sign_in(web, "alice", STAFF_PASSWORD)
     assert post(web, f"/results/{first}/delete", {}).status_code == 204
     assert sorted(row.address for row in all_of(web, Contact)) == ["copied@example.com", "stays@example.com"]
+
+
+def read_up_to(web, mailbox, last_uid=40, **uids):
+    """The mailbox as after a run: its bookmark and ledger cursors, with the number of each email in `uids`."""
+    cursor = {"validity": "7", "people": "done", "low": 1, "high": last_uid}
+    with db(web) as session:
+        box = session.scalar(select(Mailbox).where(Mailbox.uuid == mailbox))
+        box.last_uid, box.ledger_state = last_uid, json.dumps({"inbox": cursor, "sent": cursor})
+        for result, uid in uids.items():
+            session.scalar(select(PipelineResult).where(PipelineResult.uuid == result)).uid = uid
+        session.commit()
+
+
+def bookmarks(web, mailbox):
+    box = next(row for row in all_of(web, Mailbox) if row.uuid == mailbox)
+    return box.last_uid, json.loads(box.ledger_state)
+
+
+def test_deleted_emails_are_behind_the_bookmark_no_longer(web):
+    mailbox, first, second = two_emails(web)
+    read_up_to(web, mailbox, **{first: 12, second: 30})
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, f"/results/{second}/delete", {})
+    last_uid, ledger_state = bookmarks(web, mailbox)
+    assert last_uid == 29
+    assert ledger_state["inbox"] == {"validity": "7", "people": "done"}  # its lines are read again
+    assert ledger_state["sent"]["high"] == 40
+
+
+def test_clearing_all_reads_from_the_earliest_email_that_was_read(web):
+    mailbox, first, second = two_emails(web)
+    read_up_to(web, mailbox, **{first: 12, second: 30})
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/results/clear", {})
+    last_uid, ledger_state = bookmarks(web, mailbox)
+    assert last_uid == 11
+    assert ledger_state["sent"] == {"validity": "7", "people": "done"}
+
+
+def test_a_deleted_reply_is_checked_for_promises_again(web):
+    mailbox, first, second = two_emails(web)
+    with db(web) as session:
+        session.scalar(select(PipelineResult).where(PipelineResult.uuid == second)).direction = "out"
+        session.commit()
+    read_up_to(web, mailbox, **{second: 8})
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, f"/results/{second}/delete", {})
+    last_uid, ledger_state = bookmarks(web, mailbox)
+    assert last_uid == 40 and (ledger_state["sent"]["low"], ledger_state["sent"]["high"]) == (7, 7)
+
+
+def test_emails_read_before_their_numbers_were_kept_start_the_mailbox_over(web):
+    mailbox, first, _ = two_emails(web)
+    read_up_to(web, mailbox)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, f"/results/{first}/delete", {})
+    assert bookmarks(web, mailbox)[0] is None
+
+
+def test_clearing_with_nothing_stored_still_starts_the_mailbox_over(web):
+    mailbox, first, second = two_emails(web)
+    with db(web) as session:
+        for row in session.scalars(select(PipelineResult)):
+            session.delete(row)
+        session.commit()
+    read_up_to(web, mailbox)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/results/clear", {})
+    assert bookmarks(web, mailbox)[0] is None

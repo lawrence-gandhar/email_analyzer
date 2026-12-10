@@ -43,9 +43,14 @@ only reads mailboxes. For each deleted email these go: its analyses and their hi
 client ledger (so Clients figures change), our replies in a conversation left with no email, the saved run logs that
 name it, what is left in Redis, and the LangGraph batch progress of the mailbox. What it cost is kept in
 `cleared_usage` (model, tokens, money, date; no subject, sender, text or Message-ID), so Usage totals stay the same,
-though its sentiment and category leave the charts. Nothing marks the email as deleted: a normal run does not read it
-again, but changing the mailbox's server or a POP3 maildrop that shrank can bring it back. Deleting waits while a run
+though its sentiment and category leave the charts. Deleting waits while a run
 of that mailbox is going. Run notifications, which hold only counts, stay.
+
+**Deleted emails come back.** Deleting removes results, not the email: the mailbox goes back to just before the
+earliest one deleted, and its next run (a scheduled one too) fetches and analyzes it again, 50 emails a run, at the
+model's cost. Emails still stored are not analyzed twice. To keep an email out for good, change the filter rules or
+remove it from the mailbox. Results made before migration 0028 have no server number, so deleting one starts the mailbox
+over from its newest 50 emails. On POP3, messages removed from the server renumber the rest and can leave a few behind.
 
 **Open** on a Results row shows a summary of the email, the reason for its sentiment and category, and the whole email
 text with the passages the AI quoted as support highlighted (one colour for the sentiment, one for the category). A quote

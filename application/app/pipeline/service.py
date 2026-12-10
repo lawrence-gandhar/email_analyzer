@@ -454,7 +454,7 @@ class PipelineService:
             sender=record["sender"], received_at=record.get("date"), sentiment_label=sentiment.get("label", ""),
             sentiment_score=sentiment.get("score"), category=category.get("category", ""),
             confidence=category.get("confidence"), status=record["status"], failure_code=record["code"],
-            run_id=run_id or None, body=record.get("body", ""), quoted=record.get("quoted", ""),
+            run_id=run_id or None, uid=record.get("uid"), body=record.get("body", ""), quoted=record.get("quoted", ""),
             body_hash=record.get("body_hash", ""), summary=record.get("summary", ""),
             sentiment_reason=sentiment.get("reason", ""), sentiment_evidence=json.dumps(sentiment.get("evidence") or []),
             category_reason=category.get("reason", ""), category_evidence=json.dumps(category.get("evidence") or []),

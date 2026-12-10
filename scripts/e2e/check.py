@@ -109,6 +109,7 @@ def main() -> None:
         check_opportunities(admin, staff, f"m{suffix}")
         check_action_insights(admin, f"m{suffix}")
         check_people(admin, staff, f"m{suffix}")
+        check_refetch(staff, mailbox)
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -271,6 +272,23 @@ def check_people(admin: httpx.Client, staff: httpx.Client, lead_name: str) -> No
         assert "recorded in the audit log" in lead.get("/insights/team").text, "FAIL: no team insights"
     assert "Viewed the communication figures" in admin.get("/audit").text, "FAIL: the view was not audited"
     print("OK: a contact with a role set by hand, and communication figures for Staff and Management.")
+
+
+def check_refetch(staff: httpx.Client, mailbox: str) -> None:
+    """Deleted emails are read again at the next run: one of them, then all."""
+    invoice, threat = "Refund for invoice 17", "Cancelling our refund plan"
+    for path in (f"/results/{result_ids(staff, invoice)}/delete", "/results/clear"):
+        assert post(staff, path, {}).status_code in (200, 204), f"FAIL: {path} was refused"
+        assert invoice not in staff.get("/results").text, "FAIL: the result was not deleted"
+        assert post(staff, f"/mailboxes/{mailbox}/run", {}).status_code == 200
+        for _ in range(60):
+            page = staff.get("/results").text
+            if invoice in page and threat in page:
+                break
+            time.sleep(2)
+        else:
+            sys.exit(f"FAIL: deleted emails did not come back after {path}")
+    print("OK: deleted and cleared emails are fetched again.")
 
 
 if __name__ == "__main__":
