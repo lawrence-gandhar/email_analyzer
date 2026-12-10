@@ -100,10 +100,14 @@ def table(rows: list[Mailbox]) -> Table:
     for row in rows:
         toggle = Action("Disable" if row.is_active else "Enable", "la-toggle-on" if row.is_active else "la-toggle-off",
                         post=f"{PATH}/{row.uuid}/{'disable' if row.is_active else 'enable'}", target="body")
+        private = Action("Make visible" if row.private else "Make private",
+                         "la-eye" if row.private else "la-eye-slash",
+                         post=f"{PATH}/{row.uuid}/{'visible' if row.private else 'private'}", target="body")
         out.append({
             "name": Stacked(row.name, f"{row.provider_kind.upper()} · {row.host}:{row.port}"),
             "username": row.username,
             "status": Badge("Active", "success") if row.is_active else Badge("Disabled", "danger"),
+            "seen": Badge("Private", "warning") if row.private else Badge("Management", "neutral"),
             "check": last_check(row),
             "actions": Actions([Action("Edit", "la-edit", get=f"{PATH}/{row.uuid}"),
                                 Action("Rules", "la-filter", href=f"{PATH}/{row.uuid}/filters"),
@@ -111,8 +115,9 @@ def table(rows: list[Mailbox]) -> Table:
                                   if row.last_run_id else []),
                                 run_action(row),
                                 Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test", target="body"),
-                                toggle])})
+                                private, toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
+                               Column("seen", "Seen by"),
                                Column("check", "Last check"), Column("actions", "")], out,
                  "No mailboxes yet. Use Add a mailbox to connect your first one.")
 
@@ -188,4 +193,16 @@ class MailboxController(Controller):
     async def enable(self, request: Request, mailbox_id: str) -> Response:
         await owned(request, mailbox_id)
         await service(request).set_active(await current_actor(request), mailbox_id, True)
+        return redirect(PATH)
+
+    @post("/{mailbox_id:str}/private", status_code=200)
+    async def make_private(self, request: Request, mailbox_id: str) -> Response:
+        await owned(request, mailbox_id)
+        await service(request).set_private(await current_actor(request), mailbox_id, True)
+        return redirect(PATH)
+
+    @post("/{mailbox_id:str}/visible", status_code=200)
+    async def make_visible(self, request: Request, mailbox_id: str) -> Response:
+        await owned(request, mailbox_id)
+        await service(request).set_private(await current_actor(request), mailbox_id, False)
         return redirect(PATH)

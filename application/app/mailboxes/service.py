@@ -39,6 +39,20 @@ class MailboxService:
     async def list_for_staff(self, actor: Actor) -> list[Mailbox]:
         return await self._repository.all_owned(_staff(actor))
 
+    async def list_visible(self, actor: Actor) -> list[Mailbox]:
+        """For reading across mailboxes: their own, and for Management everyone's that is not private."""
+        own = await self.list_for_staff(actor)
+        if actor.role != "management":
+            return own
+        return own + await self._repository.others_not_private(_staff(actor))
+
+    async def set_private(self, actor: Actor, mailbox_id: str, private: bool) -> None:
+        """Only the owner: anyone else gets the same LookupError as for a mailbox that does not exist."""
+        row = await self.get_for_staff(actor, mailbox_id)
+        await self._repository.change(Mailbox, mailbox_id, private=private)
+        await self._audit.record(actor.name, "mailbox.made_private" if private else "mailbox.made_visible",
+                                 row.name, "success")
+
     async def get_for_staff(self, actor: Actor, mailbox_id: str) -> Mailbox:
         row = await self._repository.owned(_staff(actor), mailbox_id)
         if row is None:

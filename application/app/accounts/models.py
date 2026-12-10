@@ -7,6 +7,10 @@ from service_kit.db import Base
 from sqlalchemy import Boolean, DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+STAFF_ROLE = "staff"
+MANAGEMENT_ROLE = "management"  # Staff who also see insights across mailboxes
+ROLES = (STAFF_ROLE, MANAGEMENT_ROLE)
+
 
 class Staff(Base):
     __tablename__ = "staff"
@@ -17,6 +21,7 @@ class Staff(Base):
     display_name: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    # A session holds this stamp. It changes whenever the account is switched on or off, so an old session never revives.
+    role: Mapped[str] = mapped_column(Text, default=STAFF_ROLE, server_default=STAFF_ROLE)
+    # A session holds this stamp. It changes whenever the account is switched on or off or its role changes, so an old session never revives.
     session_stamp: Mapped[str] = mapped_column(Text, default=new_id)
     created_at: Mapped[datetime] = created()

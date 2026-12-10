@@ -6,8 +6,10 @@ from datetime import UTC, datetime
 from sqlalchemy import literal, select
 
 from app.analytics.service import UsageRow
+from app.evidence import quotes
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
+from app.insights.controller import OpenedEmail
 from app.ledger.models import MailMessage
 from app.ledger.repository import LedgerRepository
 from app.ledger.service import LedgerService
@@ -18,6 +20,7 @@ from app.mailboxes.service import MailboxService
 from app.mailrules import address_of, client_of, is_automated, our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
+from app.pipeline.findings import signal_quotes
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.prompts.repository import PromptRepository
 from app.prompts.service import in_force
@@ -151,6 +154,25 @@ def notifier(notifications: NotificationRepository):
     async def notify(username: str, title: str, body: str, tone: str) -> None:
         await notifications.add(Notification(owner_username=username, title=title, body=body, tone=tone))
     return notify
+
+
+def evidence_reader(sessions):
+    """The email behind an insight, only when it is in one of the mailboxes the caller may see."""
+    result, mailbox = PipelineResult, Mailbox
+
+    async def read(result_id: str, mailbox_ids: list[str]) -> OpenedEmail | None:
+        query = select(result, mailbox.name, mailbox.owner_username).join(
+            mailbox, mailbox.uuid == result.mailbox_id).where(result.uuid == result_id,
+                                                              result.mailbox_id.in_(mailbox_ids))
+        async with sessions() as session:
+            found = (await session.execute(query)).first()
+        if found is None:
+            return None
+        row, name, owner = found
+        return OpenedEmail(row.mailbox_id, name, owner, row.subject, row.sender, row.received_at, row.body,
+                           quotes(row.sentiment_evidence), quotes(row.category_evidence), signal_quotes(row))
+
+    return read
 
 
 def usage_reader(sessions):

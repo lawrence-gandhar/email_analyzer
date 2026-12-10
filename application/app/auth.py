@@ -4,9 +4,13 @@ from service_kit.auth.service import Authenticator, EnvAdminAuthenticator
 from litestar import Request
 from service_kit.permissions import Actor
 
+from app.accounts.models import MANAGEMENT_ROLE
+
 STAFF_ALLOWED = frozenset({"view_dashboard", "use_mailboxes", "use_results", "use_prompts", "use_loops"})
 # Staff's own work: the Admin has no mailboxes or results of their own, so is refused too.
 STAFF_ONLY = frozenset({"use_mailboxes", "use_results", "use_prompts", "use_loops"})
+# Reading across mailboxes: Staff with the Management role, and nobody else, the Admin included.
+MANAGEMENT_ONLY = frozenset({"use_insights"})
 
 
 class StaffAdminAuthenticator:
@@ -35,6 +39,8 @@ class RoleChecker:
     def allows(self, actor: Actor | None, permission: str, target: str) -> bool:
         if actor is None:
             return False
+        if permission in MANAGEMENT_ONLY:
+            return actor.staff and not actor.is_admin and actor.role == MANAGEMENT_ROLE
         if permission in self._staff_only:
             return actor.staff and not actor.is_admin
         return actor.is_admin or (actor.staff and permission in self._staff_allowed)

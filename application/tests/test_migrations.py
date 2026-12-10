@@ -88,3 +88,20 @@ def test_result_versions_keep_old_rows_and_come_and_go(tmp_path, monkeypatch):
     with engine.connect() as connection:
         assert connection.execute(text("SELECT uuid FROM pipeline_result")).scalars().all() == ["new"]
     assert "cost" not in {c["name"] for c in inspect(create_engine(url)).get_columns("pipeline_result")}
+
+
+def test_existing_staff_get_the_staff_role(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path}/roles.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(APPLICATION / "alembic.ini"))
+    command.upgrade(config, "0016")
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO staff (uuid, username, display_name, password_hash, is_active, session_stamp, created_at) "
+            "VALUES ('u', 'sam', 'Sam', 'h', 1, 's', '2026-01-01')"))
+    command.upgrade(config, "0017")
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT role FROM staff")).scalar_one() == "staff"
+    command.downgrade(config, "0016")
+    assert "role" not in {c["name"] for c in inspect(create_engine(url)).get_columns("staff")}

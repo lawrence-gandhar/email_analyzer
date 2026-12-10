@@ -1,10 +1,20 @@
 """Where in an email the AI's quotes are, so the page can highlight what supports its answers."""
 
+import json
 import re
 
 from ui_kit import EmailSegment, HighlightedEmail
 
 _SPACE = re.compile(r"\s+")
+
+
+def quotes(text: str) -> list[str]:
+    """The stored quotes. A damaged value gives none rather than failing the page."""
+    try:
+        found = json.loads(text or "[]")
+    except ValueError:
+        return []
+    return [quote for quote in found if isinstance(quote, str)] if isinstance(found, list) else []
 
 
 def _squeezed(text: str) -> tuple[str, list[int]]:

@@ -1,0 +1,15 @@
+# 07 People and relationships: plan
+
+Branch `feature/relationships`.
+
+## To do
+- `[ ]` **0. Ask the open questions** (question 1 blocks everything below).
+- `[ ]` **1. Contact on the ledger:** migration, `ledger/service.py` records it, old rows stay empty. Tests: existing
+  ledger and silence tests unchanged.
+- `[ ]` **2. Contacts and roles:** package, table, deletion, edit form.
+- `[ ]` **3. Stakeholder silence and dependency risk** (pure). Tests: your single-employee example.
+- `[ ]` **4. Teams** on Staff.
+- `[ ]` **5. Communication metrics** including proactive and reactive. Tests per metric. Commit `feat: team metrics`.
+- `[ ]` **6. Relationship views** on the client page and a metrics page.
+- `[ ]` **7. Add dependency risk to the risk flags** (phase 06).
+- `[ ]` **8. Docs** and end-to-end check.

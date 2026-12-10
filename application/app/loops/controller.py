@@ -16,6 +16,7 @@ from app.auth import current_actor
 from app.loops.models import LOOP_KINDS, OpenLoop
 from app.loops.service import Entry, LoopService
 from app.promptspec import ESCALATIONS
+from app.scope import own_mailboxes
 
 PATH = "/loops"
 KINDS = {"escalation": ("Escalation", "danger"), "question": ("Question", "warning"),
@@ -83,7 +84,7 @@ def closed_table(loops: list[OpenLoop], names: dict[str, str]) -> Table:
 
 
 async def my_mailboxes(request: Request) -> dict[str, str]:
-    mailboxes = await request.app.state.mailbox_service.list_for_staff(await current_actor(request))
+    mailboxes = await own_mailboxes(request)
     return {m.uuid: m.name for m in mailboxes}
 
 

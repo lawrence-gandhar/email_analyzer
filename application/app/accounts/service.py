@@ -9,7 +9,7 @@ from service_kit.audit.service import AuditService
 from service_kit.columns import new_id
 from service_kit.permissions import Actor
 
-from app.accounts.models import Staff
+from app.accounts.models import ROLES, STAFF_ROLE, Staff
 from app.accounts.passwords import hash_password
 from app.accounts.repository import StaffRepository
 
@@ -36,7 +36,7 @@ class StaffService:
         return await self._repository.all_staff()
 
     async def add(self, actor: Actor, username: str, display_name: str, password: str,
-                  reserved: Collection[str] = ()) -> Staff:
+                  reserved: Collection[str] = (), role: str = STAFF_ROLE) -> Staff:
         self._admin_only(actor)
         name, shown = normalise_username(username), display_name.strip()
         errors: dict[str, str] = {}
@@ -48,12 +48,14 @@ class StaffService:
             errors["display_name"] = "Enter a name of up to 100 characters."
         if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
             errors["password"] = f"Use {MIN_PASSWORD} to {MAX_PASSWORD} characters."
+        if role not in ROLES:
+            errors["role"] = "Choose Staff or Management."
         if errors:
             await self._audit.record(actor.name, "staff.added", name or "?", "refused", {"fields": sorted(errors)})
             raise Rejected("invalid", errors)
-        row = Staff(username=name, display_name=shown, password_hash=await asyncio.to_thread(hash_password, password))
+        row = Staff(username=name, display_name=shown, role=role, password_hash=await asyncio.to_thread(hash_password, password))
         await self._repository.add(row)
-        await self._audit.record(actor.name, "staff.added", name, "success")
+        await self._audit.record(actor.name, "staff.added", name, "success", {"role": role})
         return row
 
     async def set_active(self, actor: Actor, staff_id: str, active: bool) -> None:
@@ -63,3 +65,14 @@ class StaffService:
             raise LookupError(staff_id)
         await self._repository.change(Staff, staff_id, is_active=active, session_stamp=new_id())
         await self._audit.record(actor.name, "staff.enabled" if active else "staff.disabled", row.username, "success")
+
+    async def set_role(self, actor: Actor, staff_id: str, role: str) -> None:
+        """A new stamp ends the person's sessions, so what they may see changes at their next sign-in."""
+        self._admin_only(actor)
+        if role not in ROLES:
+            raise Rejected("invalid", {"role": "Choose Staff or Management."})
+        row = await self._repository.get_staff(staff_id)
+        if row is None:
+            raise LookupError(staff_id)
+        await self._repository.change(Staff, staff_id, role=role, session_stamp=new_id())
+        await self._audit.record(actor.name, "staff.role_changed", row.username, "success", {"role": role})

@@ -8,16 +8,20 @@ AUDIT_ACTIONS = {
     "staff.added": "Added a Staff account",
     "staff.enabled": "Enabled a Staff account",
     "staff.disabled": "Disabled a Staff account",
+    "staff.role_changed": "Changed a Staff role",
     "mailbox.added": "Added a mailbox",
     "mailbox.updated": "Changed a mailbox",
     "mailbox.enabled": "Enabled a mailbox",
     "mailbox.disabled": "Disabled a mailbox",
+    "mailbox.made_private": "Made a mailbox private",
+    "mailbox.made_visible": "Made a mailbox visible to Management",
     "filter.added": "Added a filter rule",
     "filter.toggled": "Switched a filter rule",
     "filter.removed": "Removed a filter rule",
     "settings.saved": "Changed the settings",
     "prompt.saved": "Saved a prompt",
     "prompt.reset": "Went back to the system prompt",
+    "insight.email_opened": "Opened an email behind an insight",
 }
 
 

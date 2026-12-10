@@ -11,15 +11,15 @@ from service_kit.paging import paged
 from service_kit.web import app_page, when
 from ui_kit import Badge, Badges, Column, Stacked, Table
 
-from app.auth import current_actor
 from app.ledger.service import HISTORY
 from app.ledger.silence import Client, clients
+from app.scope import own_mailboxes
 
 PATH = "/clients"
 
 
 async def my_clients(request: Request) -> list[Client]:
-    mailboxes = await request.app.state.mailbox_service.list_for_staff(await current_actor(request))
+    mailboxes = await own_mailboxes(request)
     now = datetime.now(UTC)
     tracked = [m.uuid for m in mailboxes if m.track_loops]
     return clients(await request.app.state.ledger_repository.history(tracked, now - HISTORY), now)
