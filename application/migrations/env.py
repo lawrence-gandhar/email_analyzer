@@ -6,6 +6,7 @@ from app.accounts import models as account_models  # noqa: F401
 from app.filters import models as filter_models  # noqa: F401
 from app.mailboxes import models as mailbox_models  # noqa: F401
 from app.notifications import models as notification_models  # noqa: F401
+from app.prompts import models as prompt_models  # noqa: F401
 from app.runs import models as run_models  # noqa: F401
 
 run_migrations(Base.metadata)

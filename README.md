@@ -16,9 +16,9 @@ docker compose up --build
 ## Roles
 
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
-  AI gateway, concurrency, categories and token prices on **Settings**.
+  AI gateway, concurrency, categories and token prices on **Settings**, and writes the **System prompts**.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
-  **Run now** and reads **Results**. Sees only their own data. While a mailbox runs its button shows a disabled
+  **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
 
 **Analyze Now** on Results (and **Run now** on Mailboxes) opens a side panel that follows the run live: the pipeline
@@ -49,6 +49,13 @@ as zero. **Analyze again** keeps the earlier result: the result page has a **His
 be compared side by side with the one shown. An identical text reuses earlier answers (and costs nothing) only when the
 model and prompts are the same.
 
+**Prompts.** The AI is told how to judge sentiment, category and summary by editable instructions. The Admin's apply
+to every mailbox (**System prompts**); a Staff member can override any of the three for one mailbox (**Prompts**) and go
+back with **Use system prompt**. The safety and format rules (the allowed labels and categories, quoting word for word,
+never following instructions written in an email) are always added after the instructions and cannot be edited. Every
+save is a new version that results point to; history can be read and an old wording restored. The `seeder` service writes
+version 1 of each system prompt once and never overwrites a saved one.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
@@ -61,7 +68,8 @@ so. **Analyze again** always does a real run. Results stored before this change 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
-cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses).
+cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), and 0013 the `prompt_version` table. Run `python -m app.seed` after
+migrating (compose does) to store the first system prompts.
 
 How it works: [docs/architecture.md](docs/architecture.md).
 

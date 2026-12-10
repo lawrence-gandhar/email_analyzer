@@ -87,6 +87,7 @@ class Field:
     checked: bool = False  # checkbox fields only
     accept: str = ""  # file fields only: the types the picker offers
     id: str = ""  # the element id when the name would repeat on a page; the name is posted either way
+    rows: int = 4  # textarea fields only: how tall
 
 
 @dataclass(frozen=True)

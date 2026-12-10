@@ -39,6 +39,9 @@ from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.pipeline.repository import ResultRepository
 from app.product import build_product
+from app.prompts.controller import PromptController, SystemPromptController
+from app.prompts.repository import PromptRepository
+from app.prompts.service import PromptService
 from app.settings.controller import SettingsController
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
@@ -80,6 +83,8 @@ def create_app(
         # The filters package never imports mailboxes: it is handed the ownership check.
         "filter_service": FilterService(FilterRepository(resources.sessions), resources.audit,
                                         mailboxes.get_for_staff),
+        "prompt_service": PromptService(PromptRepository(resources.sessions), resources.audit,
+                                        mailboxes.get_for_staff),
     }
     return create_web_app(
         settings, resources, build_product(),
@@ -87,7 +92,8 @@ def create_app(
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
-        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController],
+        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
+                  SystemPromptController, PromptController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

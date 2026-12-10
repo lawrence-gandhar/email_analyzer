@@ -21,7 +21,7 @@
     {% for value, label in field.options %}<option value="{{ value }}"{% if value == field.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
   {% elif field.type == "textarea" %}
-  <textarea class="form-control{{ invalid }}" id="{{ fid }}" name="{{ field.name }}" rows="4" placeholder="{{ field.placeholder }}" spellcheck="false">{{ field.value }}</textarea>
+  <textarea class="form-control{{ invalid }}" id="{{ fid }}" name="{{ field.name }}" rows="{{ field.rows }}" placeholder="{{ field.placeholder }}" spellcheck="false">{{ field.value }}</textarea>
   {% elif field.type != "checkbox" %}
   <input class="form-control{{ invalid }}" id="{{ fid }}" name="{{ field.name }}" type="{{ field.type }}"
          autocomplete="{{ field.autocomplete }}" placeholder="{{ field.placeholder }}"

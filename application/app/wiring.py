@@ -9,15 +9,18 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
-from app.promptspec import Prompt, built_in
+from app.prompts.repository import PromptRepository
+from app.prompts.service import in_force
+from app.promptspec import Prompt
 from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.runs.tracker import RunTracker
 
 
 class PipelineSources:
-    def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository) -> None:
-        self._mailboxes, self._service, self._filters = mailboxes, service, filters
+    def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
+                 prompts: PromptRepository) -> None:
+        self._mailboxes, self._service, self._filters, self._prompts = mailboxes, service, filters, prompts
 
     async def get(self, mailbox_id: str):
         return await self._mailboxes.get(Mailbox, mailbox_id)
@@ -35,7 +38,7 @@ class PipelineSources:
         return await self._mailboxes.find(Mailbox, Mailbox.is_active.is_(True))
 
     async def prompts(self, mailbox_id: str) -> dict[str, Prompt]:
-        return built_in()
+        return await in_force(self._prompts, mailbox_id)
 
     def matches(self, email, rules) -> bool:
         return matches(email, rules)

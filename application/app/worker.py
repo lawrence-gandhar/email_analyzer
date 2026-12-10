@@ -22,6 +22,7 @@ from app.notifications.repository import NotificationRepository
 from app.pipeline import jobs
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
+from app.prompts.repository import PromptRepository
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
 from app.wiring import PipelineSources, notifier, pipeline_categories, run_tracker, settings_defaults
@@ -44,7 +45,8 @@ async def _service() -> AsyncIterator[PipelineService]:
         mailboxes = MailboxRepository(resources.sessions)
         mailbox_service = MailboxService(mailboxes, cipher, resources.audit, resolve=system_resolver,
                                          allowed_hosts=settings.allowed_mail_host_list)
-        sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions))
+        sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions),
+                                  PromptRepository(resources.sessions))
         # Read once at the start of the job: a change on the Settings page applies to the next run.
         live = await SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
                                      settings_defaults(settings)).live()

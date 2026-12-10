@@ -1,0 +1,17 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header("Prompts", "Your own instructions for a mailbox replace the system prompt there. Changes apply to the next run.") }}
+{% call page_stack() %}
+  {% if chosen %}
+  <ul class="nav nav-pills">
+    {% for box in mailboxes %}<li class="nav-item"><a class="nav-link{% if box.uuid == chosen.uuid %} active{% endif %}" href="/prompts?mailbox={{ box.uuid }}">{{ box.name }}</a></li>{% endfor %}
+  </ul>
+  {% include "prompt_cards.html" %}
+  {% else %}
+  {% call card("No mailbox yet") %}<p class="p-3 mb-0">Add a mailbox first; each mailbox can have its own prompts. <a href="/mailboxes">Go to Mailboxes</a>.</p>{% endcall %}
+  {% endif %}
+{% endcall %}
+{% endblock %}
