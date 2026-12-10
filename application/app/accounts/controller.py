@@ -44,9 +44,10 @@ class StaffController(Controller):
         for staff in await service(request).list(admin(request)):
             action = Action("Disable" if staff.is_active else "Enable", "la-user-slash" if staff.is_active else "la-user-check",
                             post=f"{PATH}/{staff.uuid}/{'disable' if staff.is_active else 'enable'}", target="body")
+            usage = Action("Usage", "la-chart-bar", href=f"{PATH}/{staff.uuid}/usage")
             rows.append({"username": staff.username, "name": staff.display_name,
                          "status": Badge("Active", "success") if staff.is_active else Badge("Disabled", "danger"),
-                         "actions": Actions([action])})
+                         "actions": Actions([usage, action])})
         table = Table("staff", [Column("username", "Username"), Column("name", "Name"), Column("status", "Status"),
                                 Column("actions", "")], rows, "No Staff yet. Use Add Staff to create the first one.")
         return app_page(request, "staff.html", PATH, title="Staff", staff_table=table, fields=form_fields())

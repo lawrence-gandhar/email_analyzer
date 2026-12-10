@@ -65,27 +65,26 @@ class _Analysis:
 
     def provenance(self, record: dict) -> dict:
         """The columns that say how this result came to be and what it cost."""
-        source = record.get("source")
-        if source:  # copied from an earlier result: its prompts and model, and nothing spent
-            made = json.loads(source["prompts"] or "{}")
-            for task in made.get("tasks", {}).values():
-                task["input_tokens"] = task["output_tokens"] = 0
-            return {"model": self.model, "model_version": source["model_version"], "prompts": json.dumps(made),
-                    "analysis_key": self.key, "input_tokens": 0, "output_tokens": 0, "cost": Decimal(0),
-                    "reused_from": source["id"]}
+        source = record.get("source")  # set when the answers were copied from an earlier result
         used, hashes, tasks = record.get("usage") or {}, self.hashes, {}
         for task in TASKS:
-            spent = used.get(task)
+            # A copy cost nothing; it names the versions in force now, whose wording is the source's.
+            spent = {"unreported": 0, "input_tokens": 0, "output_tokens": 0} if source else used.get(task)
             known = spent is not None and not spent["unreported"]
             tasks[task] = {"version_id": self.prompts[task].version_id, "label": self.prompts[task].label,
                            "hash": hashes[task], "rules": RULES_VERSION,
                            "input_tokens": spent["input_tokens"] if known else None,
                            "output_tokens": spent["output_tokens"] if known else None}
+        made = json.dumps({"categories": self.categories, "tasks": tasks})
+        if source:
+            return {"model": self.model, "model_version": source["model_version"], "prompts": made,
+                    "analysis_key": self.key, "input_tokens": 0, "output_tokens": 0, "cost": Decimal(0),
+                    "reused_from": source["id"]}
         complete = bool(used) and not any(spent["unreported"] for spent in used.values())
         sent = sum(spent["input_tokens"] for spent in used.values()) if complete else None
         answered = sum(spent["output_tokens"] for spent in used.values()) if complete else None
         return {"model": self.model, "model_version": next((s["model"] for s in used.values() if s["model"]), ""),
-                "prompts": json.dumps({"categories": self.categories, "tasks": tasks}), "analysis_key": self.key,
+                "prompts": made, "analysis_key": self.key,
                 "input_tokens": sent, "output_tokens": answered, "cost": cost_of(sent, answered, *self.prices),
                 "reused_from": ""}
 
@@ -302,7 +301,7 @@ class PipelineService:
                 "category": {"category": row.category, "confidence": row.confidence, "reason": row.category_reason,
                              "evidence": json.loads(row.category_evidence or "[]")},
                 "summary": row.summary,
-                "source": {"id": row.uuid, "prompts": row.prompts, "model_version": row.model_version}}
+                "source": {"id": row.uuid, "model_version": row.model_version}}
 
     @staticmethod
     def _row(mailbox_id: str, record: dict, run_id: str = "") -> PipelineResult:

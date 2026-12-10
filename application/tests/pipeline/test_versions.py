@@ -84,6 +84,14 @@ def test_the_same_text_is_reused_free_only_with_the_same_model_and_prompts(sessi
     assert (copy.input_tokens, copy.output_tokens, copy.cost) == (0, 0, 0)
     assert json.loads(copy.prompts)["tasks"]["summary"]["input_tokens"] == 0
 
+    # The same wording saved again as a newer version: reused, and the new version is the one named.
+    sources.prompt_set = built_in() | {"summary": Prompt("summary", built_in()["summary"].instructions, "v-3",
+                                                         "System v3")}
+    again(sessions, sources, [chain_mail(5, "Refund me.")], llm=llm)
+    assert llm.count() == 3
+    assert json.loads(stored(sessions)[-1].prompts)["tasks"]["summary"]["label"] == "System v3"
+    sources.prompt_set = built_in()
+
     again(sessions, sources, [chain_mail(3, "Refund me.")], llm=llm, model="model-b")
     assert llm.count() == 6
     sources.prompt_set = built_in() | {"category": Prompt("category", "Judge differently.", "v-2", "Mailbox v1")}

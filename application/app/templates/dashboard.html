@@ -3,10 +3,16 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
+{% from "bar_list/bar_list.html" import bar_list %}
 {% block content %}
 {{ page_header("Dashboard", "Welcome, " ~ actor_name ~ ".") }}
 {% if services %}
 {% call page_stack() %}
+  {% include "usage_overview.html" %}
+  {% call card("Spend by Staff") %}{{ table(staff_table) }}{% endcall %}
+  {% call card("By model") %}{{ table(model_table) }}{% endcall %}
+  {% call card("Sentiment of processed emails") %}{{ bar_list(sentiment_bars, "No finished results in this period.") }}{% endcall %}
+  {% call card("Categories of processed emails") %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
   {% call card("Services") %}{{ table(services) }}{% endcall %}
   {% call card("Recent activity", "View audit log", "/audit") %}{{ table(activity) }}{% endcall %}
 {% endcall %}

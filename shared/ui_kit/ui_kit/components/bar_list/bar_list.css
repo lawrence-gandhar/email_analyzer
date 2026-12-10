@@ -8,3 +8,12 @@
 .ui-bar-list__bar::-moz-progress-bar { background: var(--ui-accent); border-radius: var(--ui-radius); }
 .ui-bar-list__value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ui-bar-list__empty { margin: 0; padding: 1rem 1.25rem; color: var(--ui-muted); }
+.ui-bar-list__bar--success { color: var(--ui-success); }
+.ui-bar-list__bar--success::-webkit-progress-value { background: var(--ui-success); }
+.ui-bar-list__bar--success::-moz-progress-bar { background: var(--ui-success); }
+.ui-bar-list__bar--neutral { color: var(--ui-muted); }
+.ui-bar-list__bar--neutral::-webkit-progress-value { background: var(--ui-muted); }
+.ui-bar-list__bar--neutral::-moz-progress-bar { background: var(--ui-muted); }
+.ui-bar-list__bar--danger { color: var(--ui-danger); }
+.ui-bar-list__bar--danger::-webkit-progress-value { background: var(--ui-danger); }
+.ui-bar-list__bar--danger::-moz-progress-bar { background: var(--ui-danger); }

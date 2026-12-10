@@ -9,6 +9,7 @@ import smtplib
 import sys
 import time
 from email.message import EmailMessage
+from email.utils import make_msgid
 from pathlib import Path
 
 import httpx
@@ -28,6 +29,7 @@ def env(name: str) -> str:
 def send(subject: str, body: str) -> None:
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = "bob@customer.test", "reader@example.com", subject
+    message["Message-ID"] = make_msgid()  # without one an email cannot be fetched again by Analyze again
     message.set_content(body)
     with smtplib.SMTP("127.0.0.1", 3025) as smtp:
         smtp.send_message(message)
@@ -77,6 +79,47 @@ def main() -> None:
         assert "Newsletter" not in page, "FAIL: a non-matching email was read"
         assert "billing" in page and "negative" in page and "Failed" in page, "FAIL: badges missing"
         print("OK: 2 matching emails read (1 analyzed, 1 failed), 1 skipped by the rule.")
+        check_versions_and_usage(admin, staff, mailbox, name)
+
+
+def result_ids(staff: httpx.Client, subject: str) -> str:
+    """The id of the listed (current) result with this subject."""
+    rows = staff.get("/results").text.split("<tr>")
+    return next(re.search(r"/results/([0-9a-f]{32})", row).group(1) for row in rows if subject in row)
+
+
+def check_versions_and_usage(admin: httpx.Client, staff: httpx.Client, mailbox: str, name: str) -> None:
+    assert "System v1" in admin.get("/system-prompts").text, "FAIL: the system prompts were not seeded"
+    reply = post(admin, "/settings", {"llm_url": "http://stub-gateway:8080/v1/chat/completions", "llm_key": "",
+                                      "llm_model": "stub", "max_concurrency": "2",
+                                      "categories": "support,sales,billing,spam,other",
+                                      "price_input": "2", "price_output": "10"})
+    assert reply.status_code in (200, 204), "FAIL: prices were not saved"
+    subject = "Refund for invoice 17"
+    first = result_ids(staff, subject)
+    page = staff.get(f"/results/{first}").text
+    assert "stub-0601" in page and "300 in, 60 out" in page, "FAIL: model or tokens missing"
+
+    reply = post(staff, f"/prompts/{mailbox}/summary", {"instructions": "Summarize in one sentence."})
+    assert reply.status_code in (200, 204), "FAIL: the mailbox prompt was not saved"
+    assert post(staff, f"/results/{first}/reanalyze", {}).status_code == 200
+    for _ in range(60):
+        second = result_ids(staff, subject)
+        if second != first:
+            break
+        time.sleep(2)
+    else:
+        sys.exit("FAIL: the email was not analyzed again")
+    page = staff.get(f"/results/{second}").text
+    assert "Mailbox v1" in page and "History" in page and "$0.0012" in page, "FAIL: prompt version or cost missing"
+    compared = staff.get(f"/results/{first}/compare", params={"with": second}).text
+    assert "System v1" in compared and "Mailbox v1" in compared and "Differs" in compared, "FAIL: no comparison"
+
+    usage = re.search(rf"<td>E2E</td>.*?(/staff/[0-9a-f]{{32}}/usage)", admin.get("/").text, re.S)
+    assert usage, "FAIL: no usage link on the dashboard"
+    assert "Total spend" in admin.get("/").text and "Total spend" in admin.get(usage.group(1)).text
+    assert staff.get(usage.group(1)).status_code == 403, "FAIL: Staff can open the usage page"
+    print("OK: versions, history, comparison, mailbox prompt, prices and usage pages.")
 
 
 if __name__ == "__main__":

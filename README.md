@@ -28,7 +28,7 @@ box says how many paragraphs there are and each step shows how many are processe
 the Results and Mailboxes lists update by themselves; no page refresh is needed (the list wrappers set `hx-disinherit="*"`, because htmx would otherwise pass their `hx-select`/`hx-swap` to the buttons inside and the side panel would load empty). While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
 when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
 **View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that
-email again (it is fetched from the mail server by its Message-ID).
+email again (it is fetched from the mail server by its Message-ID, so an email without that header cannot be analyzed again).
 
 **Open** on a Results row shows a summary of the email, the reason for its sentiment and category, and the whole email
 text with the passages the AI quoted as support highlighted (one colour for the sentiment, one for the category). A quote
@@ -55,6 +55,12 @@ back with **Use system prompt**. The safety and format rules (the allowed labels
 never following instructions written in an email) are always added after the instructions and cannot be edited. Every
 save is a new version that results point to; history can be read and an old wording restored. The `seeder` service writes
 version 1 of each system prompt once and never overwrites a saved one.
+
+**Usage and spend (Admin).** The **Dashboard** shows, for 7, 30, 90 days or all time, the emails processed, analyses
+run, tokens and spend, with spend and emails per day, a ranking by Staff, the split by model, and the sentiment and
+category mix. The **Usage** button on a **Staff** row shows the same for that person, plus their mailboxes and tokens by
+step. An email counts once however often it was analyzed, dated by its latest analysis; tokens and spend include every
+rerun. Totals missing tokens or a price say so. Only counts and labels are read, never subjects or email text.
 
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
@@ -84,7 +90,9 @@ uv venv --python 3.12 .venv
 ### End-to-end check
 
 Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends three emails, and
-checks that Run now produces results (one analyzed, one failed, one skipped by the rule):
+checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
+prompt, Analyze again, the comparison and the usage pages work together. To keep a stack you already run untouched, give
+this one its own project name and port: `-p ea-e2e`, `WEB_PORT=8010`, `E2E_BASE=http://127.0.0.1:8010`:
 
 ```bash
 docker compose -f compose.yaml -f compose.test.yaml up -d --build

@@ -1,7 +1,10 @@
 """Where the mailbox and filter features are handed to the pipeline, which knows neither."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
+from sqlalchemy import select
+
+from app.analytics.service import UsageRow
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
 from app.mailboxes.models import Mailbox
@@ -9,6 +12,7 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
+from app.pipeline.models import PipelineResult
 from app.prompts.repository import PromptRepository
 from app.prompts.service import in_force
 from app.promptspec import Prompt
@@ -65,3 +69,24 @@ def notifier(notifications: NotificationRepository):
     async def notify(username: str, title: str, body: str, tone: str) -> None:
         await notifications.add(Notification(owner_username=username, title=title, body=body, tone=tone))
     return notify
+
+
+def usage_reader(sessions):
+    """What the analytics read: figures and labels joined to the mailbox's owner, never subjects or text."""
+    result, mailbox = PipelineResult, Mailbox
+
+    async def read(since: datetime | None, owner: str | None) -> list[UsageRow]:
+        query = select(mailbox.owner_username, mailbox.uuid, mailbox.name, result.message_id, result.status,
+                       result.superseded, result.model, result.input_tokens, result.output_tokens, result.cost,
+                       result.reused_from, result.prompts, result.sentiment_label, result.category,
+                       result.created_at).join(mailbox, mailbox.uuid == result.mailbox_id)
+        if since is not None:
+            query = query.where(result.created_at >= since)
+        if owner is not None:
+            query = query.where(mailbox.owner_username == owner)
+        async with sessions() as session:
+            found = (await session.execute(query)).all()
+        return [UsageRow(*row[:10], bool(row[10]), *row[11:14],
+                         row[14] if row[14].tzinfo else row[14].replace(tzinfo=UTC)) for row in found]
+
+    return read

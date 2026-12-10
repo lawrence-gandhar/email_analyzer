@@ -18,6 +18,8 @@ from app.accounts.authenticator import StaffAuthenticator
 from app.accounts.controller import StaffController
 from app.accounts.repository import StaffRepository
 from app.accounts.service import StaffService
+from app.analytics.controller import UsageController
+from app.analytics.service import AnalyticsService
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
@@ -30,7 +32,7 @@ from app.mailboxes.hosts import Resolver, system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
-from app.wiring import settings_defaults
+from app.wiring import settings_defaults, usage_reader
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -76,6 +78,7 @@ def create_app(
         "settings_service": SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
                                             settings_defaults(settings)),
         "result_repository": ResultRepository(resources.sessions),
+        "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
         "notification_repository": NotificationRepository(resources.sessions),
         "run_store": run_store or RunStore(resources.redis),
         "run_repository": RunRepository(resources.sessions),
@@ -93,7 +96,7 @@ def create_app(
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
-                  SystemPromptController, PromptController],
+                  SystemPromptController, PromptController, UsageController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

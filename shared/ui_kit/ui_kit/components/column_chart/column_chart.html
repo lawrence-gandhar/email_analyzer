@@ -1,0 +1,28 @@
+{# One series of columns over time, drawn as SVG so no inline script or style is needed. data: a ColumnChart. #}
+{% macro column_chart(data) %}
+{% if data.has_values %}
+<div class="ui-chart">
+  <svg class="ui-chart__plot" viewBox="0 0 {{ data.width }} {{ data.height }}" role="img" aria-label="{{ data.title }}">
+    {% for line in data.gridlines() %}
+    <line class="ui-chart__grid" x1="{{ data.left }}" y1="{{ line.y }}" x2="{{ data.width }}" y2="{{ line.y }}"/>
+    <text class="ui-chart__axis" x="{{ data.left - 8 }}" y="{{ line.y + 4 }}" text-anchor="end">{{ line.label }}</text>
+    {% endfor %}
+    {% for bar in data.bars() %}
+    <g class="ui-chart__column">
+      <title>{{ bar.label }}: {{ bar.shown }}</title>
+      <rect class="ui-chart__hit" x="{{ bar.hit_x }}" y="0" width="{{ bar.hit_width }}" height="{{ data.baseline }}"/>
+      {% if bar.path %}<path class="ui-chart__bar" d="{{ bar.path }}"/>{% endif %}
+    </g>
+    {% if bar.tick %}<text class="ui-chart__axis" x="{{ bar.middle }}" y="{{ data.height - 6 }}" text-anchor="middle">{{ bar.label }}</text>{% endif %}
+    {% endfor %}
+  </svg>
+  <details class="ui-chart__data">
+    <summary>Show the figures</summary>
+    <table class="table table-sm mb-0">
+      <thead><tr><th scope="col">When</th><th scope="col">{{ data.title }}</th></tr></thead>
+      <tbody>{% for point in data.points %}<tr><td>{{ point.label }}</td><td>{{ point.shown }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</div>
+{% else %}<p class="ui-chart__empty">{{ data.empty }}</p>{% endif %}
+{% endmacro %}

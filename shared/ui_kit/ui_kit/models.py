@@ -350,3 +350,77 @@ class CompareMatrix:
     lines: Sequence[CompareLine]
     only_this: Sequence[Sequence[str]]  # per column: the criteria only that person meets
     nobody: Sequence[str]  # criteria no one in the group meets
+
+
+@dataclass(frozen=True)
+class ChartPoint:
+    label: str
+    value: float
+    shown: str  # the value as a person reads it
+
+
+@dataclass(frozen=True)
+class ChartBar:
+    label: str
+    shown: str
+    path: str  # empty when the value is zero
+    middle: float
+    hit_x: float
+    hit_width: float
+    tick: bool  # whether the label is written under this column
+
+
+@dataclass(frozen=True)
+class ChartLine:
+    y: float
+    label: str
+
+
+@dataclass(frozen=True)
+class ColumnChart:
+    """One series of columns. `top` is the value the highest gridline stands for, with its label and the middle's."""
+
+    title: str
+    points: Sequence[ChartPoint]
+    top: float
+    top_label: str
+    middle_label: str
+    zero_label: str = "0"
+    empty: str = "Nothing in this period."
+    width: int = 960
+    height: int = 220
+    left: int = 72  # room for the value labels
+    headroom: int = 8
+    footer: int = 24  # room for the labels under the columns
+    max_ticks: int = 10
+
+    @property
+    def baseline(self) -> int:
+        return self.height - self.footer
+
+    @property
+    def has_values(self) -> bool:
+        return self.top > 0 and any(point.value > 0 for point in self.points)
+
+    def gridlines(self) -> list[ChartLine]:
+        full = self.baseline - self.headroom
+        return [ChartLine(self.headroom, self.top_label), ChartLine(self.headroom + full / 2, self.middle_label),
+                ChartLine(self.baseline, self.zero_label)]
+
+    def bars(self) -> list[ChartBar]:
+        """Columns at most 24 wide with a rounded top, standing on the baseline."""
+        slot = (self.width - self.left) / max(len(self.points), 1)
+        wide = max(min(slot - 2, 24), 1)
+        every = -(-len(self.points) // self.max_ticks) or 1
+        out = []
+        for index, point in enumerate(self.points):
+            x = self.left + index * slot + (slot - wide) / 2
+            tall = max((self.baseline - self.headroom) * point.value / self.top, 1) if point.value > 0 else 0
+            path = ""
+            if tall:
+                r, y = min(4, wide / 2, tall), self.baseline - tall
+                path = (f"M{x:.1f},{self.baseline} V{y + r:.1f} Q{x:.1f},{y:.1f} {x + r:.1f},{y:.1f} "
+                        f"H{x + wide - r:.1f} Q{x + wide:.1f},{y:.1f} {x + wide:.1f},{y + r:.1f} V{self.baseline} Z")
+            out.append(ChartBar(point.label, point.shown, path, round(x + wide / 2, 1),
+                                round(self.left + index * slot, 1), round(slot, 1), index % every == 0))
+        return out
