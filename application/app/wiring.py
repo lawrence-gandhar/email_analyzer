@@ -659,14 +659,17 @@ def narrative_facts_reader(sessions, settings_service, actions: ActionService) -
         standing = (await health.clients(mailbox_ids, client)).get(client) if mailbox_ids else None
         if standing is None:
             return None
-        found = [o for o in (await opportunities(mailbox_ids)).opportunities if o.client == client]
-        if merged:
-            found = merge(found)
-        todo = ordered(await actions.listed(mailbox_ids, client), "open")
-        lines = narrative_facts.briefing(
-            standing, [o for o in found if o.stage in OPEN_STAGES],
-            [(BY_KEY[row.rule].action, row.due, row.quotes[0].result_id if row.quotes else "")
-             for row in (unique(todo) if merged else todo) if row.rule in BY_KEY])
+        if kind == "follow_up":
+            lines = narrative_facts.follow_up(standing)
+        else:
+            found = [o for o in (await opportunities(mailbox_ids)).opportunities if o.client == client]
+            if merged:
+                found = merge(found)
+            todo = ordered(await actions.listed(mailbox_ids, client), "open")
+            lines = narrative_facts.briefing(
+                standing, [o for o in found if o.stage in OPEN_STAGES],
+                [(BY_KEY[row.rule].action, row.due, row.quotes[0].result_id if row.quotes else "")
+                 for row in (unique(todo) if merged else todo) if row.rule in BY_KEY])
         async with sessions() as session:
             named = dict((await session.execute(select(result.uuid, result.message_id).where(
                 result.uuid.in_([result_id for _, result_id in lines if result_id])))).all())

@@ -18,6 +18,17 @@
         <button type="submit" class="btn btn-sm btn-primary"><i class="las la-pen"></i> {{ "Write it again" if item.written else "Write it" }}</button>
       </form>
     </div>
+    {% if item.written and item.kind == "follow_up" %}
+    <p class="small text-muted mb-1">A draft to copy. It is never sent from here.</p>
+    <div class="mb-3">
+      {% if item.draft %}
+      <div class="ui-copy align-items-start">
+        <textarea class="form-control ui-copy__value" rows="12" readonly aria-label="Follow-up draft">{{ item.draft }}</textarea>
+        <button type="button" class="btn btn-sm btn-light ui-button ui-copy__button" data-copy><i class="las la-copy"></i><span>Copy</span></button>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
     {% for heading, maybe, statements in item.parts %}
     <h6>{{ heading }} <span class="ui-badge ui-badge--neutral">AI {{ "hypothesis" if maybe else "summary" }}</span></h6>
     <ul>

@@ -1,6 +1,7 @@
 """The Prepare page of one client: Staff from their own mailboxes, Management from those not private."""
 
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from ai_kit.errors import Rejected
 from litestar import Controller, Request, Response, get, post
@@ -18,7 +19,9 @@ PATH, INSIGHT_PATH = "/prepare", "/insights/prepare"
 # kind -> its card: title, what it is for, and its parts (key, heading, whether it is only a possibility)
 CARDS = {"client_briefing": ("Briefing and meeting preparation", "Where things stand and what to raise.",
                              (("where_we_stand", "Where we stand", False), ("to_raise", "To raise", False),
-                              ("hypotheses", "Possible, not established", True)))}
+                              ("hypotheses", "Possible, not established", True))),
+         "follow_up": ("Follow-up email draft", "A draft to copy into your own mail. It is never sent from here.",
+                       (("paragraphs", "What it rests on", False),))}
 
 
 def service(request: Request) -> NarrativeService:
@@ -34,6 +37,15 @@ class Card:
     outdated: bool
     parts: list  # (heading, possibility, statements)
     facts: list
+    draft: str = ""  # the email to copy, for a follow-up
+
+
+def draft_of(sections: dict) -> str:
+    """The greeting and sign-off are added here: they rest on no fact, so the model is not asked for them."""
+    paragraphs = [item["text"] for item in sections.get("paragraphs", [])]
+    if not paragraphs:
+        return ""
+    return "\n\n".join([f"Subject: {sections.get('subject', '')}", "Hello,", *paragraphs, "Kind regards,"])
 
 
 async def facts_of(request: Request, mailboxes: list, client: str, view: str, kind: str) -> list:
@@ -50,7 +62,8 @@ def card(kind: str, kept: Written | None, current: str) -> Card:
     if kept is None:
         return Card(kind, title, about, "", False, [], [])
     return Card(kind, title, about, when(kept.created_at), kept.digest != current,
-                [(heading, maybe, kept.sections.get(key, [])) for key, heading, maybe in parts], kept.facts)
+                [(heading, maybe, kept.sections.get(key, [])) for key, heading, maybe in parts], kept.facts,
+                draft_of(kept.sections))
 
 
 async def shown(request: Request, mailboxes: list, client: str, view: str, base: str, email_base: str) -> Template:
@@ -66,7 +79,7 @@ async def shown(request: Request, mailboxes: list, client: str, view: str, base:
         cards.append(card(kind, kept, await service(request).fingerprint(kind, facts)))
     return app_page(request, "prepare.html", base, title=f"Prepare: {client}", client=client, cards=cards,
                     base=base, email_base=email_base,
-                    back=f"{'/insights' if view == SHARED else ''}/clients/{client}")
+                    back=f"{'/insights' if view == SHARED else ''}/clients/{quote(client, safe='@.')}")
 
 
 async def written(request: Request, mailboxes: list, client: str, view: str, base: str, kind: str) -> Response:
@@ -81,7 +94,7 @@ async def written(request: Request, mailboxes: list, client: str, view: str, bas
     if not fresh:
         return refused(request, "Nothing has changed since it was written.")
     await request.app.state.audit.record(actor.name, "narrative.written", client, "success", {"kind": kind})
-    return redirect(f"{base}?client={client}")
+    return redirect(f"{base}?client={quote(client, safe='@.')}")
 
 
 class PrepareController(Controller):

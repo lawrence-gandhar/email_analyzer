@@ -2,6 +2,7 @@
 `wiring.py` hands over what the other features read."""
 
 EMAILS = 8
+RECENT = 5  # for a follow-up
 LOOPS = 10
 OBSERVATIONS = 12
 LOOP_NAMES = {"escalation": "Escalation", "question": "Question from them", "promise": "Promise we made",
@@ -48,3 +49,13 @@ def briefing(standing, opportunities: list, todo: list[tuple[str, str, str]]) ->
                o.signals[-1].result_id) for o in opportunities]
     found += [(f"Suggested action, due {due}: {action}.", result_id) for action, due, result_id in todo]
     return found
+
+
+def follow_up(standing) -> list[tuple[str, str]]:
+    """What is still open, and the last few things they wrote."""
+    known = standing.facts
+    emails = sorted(known.emails, key=lambda e: e.date, reverse=True)[:RECENT]
+    loops = sorted((x for x in known.loops if x.status == "open" and x.kind != "opportunity"),
+                   key=lambda x: x.opened_at, reverse=True)
+    return (_history(known) + [(_said(e), e.result_id) for e in emails]
+            + [(_loop(x), x.result_id) for x in loops[:LOOPS]])

@@ -121,3 +121,27 @@ def test_the_admin_and_plain_staff_are_kept_out(web, world, model):  # noqa: F81
     sign_out(web)
     sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
     assert get(web, "/prepare?client=acme.com").status_code == 403
+
+
+def test_a_follow_up_is_a_draft_to_copy_and_nothing_is_sent(web, world, model, providers):  # noqa: F811
+    as_alice(web)
+    connected = len(providers.kinds)
+    assert write(web, kind="follow_up").status_code in (200, 204)
+    page = get(web, "/prepare?client=acme.com").text
+    draft = page[page.index("<textarea"):page.index("</textarea>")]
+    assert "Subject: Your report" in draft and "The report is on its way." in draft and "Kind regards" in draft
+    assert "Invented" not in page and "data-copy" in page and "never sent" in page
+    assert len(providers.kinds) == connected  # the mail server is never gone near
+    assert "we will cancel" in model.asked[0] and "great work" not in model.asked[0]  # only what is still open
+
+
+def test_a_client_named_by_an_address_with_a_plus_is_still_found(web, world, model):  # noqa: F811
+    from app.ledger.models import MailMessage
+
+    with db(web) as session:
+        for row in session.query(MailMessage):
+            row.client = "bo+work@gmail.com"
+        session.commit()
+    as_alice(web)
+    reply = write(web, client="bo+work@gmail.com")
+    assert reply.headers.get("hx-redirect", "").endswith("?client=bo%2Bwork@gmail.com")

@@ -42,6 +42,11 @@ class Handler(BaseHTTPRequestHandler):
         elif name == "PromisesReply":
             promised = "by Friday" in email
             reply = {"promises": [{"note": "Send the credit note", "quote": "by Friday", "due": ""}] if promised else []}
+        elif name == "BriefingReply":
+            said = [{"text": "Stub: where things stand.", "cites": [1]}, {"text": "Stub: cites nothing.", "cites": []}]
+            reply = {"where_we_stand": said, "to_raise": [], "hypotheses": []}
+        elif name == "FollowUpReply":
+            reply = {"subject": "Stub follow-up", "paragraphs": [{"text": "Stub: we are on it.", "cites": [1]}]}
         elif name == "SummaryReply":
             reply = {"summary": "A stub summary of the email."}
         else:

@@ -3,7 +3,7 @@
 document.addEventListener("click", (event) => {
   const button = event.target.closest?.("[data-copy]");
   if (!button) return;
-  const field = button.closest(".ui-copy").querySelector("input");
+  const field = button.closest(".ui-copy").querySelector("input, textarea");
   const done = () => { button.querySelector("span").textContent = "Copied"; };
   const bySelection = () => {
     field.select();
