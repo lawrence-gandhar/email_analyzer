@@ -3,12 +3,14 @@
     python scripts/e2e/check.py            # uses ADMIN_USERNAME / ADMIN_PASSWORD from the environment or .env
 """
 
+import imaplib
 import os
 import re
 import smtplib
 import sys
 import time
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 from pathlib import Path
 
 import httpx
@@ -25,12 +27,30 @@ def env(name: str) -> str:
     sys.exit(f"{name} is not set")
 
 
-def send(subject: str, body: str) -> None:
+def send(subject: str, body: str) -> str:
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = "bob@customer.test", "reader@example.com", subject
+    message["Message-ID"] = make_msgid()  # without one an email cannot be fetched again by Analyze again
+    message["Date"] = formatdate(localtime=True)  # the mail ledger skips undated mail
     message.set_content(body)
     with smtplib.SMTP("127.0.0.1", 3025) as smtp:
         smtp.send_message(message)
+    return message["Message-ID"]
+
+
+def in_sent(reply_to: str = "", body: str = "") -> None:
+    """Make the Sent folder, and with a `body` file a reply in it, as a mail program does."""
+    box = imaplib.IMAP4("127.0.0.1", 3143)
+    box.login("reader", "readerpw")
+    box.create("Sent")
+    if body:
+        message = EmailMessage()
+        message["From"], message["To"] = "reader@example.com", "bob@customer.test"
+        message["Subject"], message["Date"] = "Re: Cancelling our refund plan", formatdate(localtime=True)
+        message["Message-ID"], message["In-Reply-To"] = make_msgid(), reply_to
+        message.set_content(body)
+        assert box.append("Sent", None, None, message.as_bytes())[0] == "OK", "FAIL: could not file the reply"
+    box.logout()
 
 
 def token(client: httpx.Client) -> str:
@@ -53,6 +73,8 @@ def main() -> None:
     send("Refund for invoice 17", "I want my money back for this invoice.")  # matches, analyzed
     send("BOOM refund please", "The stub gateway fails sentiment for this one.")  # matches, one failed
     send("Newsletter", "Nothing to see here.")  # does not match the rule
+    threat = send("Cancelling our refund plan", "Sort the refund or we will cancel our contract.")
+    in_sent()
     suffix = str(int(time.time()))
     with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as admin, \
             httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as staff:
@@ -76,7 +98,71 @@ def main() -> None:
             sys.exit("FAIL: results did not appear")
         assert "Newsletter" not in page, "FAIL: a non-matching email was read"
         assert "billing" in page and "negative" in page and "Failed" in page, "FAIL: badges missing"
-        print("OK: 2 matching emails read (1 analyzed, 1 failed), 1 skipped by the rule.")
+        print("OK: 3 matching emails read (2 analyzed, 1 failed), 1 skipped by the rule.")
+        check_versions_and_usage(admin, staff, mailbox, name)
+        check_loops(staff, mailbox, threat)
+
+
+def result_ids(staff: httpx.Client, subject: str) -> str:
+    """The id of the listed (current) result with this subject."""
+    rows = staff.get("/results").text.split("<tr>")
+    return next(re.search(r"/results/([0-9a-f]{32})", row).group(1) for row in rows if subject in row)
+
+
+def check_versions_and_usage(admin: httpx.Client, staff: httpx.Client, mailbox: str, name: str) -> None:
+    assert "System v1" in admin.get("/system-prompts").text, "FAIL: the system prompts were not seeded"
+    reply = post(admin, "/settings", {"llm_url": "http://stub-gateway:8080/v1/chat/completions", "llm_key": "",
+                                      "llm_model": "stub", "max_concurrency": "2",
+                                      "categories": "support,sales,billing,spam,other",
+                                      "price_input": "2", "price_output": "10",
+                                      "own_domains": "example.com"})  # the login "reader" is no address
+    assert reply.status_code in (200, 204), "FAIL: prices were not saved"
+    subject = "Refund for invoice 17"
+    first = result_ids(staff, subject)
+    page = staff.get(f"/results/{first}").text
+    assert "stub-0601" in page and "400 in, 80 out" in page, "FAIL: model or tokens missing"
+
+    reply = post(staff, f"/prompts/{mailbox}/summary", {"instructions": "Summarize in one sentence."})
+    assert reply.status_code in (200, 204), "FAIL: the mailbox prompt was not saved"
+    assert post(staff, f"/results/{first}/reanalyze", {}).status_code == 200
+    for _ in range(60):
+        second = result_ids(staff, subject)
+        if second != first:
+            break
+        time.sleep(2)
+    else:
+        sys.exit("FAIL: the email was not analyzed again")
+    page = staff.get(f"/results/{second}").text
+    assert "Mailbox v1" in page and "History" in page and "$0.0016" in page, "FAIL: prompt version or cost missing"
+    compared = staff.get(f"/results/{first}/compare", params={"with": second}).text
+    assert "System v1" in compared and "Mailbox v1" in compared and "Differs" in compared, "FAIL: no comparison"
+
+    usage = re.search(rf"<td>E2E</td>.*?(/staff/[0-9a-f]{{32}}/usage)", admin.get("/").text, re.S)
+    assert usage, "FAIL: no usage link on the dashboard"
+    assert "Total spend" in admin.get("/").text and "Total spend" in admin.get(usage.group(1)).text
+    assert staff.get(usage.group(1)).status_code == 403, "FAIL: Staff can open the usage page"
+    print("OK: versions, history, comparison, mailbox prompt, prices and usage pages.")
+
+
+def check_loops(staff: httpx.Client, mailbox: str, threat: str) -> None:
+    queue = staff.get("/loops").text
+    first = queue.split("<tbody>")[1].split("</tr>")[0]
+    assert "Threatens to cancel" in first and "we will cancel" in first, "FAIL: the threat is not first in the queue"
+
+    in_sent(threat, "Sorry about this. I will send the credit note by Friday.")
+    assert post(staff, f"/mailboxes/{mailbox}/run", {}).status_code == 200
+    for _ in range(60):
+        queue = staff.get("/loops").text
+        if "Send the credit note" in queue and "we will cancel" not in queue:
+            break
+        time.sleep(2)
+    else:
+        sys.exit("FAIL: the reply did not close the escalation and open the promise")
+    assert "You replied" in staff.get("/loops?view=closed").text, "FAIL: the closed loop is not listed"
+    clients = staff.get("/clients").text
+    assert "customer.test" in clients and "Not enough mail to judge" in clients, "FAIL: no client listed"
+    assert "Clients gone quiet" in staff.get("/").text, "FAIL: no dashboard tiles"
+    print("OK: the threat ranked first, the reply closed it and its promise was queued; Clients lists the client.")
 
 
 if __name__ == "__main__":

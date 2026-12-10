@@ -33,7 +33,7 @@ def test_fanout_one_worker_per_email():
     llm = FakeLLM()
     graph = build_parent_graph(build_email_subgraph(llm, CATEGORIES), lambda: emails(5))
     result = run(graph)
-    assert len(result["results"]) == 5 and len(result["outcomes"]) == 0 and llm.count() == 15
+    assert len(result["results"]) == 5 and len(result["outcomes"]) == 0 and llm.count() == 20
     assert {r["message_id"] for r in result["results"]} == {f"<{n}@x>" for n in range(1, 6)}
     assert all(r["status"] == "done" and r["sentiment"] and r["category"] for r in result["results"])
 

@@ -9,7 +9,8 @@ class FakeLLM:
     def __init__(self, **answers) -> None:
         self.answers = {"SentimentReply": {"label": "negative", "score": -0.6},
                         "CategoryReply": {"category": "support", "confidence": 0.9},
-                        "SummaryReply": {"summary": "A short summary."}} | answers
+                        "SummaryReply": {"summary": "A short summary."},
+                        "SignalsReply": {}, "PromisesReply": {}} | answers
         self.calls: list[tuple[str, str, str]] = []
 
     async def generate(self, system: str, user: str, schema):

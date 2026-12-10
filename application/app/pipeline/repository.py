@@ -1,4 +1,5 @@
 from service_kit.repository import Repository
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
 from app.pipeline.models import PipelineResult
@@ -12,10 +13,11 @@ class ResultRepository(Repository):
                                PipelineResult.message_id.in_(message_ids))
         return {row.message_id for row in rows}
 
-    async def find_by_hash(self, mailbox_id: str, body_hash: str) -> PipelineResult | None:
-        """The newest finished result for this exact text in the mailbox, if one has a summary to reuse."""
+    async def find_by_hash(self, mailbox_id: str, body_hash: str, analysis_key: str) -> PipelineResult | None:
+        """The newest finished result for this exact text in the mailbox, made with the same model and prompts."""
         rows = await self.find(PipelineResult, PipelineResult.mailbox_id == mailbox_id,
                                PipelineResult.body_hash == body_hash, PipelineResult.status == "done",
+                               PipelineResult.analysis_key == analysis_key,
                                PipelineResult.summary != "", order=PipelineResult.created_at.desc())
         return rows[0] if rows else None
 
@@ -28,14 +30,22 @@ class ResultRepository(Repository):
                 continue
 
     async def replace(self, rows: list[PipelineResult]) -> None:
-        """Store these, taking the place of any already stored for the same emails."""
+        """Store these as the current results of their emails; what was there before stays as history."""
         for row in rows:
-            await self.remove(PipelineResult, PipelineResult.mailbox_id == row.mailbox_id,
-                              PipelineResult.message_id == row.message_id)
-            await self.add(row)
+            async with self._sessions.begin() as session:
+                await session.execute(update(PipelineResult).where(
+                    PipelineResult.mailbox_id == row.mailbox_id, PipelineResult.message_id == row.message_id,
+                    PipelineResult.superseded.is_(False)).values(superseded=True))
+                session.add(row)
+
+    async def history(self, mailbox_id: str, message_id: str) -> list[PipelineResult]:
+        """Every analysis of one email, newest first."""
+        return await self.find(PipelineResult, PipelineResult.mailbox_id == mailbox_id,
+                               PipelineResult.message_id == message_id, order=PipelineResult.created_at.desc())
 
     async def for_mailboxes(self, mailbox_ids: list[str]) -> list[PipelineResult]:
         if not mailbox_ids:
             return []
         return await self.find(PipelineResult, PipelineResult.mailbox_id.in_(mailbox_ids),
+                               PipelineResult.superseded.is_(False), PipelineResult.direction == "in",
                                order=PipelineResult.created_at.desc())

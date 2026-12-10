@@ -1,0 +1,29 @@
+{% from "card/card.html" import card %}
+{% from "badge/badge.html" import badge %}
+{% for item in cards %}
+  {% call card(item.title) %}
+  <div class="p-3">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <span class="text-muted">In use:</span> <strong>{{ item.source }}</strong>
+      <button type="button" class="btn btn-sm btn-primary ms-auto" hx-get="{{ item.edit_url }}" hx-target="#panel-body"><i class="las la-edit"></i> Edit</button>
+      {% if item.reset_url %}<button type="button" class="btn btn-sm btn-light" hx-post="{{ item.reset_url }}" hx-confirm="Go back to the system prompt for {{ item.title | lower }}?" hx-disabled-elt="this">Use system prompt</button>{% endif %}
+    </div>
+    <pre class="ui-prompt mb-3">{{ item.instructions }}</pre>
+    <div class="text-muted small mb-3"><strong>Always added, cannot be edited:</strong> {{ item.rules }}</div>
+    {% if item.versions %}
+    <details>
+      <summary>History ({{ item.versions | length }})</summary>
+      {% for version in item.versions %}
+      <div class="border-top mt-2 pt-2">
+        <div class="d-flex align-items-center gap-2">
+          <strong>{{ version.name }}</strong> <span class="text-muted small">{{ version.saved }}</span>
+          {% if version.restore_url %}<button type="button" class="btn btn-sm btn-light ms-auto" hx-post="{{ version.restore_url }}" hx-disabled-elt="this">Restore</button>{% endif %}
+        </div>
+        <pre class="ui-prompt mb-0 small">{{ version.instructions }}</pre>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+  </div>
+  {% endcall %}
+{% endfor %}

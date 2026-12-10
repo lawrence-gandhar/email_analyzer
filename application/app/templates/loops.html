@@ -1,0 +1,17 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Open loops", "Escalations, unanswered questions, promises and opportunities, most pressing first.") }}
+{% call page_stack() %}
+  <ul class="nav nav-pills">
+    {% for value, name in kinds %}<li class="nav-item"><a class="nav-link{% if value == choice %} active{% endif %}" href="/loops?kind={{ value }}{% if closed %}&view=closed{% endif %}">{{ name }}</a></li>{% endfor %}
+    <li class="nav-item ms-auto"><a class="nav-link" href="{% if closed %}/loops{% else %}/loops?view=closed{% endif %}">{{ "Back to waiting" if closed else "Show closed" }}</a></li>
+  </ul>
+  {% call card("Closed" if closed else "Waiting") %}{{ table(loop_table) }}{% endcall %}
+  {{ pagination(pages) }}
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,11 @@
+.ui-chart { padding: 1rem 1.25rem; }
+.ui-chart__plot { display: block; width: 100%; height: auto; }
+.ui-chart__grid { stroke: var(--ui-border); stroke-width: 1; }
+.ui-chart__axis { fill: var(--ui-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ui-chart__bar { fill: var(--ui-accent); }
+.ui-chart__hit { fill: transparent; }
+.ui-chart__column:hover .ui-chart__bar { fill: var(--ui-accent-strong); }
+.ui-chart__column:hover .ui-chart__hit { fill: var(--ui-accent-soft); }
+.ui-chart__data { margin-top: 0.5rem; }
+.ui-chart__data summary { color: var(--ui-muted); font-size: 0.8125rem; }
+.ui-chart__empty { margin: 0; padding: 1rem 1.25rem; color: var(--ui-muted); }

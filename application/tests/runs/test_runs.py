@@ -64,7 +64,7 @@ def test_a_run_moves_from_redis_to_the_database_and_leaves_nothing_behind(sessio
     assert [event["node"] for event in log if event["state"] == "running"][:3] == ["run", "connect", "fetch"]
     assert {box: entry["state"] for box, entry in json.loads(stored.graph).items()} == {
         "connect": "done", "fetch": "done", "filter": "done", "dedupe": "done", "read": "done",
-        "sentiment": "done", "classify": "done", "summary": "done", "store": "done"}
+        "sentiment": "done", "classify": "done", "summary": "done", "signals": "done", "store": "done"}
     assert sources.mailbox.last_run_id == stored.uuid
     assert "1 of 1 done" in json.dumps(log)  # the per-email boxes count their emails
 
@@ -120,7 +120,7 @@ def test_nothing_is_recorded_without_a_tracker(sessions):
     assert not hasattr(sources.mailbox, "last_run_id")
 
 
-def test_one_email_is_analyzed_again_and_its_stored_result_replaced(sessions):
+def test_one_email_is_analyzed_again_and_the_earlier_result_is_kept(sessions):
     sources = FakeSources()
     service, redis = tracked(sessions, sources, FetchingProvider([mail(1)]))
     run(service.run_mailbox("m1"))
@@ -133,7 +133,8 @@ def test_one_email_is_analyzed_again_and_its_stored_result_replaced(sessions):
     async def rows():
         async with sessions() as session:
             return list(await session.scalars(select(PipelineResult)))
-    [row] = run(rows())
+    first, row = sorted(run(rows()), key=lambda r: r.id)
+    assert first.superseded and not row.superseded
     assert row.run_id == run_id and sources.mailbox.last_uid == 1  # the bookmark is not moved by a re-analysis
 
 

@@ -2,12 +2,13 @@
 
 import asyncio
 import re
+from decimal import Decimal
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.pipeline.models import PipelineResult
-from tests.conftest import STAFF_PASSWORD, get, post, sign_in
+from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME, STAFF_PASSWORD, get, post, sign_in
 from tests.mailboxes.test_mailboxes_web import FORM, mailbox_id, sign_out, two_staff
 
 
@@ -108,3 +109,50 @@ def test_the_results_list_refreshes_itself_when_a_run_ends(web):
     text = get(web, "/results").text
     assert 'id="result-list"' in text and 'hx-trigger="refresh-list from:body"' in text and 'hx-get="/results"' in text
     assert 'hx-disinherit="*"' in text  # the buttons inside must not inherit hx-select/hx-swap, or the side panel loads empty
+
+
+def two_analyses(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/mailboxes", FORM)
+    mailbox = mailbox_id(web)
+    old = add_result(web, mailbox, superseded=True, model="model-a", input_tokens=300, output_tokens=60,
+                     cost=Decimal("0.0012"), prompts='{"tasks": {"summary": {"label": "System v1"}}}')
+    new = add_result(web, mailbox, model="model-b", input_tokens=500, output_tokens=60,
+                     prompts='{"tasks": {"summary": {"label": "Mailbox v1"}}}')
+    return mailbox, old, new
+
+
+def test_the_list_shows_the_current_analysis_and_the_page_shows_the_history(web):
+    _, old, new = two_analyses(web)
+    listing = get(web, "/results").text
+    assert f"/results/{new}" in listing and f"/results/{old}" not in listing
+    page = get(web, f"/results/{new}").text
+    assert "History" in page and f"/results/{old}/compare?with={new}" in page and "Mailbox v1" in page
+    earlier = get(web, f"/results/{old}").text
+    assert "earlier analysis" in earlier and "$0.0012" in earlier
+
+
+def test_two_analyses_are_compared_and_what_differs_is_marked(web):
+    _, old, new = two_analyses(web)
+    page = get(web, f"/results/{new}/compare?with={old}").text
+    assert "model-a" in page and "model-b" in page and "System v1" in page and "Mailbox v1" in page
+    assert "Differs" in page
+
+
+def test_only_ones_own_analyses_of_the_same_email_can_be_compared(web):
+    mailbox, old, new = two_analyses(web)
+    other = add_result(web, mailbox, message_id="<2@x>")
+    assert get(web, f"/results/{new}/compare?with={other}").status_code == 404
+    sign_out(web)
+    sign_in(web, "bob", STAFF_PASSWORD)
+    assert get(web, f"/results/{new}/compare?with={old}").status_code == 404
+
+
+def test_the_admin_sets_a_price_per_million_tokens(web):
+    sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
+    form = {"llm_url": "", "llm_key": "", "llm_model": "m", "max_concurrency": "2", "categories": "support"}
+    assert post(web, "/settings", form | {"price_input": "0.15", "price_output": "0.60"}).status_code == 204
+    page = get(web, "/settings").text
+    assert "Price per 1 million input tokens" in page and "0.15" in page
+    assert "Enter a price of 0 or more" in post(web, "/settings", form | {"price_input": "-1"}).text

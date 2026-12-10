@@ -1,0 +1,12 @@
+{% from "form_section/form_section.html" import form_section %}
+{% from "form_field/form_field.html" import form_field %}
+<form id="prompt-form" class="ui-offcanvas__form" hx-post="{{ action }}" hx-target="#prompt-form" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  <div class="offcanvas-body">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% call form_section("Edit prompt") %}{{ form_field(field) }}{% endcall %}
+  </div>
+  <div class="offcanvas-footer">
+    <button type="button" class="btn btn-light" data-bs-dismiss="offcanvas">Cancel</button>
+    <button class="btn btn-primary" type="submit">Save new version</button>
+  </div>
+</form>

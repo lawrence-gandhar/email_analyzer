@@ -18,19 +18,26 @@ from app.accounts.authenticator import StaffAuthenticator
 from app.accounts.controller import StaffController
 from app.accounts.repository import StaffRepository
 from app.accounts.service import StaffService
+from app.analytics.controller import UsageController
+from app.analytics.service import AnalyticsService
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
 from app.filters.controller import FilterController
 from app.filters.repository import FilterRepository
 from app.filters.service import FilterService
+from app.ledger.controller import ClientController
+from app.ledger.repository import LedgerRepository
+from app.loops.controller import LoopController
+from app.loops.repository import LoopRepository
+from app.loops.service import LoopService
 from app.mail_providers.base import build_provider
 from app.mailboxes.controller import MailboxController
 from app.mailboxes.hosts import Resolver, system_resolver
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
-from app.wiring import settings_defaults
+from app.wiring import settings_defaults, usage_reader
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
 from app.pipeline.controller import ResultsController
@@ -39,6 +46,9 @@ from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.pipeline.repository import ResultRepository
 from app.product import build_product
+from app.prompts.controller import PromptController, SystemPromptController
+from app.prompts.repository import PromptRepository
+from app.prompts.service import PromptService
 from app.settings.controller import SettingsController
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
@@ -73,12 +83,17 @@ def create_app(
         "settings_service": SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
                                             settings_defaults(settings)),
         "result_repository": ResultRepository(resources.sessions),
+        "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
         "notification_repository": NotificationRepository(resources.sessions),
+        "ledger_repository": LedgerRepository(resources.sessions),
+        "loop_service": LoopService(LoopRepository(resources.sessions)),
         "run_store": run_store or RunStore(resources.redis),
         "run_repository": RunRepository(resources.sessions),
         "queue": queue or CeleryQueue(create_celery_app(settings)),
         # The filters package never imports mailboxes: it is handed the ownership check.
         "filter_service": FilterService(FilterRepository(resources.sessions), resources.audit,
+                                        mailboxes.get_for_staff),
+        "prompt_service": PromptService(PromptRepository(resources.sessions), resources.audit,
                                         mailboxes.get_for_staff),
     }
     return create_web_app(
@@ -87,7 +102,8 @@ def create_app(
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
-        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController],
+        handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
+                  SystemPromptController, PromptController, UsageController, LoopController, ClientController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

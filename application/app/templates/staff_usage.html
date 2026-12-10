@@ -1,0 +1,17 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "bar_list/bar_list.html" import bar_list %}
+{% block content %}
+{% call page_header("Usage: " ~ person.display_name, "What " ~ person.username ~ "'s mailboxes processed and what it cost. Dates are UTC.") %}<a class="btn btn-light" href="/staff">Back to Staff</a>{% endcall %}
+{% call page_stack() %}
+  {% include "usage_overview.html" %}
+  {% call card("By mailbox") %}{{ table(mailbox_table) }}{% endcall %}
+  {% call card("By model") %}{{ table(model_table) }}{% endcall %}
+  {% call card("Tokens by step") %}{{ bar_list(task_bars, "No tokens recorded in this period.") }}{% endcall %}
+  {% call card("Sentiment of processed emails") %}{{ bar_list(sentiment_bars, "No finished results in this period.") }}{% endcall %}
+  {% call card("Categories of processed emails") %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
+{% endcall %}
+{% endblock %}

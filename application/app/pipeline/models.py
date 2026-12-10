@@ -1,16 +1,19 @@
 """What the pipeline learned about one email."""
 
 from datetime import datetime
+from decimal import Decimal
 
 from service_kit.columns import created, owner, primary_id, reference_id
 from service_kit.db import Base
-from sqlalchemy import DateTime, Float, Index, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, Index, Integer, Numeric, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
 class PipelineResult(Base):
     __tablename__ = "pipeline_result"
-    __table_args__ = (UniqueConstraint("mailbox_id", "message_id", name="uq_pipeline_result_message"),
+    # Every analysis is kept; one per email is current, the others are its history.
+    __table_args__ = (Index("uq_pipeline_result_current", "mailbox_id", "message_id", unique=True,
+                            postgresql_where=text("superseded = false"), sqlite_where=text("superseded = 0")),
                       Index("ix_pipeline_result_body_hash", "mailbox_id", "body_hash"))
 
     id: Mapped[int] = primary_id()
@@ -35,4 +38,15 @@ class PipelineResult(Base):
     quoted: Mapped[str] = mapped_column(Text, default="")  # earlier messages the mail carried, not analyzed again
     body_hash: Mapped[str] = mapped_column(Text, default="")  # names the new text, so the same words are analyzed once
     run_id: Mapped[str | None] = mapped_column(Text, nullable=True)  # the run that produced it, to View
+    direction: Mapped[str] = mapped_column(Text, default="in")  # in | out: a reply we sent, read for promises
+    signals: Mapped[str] = mapped_column(Text, default="{}")  # JSON: frustration and what needs acting on
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False)  # a later analysis took its place
+    model: Mapped[str] = mapped_column(Text, default="")  # the model asked for
+    model_version: Mapped[str] = mapped_column(Text, default="")  # the model the gateway says answered
+    prompts: Mapped[str] = mapped_column(Text, default="{}")  # JSON: per task the prompt version and its tokens
+    analysis_key: Mapped[str] = mapped_column(Text, default="")  # names model and prompts, to reuse like with like
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None: not known
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 8), nullable=True)  # at the price in force then
+    reused_from: Mapped[str] = mapped_column(Text, default="")  # the result whose answers were copied
     created_at: Mapped[datetime] = created()

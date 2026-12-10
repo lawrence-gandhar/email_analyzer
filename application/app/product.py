@@ -16,6 +16,8 @@ AUDIT_ACTIONS = {
     "filter.toggled": "Switched a filter rule",
     "filter.removed": "Removed a filter rule",
     "settings.saved": "Changed the settings",
+    "prompt.saved": "Saved a prompt",
+    "prompt.reset": "Went back to the system prompt",
 }
 
 
@@ -27,10 +29,13 @@ def build_product() -> Product:
             ("Dashboard", "/", "la-th-large", ""),
             ("Staff", "/staff", "la-users", "Administration"),
             ("Audit log", "/audit", "la-history", "Administration"),
+            ("System prompts", "/system-prompts", "la-comment-dots", "Administration"),
             ("Settings", "/settings", "la-cog", "Administration"),
         ),
         staff_navigation=(("Dashboard", "/", "la-th-large", ""), ("Mailboxes", "/mailboxes", "la-inbox", ""),
-                          ("Results", "/results", "la-chart-bar", "")),
+                          ("Results", "/results", "la-chart-bar", ""),
+                          ("Open loops", "/loops", "la-tasks", ""),
+                          ("Clients", "/clients", "la-user-friends", ""), ("Prompts", "/prompts", "la-comment-dots", "")),
         notifications_url="/notifications",
         audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",

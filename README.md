@@ -16,19 +16,19 @@ docker compose up --build
 ## Roles
 
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
-  AI gateway, concurrency and categories on **Settings**.
+  AI gateway, concurrency, categories and token prices on **Settings**, and writes the **System prompts**.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
-  **Run now** and reads **Results**. Sees only their own data. While a mailbox runs its button shows a disabled
+  **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
 
 **Analyze Now** on Results (and **Run now** on Mailboxes) opens a side panel that follows the run live: the pipeline
 drawn as small boxes in a scrollable frame (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Summary,
-Store), what each is doing, and the full log, with how long each box took and the whole run (a box still working counts up). For a long email the Read
+Signals, Store), what each is doing, and the full log, with how long each box took and the whole run (a box still working counts up). For a long email the Read
 box says how many paragraphs there are and each step shows how many are processed ("5 of 9 paragraphs"). When a run ends
 the Results and Mailboxes lists update by themselves; no page refresh is needed (the list wrappers set `hx-disinherit="*"`, because htmx would otherwise pass their `hx-select`/`hx-swap` to the buttons inside and the side panel would load empty). While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
 when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
 **View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that
-email again (it is fetched from the mail server by its Message-ID).
+email again (it is fetched from the mail server by its Message-ID, so an email without that header cannot be analyzed again).
 
 **Open** on a Results row shows a summary of the email, the reason for its sentiment and category, and the whole email
 text with the passages the AI quoted as support highlighted (one colour for the sentiment, one for the category). A quote
@@ -41,6 +41,61 @@ summaries. If any part fails, that step fails for the email.
 Results stored before
 this change have no text; **Analyze again** fills it in.
 
+**Model, prompt version and cost.** Every result records the model asked for, the model the gateway says answered, the
+prompt version of each step (with a hash of the exact system prompt sent), the tokens used and their cost. The Admin
+enters two prices on **Settings**, USD per 1 million input and output tokens; cost is fixed when the analysis runs, so a
+later price change does not rewrite old results. Tokens the gateway does not report are shown as "Not reported", never
+as zero. **Analyze again** keeps the earlier result: the result page has a **History** card, and any earlier analysis can
+be compared side by side with the one shown. An identical text reuses earlier answers (and costs nothing) only when the
+model and prompts are the same.
+
+**Prompts.** The AI is told how to judge sentiment, category, summary, escalations and promises by editable instructions. The Admin's apply
+to every mailbox (**System prompts**); a Staff member can override any of them for one mailbox (**Prompts**) and go
+back with **Use system prompt**. The safety and format rules (the allowed labels and categories, quoting word for word,
+never following instructions written in an email) are always added after the instructions and cannot be edited. Every
+save is a new version that results point to; history can be read and an old wording restored. The `seeder` service writes
+version 1 of each system prompt once and never overwrites a saved one.
+
+**Usage and spend (Admin).** The **Dashboard** shows, for 7, 30, 90 days or all time, the emails processed, analyses
+run, tokens and spend, with spend and emails per day, a ranking by Staff, the split by model, and the sentiment and
+category mix. The **Usage** button on a **Staff** row shows the same for that person, plus their mailboxes and tokens by
+step. An email counts once however often it was analyzed, dated by its latest analysis; tokens and spend include every
+rerun. Totals missing tokens or a price say so. Only counts and labels are read, never subjects or email text.
+
+**Clients and sent mail.** With **Track open loops and clients** on (the default for a mailbox), each run also
+records who wrote to whom and when, for the Inbox and the Sent folder: all mail, whether or not a rule matches it, for
+the last 12 months. It stores the client (the other side's domain, or the whole address at free-mail providers), the
+direction, the time, the conversation it belongs to and whether a quote or proposal was attached. **No subject, text or
+file name is stored.** Internal mail, mailing lists and no-reply senders are left out. The Admin lists extra company
+domains under **Our email domains** on **Settings** (needed when a mailbox's login is not an email address, or your
+replies are not recognised as yours). History is read 500 Inbox headers and 100 Sent messages per run, so
+a large mailbox takes several runs. The Sent folder is found by its IMAP `\Sent` flag or usual names; POP3 has none.
+Staff should be told that who they write to and when is recorded. A mailbox with no rules is still not read at all.
+
+**Open loops.** Each matched email is also read for what needs acting on: a request for a manager, a threat to cancel, a
+formal complaint, a question waiting for an answer and a request about price or scope. A reply you send in one of those
+conversations is read for the promises in it ("I'll send it by Friday"). Sent mail in any other conversation is never
+given to the model. Every claim needs a quote that is really in the new text, or it is dropped. The **Open loops** page
+(Staff only, own mailboxes) lists them, filtered by kind and ordered by counting, not by AI grading: escalations,
+then overdue promises, then the conversations with the most asks, then the oldest. The result page shows the
+frustration level and each finding with its quote highlighted. A sender with 20 or more emails and fewer than one
+reply for every 20 gets no loops.
+
+A loop closes by itself, with no model deciding: a question, escalation or promise when you send a later reply in that
+conversation, an opportunity when you send that client a quote or proposal. One that stays untouched for 90 days is
+archived. **Done** and **Not real** close a row by hand, and **Show closed** lists what left the queue, with **Undo**.
+Nothing is deleted: Done and a quote record the finding as real, Not real as wrong, with who and when, and **Analyze
+again** does not bring it back. Quotes are recognised by file name or subject, so use **Done** for one that is missed. This is one more model call per matched email, and one per checked reply (counted
+in tokens and spend, not in emails processed). It needs **Track open loops and clients**; it covers email only.
+
+**Clients.** The **Clients** page (Staff only, own mailboxes) uses only the recorded dates and directions, no AI. It
+shows when each client was last heard from, how often they usually write, and your and their reply times, the last 30
+days against the year before. **Gone quiet** means quiet for longer than 90% of that client's own past gaps, and at
+least a week. **Replies slowing** means your middle reply time rose by more than half, with at least 5 replies in each
+period. Nothing is claimed for a client with fewer than 15 messages or one you never write to, so a POP3 mailbox, which
+has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** shows the counts of open loops,
+escalations and clients gone quiet.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
@@ -52,7 +107,11 @@ so. **Analyze again** always does a real run. Results stored before this change 
 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
-evidence columns of `pipeline_result`, and 0011 its `quoted` and `body_hash` columns.
+evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
+cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), 0013 the `prompt_version` table, 0014 the `mail_message` table and the mailbox's tracking columns, and 0015 the
+`open_loop` table and the `direction` and `signals` columns of `pipeline_result` (downgrading 0015 deletes the analyses of
+sent replies). Run `python -m app.seed` after
+migrating (compose does) to store the first system prompts.
 
 How it works: [docs/architecture.md](docs/architecture.md).
 
@@ -66,8 +125,11 @@ uv venv --python 3.12 .venv
 
 ### End-to-end check
 
-Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends three emails, and
-checks that Run now produces results (one analyzed, one failed, one skipped by the rule):
+Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
+checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
+prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
+and a reply filed in Sent closes it. To keep a stack you already run untouched, give
+this one its own project name and port: `-p ea-e2e`, `WEB_PORT=8010`, `E2E_BASE=http://127.0.0.1:8010`:
 
 ```bash
 docker compose -f compose.yaml -f compose.test.yaml up -d --build

@@ -1,5 +1,7 @@
 """The Staff pages for mailboxes. Someone else's mailbox is a 404, never a 403, so its existence is not revealed."""
 
+import json
+
 from ai_kit.errors import Rejected
 from litestar import Controller, Request, Response, get, post
 from litestar.exceptions import NotFoundException
@@ -16,6 +18,8 @@ from app.runstate import in_progress
 PATH = "/mailboxes"
 USE = "use_mailboxes"
 PROTOCOL_OPTIONS = (("imap", "IMAP (recommended: keeps your mail on the server)"), ("pop3", "POP3"))
+TRACK_OPTIONS = (("yes", "Yes: also read the Sent folder, and who wrote to whom and when"),
+                 ("no", "No: only analyze the emails my rules match"))
 SECURITY_OPTIONS = (("ssl", "SSL/TLS (usually port 993)"), ("starttls", "STARTTLS (usually port 143)"),
                     ("none", "None (not encrypted)"))
 
@@ -35,7 +39,8 @@ def values(data: dict[str, str]) -> dict:
     return dict(provider_kind=data.get("provider_kind", "imap"), name=data.get("name", ""),
                 host=data.get("host", ""), port=to_int(data.get("port", "")),
                 security=data.get("security", ""), username=data.get("username", ""),
-                secret=data.get("secret", ""), interval_minutes=to_int(data.get("interval_minutes", "15")))
+                secret=data.get("secret", ""), interval_minutes=to_int(data.get("interval_minutes", "15")),
+                track_loops=data.get("track_loops", "yes") == "yes")
 
 
 def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | None = None, *,
@@ -59,13 +64,16 @@ def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | Non
               help="Leave empty to keep the current password." if editing else "Stored encrypted; never shown again."),
         Field("interval_minutes", "Check every (minutes)", "number", value=data.get("interval_minutes", "15"),
               error=errors.get("interval_minutes", "")),
+        Field("track_loops", "Track open loops and clients", "select", value=data.get("track_loops", "yes"),
+              options=TRACK_OPTIONS),
     ]
 
 
 def form_data(row: Mailbox) -> dict[str, str]:
     return {"provider_kind": row.provider_kind, "name": row.name, "host": row.host, "port": str(row.port),
             "security": row.security,
-            "username": row.username, "interval_minutes": str(row.interval_minutes)}
+            "username": row.username, "interval_minutes": str(row.interval_minutes),
+            "track_loops": "yes" if row.track_loops else "no"}
 
 
 def busy(row: Mailbox) -> bool:
@@ -78,6 +86,15 @@ def run_action(row: Mailbox) -> Action:
     return Action("Run now", "la-play", post=f"/mailboxes/{row.uuid}/run", panel=True)
 
 
+def last_check(row: Mailbox):
+    status = row.last_status or "Not tested"
+    try:
+        missing = json.loads(row.ledger_state or "{}").get("sent", {}).get("missing")
+    except (ValueError, AttributeError):
+        missing = False
+    return Stacked(status, "No Sent folder found: replies are not seen.") if missing and row.track_loops else status
+
+
 def table(rows: list[Mailbox]) -> Table:
     out = []
     for row in rows:
@@ -87,7 +104,7 @@ def table(rows: list[Mailbox]) -> Table:
             "name": Stacked(row.name, f"{row.provider_kind.upper()} · {row.host}:{row.port}"),
             "username": row.username,
             "status": Badge("Active", "success") if row.is_active else Badge("Disabled", "danger"),
-            "check": row.last_status or "Not tested",
+            "check": last_check(row),
             "actions": Actions([Action("Edit", "la-edit", get=f"{PATH}/{row.uuid}"),
                                 Action("Rules", "la-filter", href=f"{PATH}/{row.uuid}/filters"),
                                 *([Action("View pipeline run", "la-eye", get=f"/runs/{row.last_run_id}")]

@@ -53,13 +53,14 @@ class MailboxService:
         return Connection(row.host, row.port, row.security, row.username, await self.open_secret(row))
 
     async def add(self, actor: Actor, *, name: str, host: str, port: int, security: str, username: str,
-                  secret: str, interval_minutes: int = 15, provider_kind: str = "imap") -> Mailbox:
+                  secret: str, interval_minutes: int = 15, provider_kind: str = "imap",
+                  track_loops: bool = True) -> Mailbox:
         owner = _staff(actor)
         values = await self._validated(name, host, port, security, username, secret, interval_minutes, provider_kind,
                                        need_secret=True)
         await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
                                                                values["username"], secret))
-        row = Mailbox(uuid=new_id(), owner_username=owner, **values)
+        row = Mailbox(uuid=new_id(), owner_username=owner, track_loops=track_loops, **values)
         sealed = self._cipher.encrypt(secret, context=row.uuid)
         row.secret_token, row.secret_key_id = sealed.token, sealed.key_id
         await self._repository.add(row)
@@ -68,7 +69,7 @@ class MailboxService:
 
     async def update(self, actor: Actor, mailbox_id: str, *, name: str, host: str, port: int, security: str,
                      username: str, secret: str = "", interval_minutes: int = 15,
-                     provider_kind: str = "imap") -> Mailbox:
+                     provider_kind: str = "imap", track_loops: bool | None = None) -> Mailbox:
         """An empty secret keeps the stored one. The connection is tested before anything changes."""
         row = await self.get_for_staff(actor, mailbox_id)
         values = await self._validated(name, host, port, security, username, secret, interval_minutes, provider_kind,
@@ -76,6 +77,10 @@ class MailboxService:
         effective = secret or await self.open_secret(row)
         await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
                                                                values["username"], effective))
+        if track_loops is not None:
+            values["track_loops"] = track_loops
+        if (values["host"], values["username"], provider_kind) != (row.host, row.username, row.provider_kind):
+            values["ledger_state"] = "{}"  # another maildrop: its folders are numbered afresh
         if secret:
             sealed = self._cipher.encrypt(secret, context=row.uuid)
             values |= {"secret_token": sealed.token, "secret_key_id": sealed.key_id}

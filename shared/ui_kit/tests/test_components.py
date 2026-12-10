@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, CompareCell, CompareColumn, CompareLine, CompareMatrix, ProgressCard, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, CompareCell, CompareColumn, CompareLine, CompareMatrix, ProgressCard, ChartPoint, ColumnChart, component_scripts, component_stylesheets,
 )
 
 NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph", "email_highlight"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph", "email_highlight", "column_chart"]
 
 
 def render(source: str, **data) -> str:
@@ -557,3 +557,17 @@ def test_email_highlight_marks_supporting_text_and_escapes_the_email():
     assert '<mark class="ui-hl__mark ui-hl__mark--sentiment">I am furious</mark>' in html
     assert "ui-hl__mark--category-sentiment" in html and "Not found in the email" in html and "made up &lt;i&gt;" in html
     assert "Not found" not in render(use("email_highlight") + "{{ email_highlight(e) }}", e=HighlightedEmail([EmailSegment("x")]))
+
+
+def test_column_chart_draws_one_column_per_value_without_inline_styles():
+    data = ColumnChart("Spend", [ChartPoint("1 May", 2, "$2.00"), ChartPoint("2 May", 0, "$0.00"),
+                                 ChartPoint("<b>", 4, "$4.00")], 4, "$4.00", "$2.00")
+    html = render(use("column_chart") + "{{ column_chart(d) }}", d=data)
+    assert "style=" not in html and html.count('class="ui-chart__bar"') == 2 and "<b>" not in html
+    assert "<title>1 May: $2.00</title>" in html and "Show the figures" in html
+
+
+def test_column_chart_says_when_there_is_nothing():
+    html = render(use("column_chart") + "{{ column_chart(d) }}",
+                  d=ColumnChart("Spend", [ChartPoint("1 May", 0, "0")], 0, "0", "0", empty="Quiet."))
+    assert "Quiet." in html and "<svg" not in html

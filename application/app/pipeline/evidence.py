@@ -40,14 +40,21 @@ def _find(body: str, squeezed: str, starts: list[int], quote: str) -> tuple[int,
     return starts[at], starts[last] + 1
 
 
-def highlights(body: str, sentiment: list[str], category: list[str]) -> HighlightedEmail:
+def appears(body: str, quote: str) -> bool:
+    """The quote is in the email, as written or ignoring case and spacing. A claim without one is not shown."""
+    squeezed, starts = _squeezed(body)
+    return _find(body, squeezed, starts, quote) is not None
+
+
+def highlights(body: str, sentiment: list[str], category: list[str],
+               signal: list[str] | None = None) -> HighlightedEmail:
     """`body` cut into segments, each knowing which answers it supports. A quote is found as written or, failing
     that, ignoring case and spacing; its first place in the email is the one marked. Quotes that are not in the
     email are returned apart, because an AI quoting what is not there is something to see."""
     squeezed, starts = _squeezed(body)
     spans: list[tuple[int, int, str]] = []
     missing: list[tuple[str, str]] = []
-    for kind, quotes in (("sentiment", sentiment), ("category", category)):
+    for kind, quotes in (("sentiment", sentiment), ("category", category), ("signal", signal or [])):
         for quote in quotes:
             found = _find(body, squeezed, starts, quote)
             if found:

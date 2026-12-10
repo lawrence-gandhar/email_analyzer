@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from app.mail_providers.base import Connection, ProviderError, RawEmail
 from app.filters.rules import matches
 from app.pipeline.service import RuleSet
+from app.promptspec import built_in
 
 
 def mail(uid: int, subject: str = "Refund", sender: str = "bob@example.com") -> RawEmail:
@@ -22,6 +23,15 @@ class FakeSources:
                                        **mailbox)
         self.rule_rows = [SimpleNamespace(field="subject", match="contains", value="refund", is_enabled=True)] \
             if rules is None else rules
+        self.prompt_set = built_in()
+        self.sent, self.tracked, self.records = [], 0, []
+
+    async def found(self, row, records) -> None:
+        self.records += records
+
+    async def track(self, row, provider) -> list:
+        self.tracked += 1
+        return self.sent
 
     async def get(self, mailbox_id):
         return self.mailbox if mailbox_id == self.mailbox.uuid else None
@@ -38,6 +48,9 @@ class FakeSources:
 
     async def due(self, now):
         return [self.mailbox] if self.mailbox.is_active else []
+
+    async def prompts(self, mailbox_id):
+        return self.prompt_set
 
     def matches(self, email, rules) -> bool:
         return matches(email, rules)

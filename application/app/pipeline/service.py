@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Protocol
 from uuid import uuid4
 
@@ -21,6 +22,8 @@ from app.pipeline.graph import build_parent_graph
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.subgraph import build_email_subgraph
+from app.promptspec import INBOUND_TASKS, RULES_VERSION, SENT_TASKS, Prompt, compose, digest
+from app.money import cost_of
 from app.runstate import KIND_EMAIL, KIND_MAILBOX, RUNNING, RunTracker
 
 FETCH_LIMIT = 50
@@ -39,7 +42,54 @@ class MailboxSources(Protocol):
     async def rules(self, mailbox_id: str) -> RuleSet: ...
     async def record(self, mailbox_id: str, **values) -> None: ...
     async def due(self, now: datetime) -> list[Any]: ...
+    async def prompts(self, mailbox_id: str) -> dict[str, Prompt]: ...
     def matches(self, email: RawEmail, rules: RuleSet) -> bool: ...
+    async def track(self, row: Any, provider: Any) -> list: ...
+    async def found(self, row: Any, records: list[dict]) -> None: ...
+
+
+@dataclass(frozen=True)
+class _Analysis:
+    """What one run analyzes with: the model, the prompts in force and the prices."""
+
+    model: str
+    categories: list[str]
+    prompts: dict[str, Prompt]
+    prices: tuple[Decimal | None, Decimal | None]
+    tasks: tuple[str, ...] = INBOUND_TASKS
+
+    @property
+    def hashes(self) -> dict[str, str]:
+        return {task: digest(compose(task, self.prompts[task].instructions, self.categories)) for task in self.tasks}
+
+    @property
+    def key(self) -> str:
+        return digest(self.model, *self.hashes.values())
+
+    def provenance(self, record: dict) -> dict:
+        """The columns that say how this result came to be and what it cost."""
+        source = record.get("source")  # set when the answers were copied from an earlier result
+        used, hashes, tasks = record.get("usage") or {}, self.hashes, {}
+        for task in self.tasks:
+            # A copy cost nothing; it names the versions in force now, whose wording is the source's.
+            spent = {"unreported": 0, "input_tokens": 0, "output_tokens": 0} if source else used.get(task)
+            known = spent is not None and not spent["unreported"]
+            tasks[task] = {"version_id": self.prompts[task].version_id, "label": self.prompts[task].label,
+                           "hash": hashes[task], "rules": RULES_VERSION,
+                           "input_tokens": spent["input_tokens"] if known else None,
+                           "output_tokens": spent["output_tokens"] if known else None}
+        made = json.dumps({"categories": self.categories, "tasks": tasks})
+        if source:
+            return {"model": self.model, "model_version": source["model_version"], "prompts": made,
+                    "analysis_key": self.key, "input_tokens": 0, "output_tokens": 0, "cost": Decimal(0),
+                    "reused_from": source["id"]}
+        complete = bool(used) and not any(spent["unreported"] for spent in used.values())
+        sent = sum(spent["input_tokens"] for spent in used.values()) if complete else None
+        answered = sum(spent["output_tokens"] for spent in used.values()) if complete else None
+        return {"model": self.model, "model_version": next((s["model"] for s in used.values() if s["model"]), ""),
+                "prompts": made, "analysis_key": self.key,
+                "input_tokens": sent, "output_tokens": answered, "cost": cost_of(sent, answered, *self.prices),
+                "reused_from": ""}
 
 
 @dataclass
@@ -77,10 +127,12 @@ class PipelineService:
     def __init__(self, sources: MailboxSources, results: ResultRepository, provider_factory: Callable,
                  llm: LanguageModel, categories: list[str], *, max_concurrency: int = 2,
                  saver: Callable[[], AbstractAsyncContextManager] = lambda: nullcontext(None),
-                 notify: Notify | None = None, tracker: RunTracker | None = None) -> None:
+                 notify: Notify | None = None, tracker: RunTracker | None = None, model: str = "",
+                 prices: tuple[Decimal | None, Decimal | None] = (None, None)) -> None:
         self._sources, self._results, self._provider = sources, results, provider_factory
         self._llm, self._categories, self._concurrency, self._saver = llm, categories, max_concurrency, saver
         self._notify, self._tracker = notify, tracker
+        self._model, self._prices = model, prices
 
     async def run_mailbox(self, mailbox_id: str, run_id: str | None = None) -> RunSummary:
         """Never raises for a mailbox or model problem: the outcome is written on the mailbox's `last_status`.
@@ -159,6 +211,7 @@ class PipelineService:
             stage = "store"
             await log("store", "running", "Replacing the stored result.")
             await self._results.replace([self._row(row.uuid, record, run_id) for record in records])
+            await self._found(row, records, log)
             await log("store", "done", "Stored 1 result.")
             failed = any(record["status"] != "done" for record in records)
             await self._end(run_id, "failed" if failed else "done", "The email was analyzed again." if not failed
@@ -195,6 +248,8 @@ class PipelineService:
             stage = "store"
             await log("store", "running", f"Storing {len(records)} result{'s' if len(records) != 1 else ''}.")
             await self._results.store([self._row(row.uuid, record, run_id) for record in records])
+            replies = await self._replies(row, provider, log, run_id)
+            await self._found(row, records + replies, log)
             await log("store", "done", f"Stored {len(records)} result{'s' if len(records) != 1 else ''}.")
         except Exception as error:
             await log(stage, "failed", str(error) if isinstance(error, ProviderError) else
@@ -204,25 +259,67 @@ class PipelineService:
         summary.failed = len(records) - summary.done
         if fetched:  # only now: a run that broke above is fetched again next time
             await self._sources.record(row.uuid, last_uid=max(mail.uid for mail in fetched))
+        checked = f" {len(replies)} of your replies checked for promises." if replies else ""
         return (f"Read {summary.fetched} new email{'s' if summary.fetched != 1 else ''}: {summary.done} analyzed, "
-                f"{summary.failed} failed, {summary.skipped} already known.")
+                f"{summary.failed} failed, {summary.skipped} already known.{checked}")
+
+    async def _track(self, row, provider, log: "_Log") -> list:
+        """Record who wrote to whom. The run's results are already stored, so a failure here only waits for the
+        next run."""
+        try:
+            return await self._sources.track(row, provider)
+        except Exception as error:  # noqa: BLE001
+            logger.warning("could not update the mail ledger", extra={"context": {"error": type(error).__name__}})
+            await log("store", "running", "The mail ledger could not be updated; the next run tries again.")
+            return []
+
+    async def _replies(self, row, provider, log: "_Log", run_id: str) -> list[dict]:
+        """Read what we newly sent to clients, for the promises in it."""
+        sent = await self._track(row, provider, log)
+        if not sent:
+            return []
+        mails = [item.mail for item in sent]
+        try:
+            known = await self._results.existing_ids(row.uuid, [mail.message_id for mail in mails])
+            fresh = [mail for mail in mails if mail.message_id not in known]
+            records = await self._analyze(row.uuid, fresh, log, run_id, total=len(fresh), sent=True) if fresh else []
+            await self._results.store([self._row(row.uuid, record, run_id) for record in records])
+        except Exception as error:  # noqa: BLE001 - what arrived is already stored
+            logger.warning("could not read sent replies", extra={"context": {"error": type(error).__name__}})
+            await log("store", "running", "Your sent replies could not be checked for promises.")
+            return []
+        return records
+
+    async def _found(self, row, records: list[dict], log: "_Log") -> None:
+        """Hand on what needs acting on. The results are stored, so a failure here loses only the queue entry."""
+        try:
+            await self._sources.found(row, [record for record in records if record["status"] == "done"])
+        except Exception as error:  # noqa: BLE001
+            logger.warning("could not update the open loops", extra={"context": {"error": type(error).__name__}})
+            await log("store", "running", "The open loops could not be updated.")
 
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
-                       total: int = 0, reuse: bool = True) -> list[dict]:
+                       total: int = 0, reuse: bool = True, sent: bool = False) -> list[dict]:
         async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
             await log(box, state, text, subject, total=total, progress=progress)
 
+        # Read once, so every email of the run is analyzed with the same versions.
+        analysis = _Analysis(self._model, self._categories, await self._sources.prompts(mailbox_id), self._prices,
+                             SENT_TASKS if sent else INBOUND_TASKS)
+
         async def lookup(body_hash: str) -> dict | None:
-            found = await self._results.find_by_hash(mailbox_id, body_hash)
+            found = await self._results.find_by_hash(mailbox_id, body_hash, analysis.key)
             return self._reusable(found) if found else None
 
         subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None,
-                                        lookup if reuse else None)
+                                        lookup if reuse else None, analysis.prompts, sent)
         async with self._saver() as saver:
             graph = build_parent_graph(subgraph, lambda: [asdict(mail) for mail in emails], saver)
             config = run_config(f"mailbox-{mailbox_id}-{uuid4().hex}", self._concurrency)
             final = await graph.ainvoke({}, config)
-        return final.get("results", [])
+        # Each result is given its id here, so what was found in it can point back to it.
+        return [record | {"provenance": analysis.provenance(record), "id": new_id(),
+                          "direction": "out" if sent else "in"} for record in final.get("results", [])]
 
     async def _begin(self, row, run_id: str, kind: str, target: str = "") -> "_Log":
         log = _Log(self._tracker, run_id)
@@ -248,20 +345,23 @@ class PipelineService:
                               "reason": row.sentiment_reason, "evidence": json.loads(row.sentiment_evidence or "[]")},
                 "category": {"category": row.category, "confidence": row.confidence, "reason": row.category_reason,
                              "evidence": json.loads(row.category_evidence or "[]")},
-                "summary": row.summary}
+                "summary": row.summary, "signals": json.loads(row.signals or "{}"),
+                "source": {"id": row.uuid, "model_version": row.model_version}}
 
     @staticmethod
     def _row(mailbox_id: str, record: dict, run_id: str = "") -> PipelineResult:
         sentiment, category = record.get("sentiment") or {}, record.get("category") or {}
         return PipelineResult(
-            mailbox_id=mailbox_id, message_id=record["message_id"], subject=record["subject"],
+            uuid=record["id"], mailbox_id=mailbox_id, direction=record["direction"],
+            signals=json.dumps(record.get("signals") or {}), message_id=record["message_id"], subject=record["subject"],
             sender=record["sender"], received_at=record.get("date"), sentiment_label=sentiment.get("label", ""),
             sentiment_score=sentiment.get("score"), category=category.get("category", ""),
             confidence=category.get("confidence"), status=record["status"], failure_code=record["code"],
             run_id=run_id or None, body=record.get("body", ""), quoted=record.get("quoted", ""),
             body_hash=record.get("body_hash", ""), summary=record.get("summary", ""),
             sentiment_reason=sentiment.get("reason", ""), sentiment_evidence=json.dumps(sentiment.get("evidence") or []),
-            category_reason=category.get("reason", ""), category_evidence=json.dumps(category.get("evidence") or []))
+            category_reason=category.get("reason", ""), category_evidence=json.dumps(category.get("evidence") or []),
+            **record["provenance"])
 
     async def run_due(self, enqueue: Callable[[str], Any]) -> int:
         """Queue every active mailbox whose interval has passed; returns how many."""

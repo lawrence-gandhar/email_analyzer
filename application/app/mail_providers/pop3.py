@@ -9,11 +9,11 @@ import logging
 import poplib
 import ssl
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from email import message_from_bytes, policy, utils
 from email.message import EmailMessage
 
-from app.mail_providers.base import Connection, ProviderError, RawEmail
+from app.mail_providers.base import Connection, Folder, ProviderError, RawEmail, thread_headers
 
 TIMEOUT_SECONDS = 10
 logger = logging.getLogger(__name__)
@@ -49,8 +49,10 @@ def _raw(number: int, data: bytes) -> RawEmail:
     subject, sender = str(message["subject"] or ""), str(message["from"] or "")
     found = str(message["message-id"] or "").strip()
     message_id = found or "hash:" + hashlib.sha256(f"{number}|{subject}|{sender}|{message['date']}".encode()).hexdigest()
+    files = tuple(name for part in message.iter_attachments() if (name := part.get_filename()))
     return RawEmail(uid=number, message_id=message_id, subject=subject, sender=sender, date=_date(message),
-                    text=_body(message, "plain"), html=_body(message, "html"))
+                    text=_body(message, "plain"), html=_body(message, "html"), attachments=files,
+                    **thread_headers(lambda name: ", ".join(str(value) for value in message.get_all(name, []))))
 
 
 SEARCH_LIMIT = 500  # how many of the newest messages a search looks through
@@ -116,6 +118,31 @@ class Pop3Provider:
             return None
         except Exception as error:
             logger.warning("POP3 search failed", extra={"context": {"error": type(error).__name__}})
+            raise ProviderError("Could not read the mailbox.") from None
+        finally:
+            self._close(box)
+
+    def list_uids(self, folder: Folder, since: date) -> tuple[str, list[int]] | None:
+        """POP3 has one folder and cannot search, so every message number is listed; dates are checked later."""
+        if folder != "inbox":
+            return None
+        box = self._open()
+        try:
+            return "", list(range(1, len(box.list()[1]) + 1))
+        except Exception as error:
+            logger.warning("POP3 listing failed", extra={"context": {"error": type(error).__name__}})
+            raise ProviderError("Could not read the mailbox.") from None
+        finally:
+            self._close(box)
+
+    def fetch_uids(self, folder: Folder, uids: list[int], full: bool) -> list[RawEmail]:
+        if folder != "inbox" or not uids:
+            return []
+        box = self._open()
+        try:
+            return [_raw(n, b"\r\n".join((box.retr(n) if full else box.top(n, 0))[1])) for n in uids]
+        except Exception as error:
+            logger.warning("POP3 fetch failed", extra={"context": {"error": type(error).__name__}})
             raise ProviderError("Could not read the mailbox.") from None
         finally:
             self._close(box)
