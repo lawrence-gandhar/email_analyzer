@@ -29,6 +29,9 @@ AUDIT_ACTIONS = {
     "opportunity.changed": "Changed an opportunity",
     "opportunity.closed": "Marked an opportunity won or lost",
     "insight.opportunities_viewed": "Viewed the opportunities",
+    "action.changed": "Closed a next best action",
+    "action.assigned": "Named the owner of an action",
+    "insight.actions_viewed": "Viewed the next best actions",
 }
 
 
@@ -47,10 +50,12 @@ def build_product() -> Product:
                           ("Results", "/results", "la-chart-bar", ""),
                           ("Open loops", "/loops", "la-tasks", ""), ("Delivery", "/delivery", "la-truck", ""),
                           ("Opportunities", "/opportunities", "la-lightbulb", ""),
+                          ("Next actions", "/actions", "la-bolt", ""),
                           ("Clients", "/clients", "la-user-friends", ""), ("Prompts", "/prompts", "la-comment-dots", "")),
         role_navigation={"management": (("Client insights", "/insights/clients", "la-heartbeat", ""),
                                         ("Delivery insights", "/insights/delivery", "la-clipboard-check", ""),
-                                        ("Opportunity insights", "/insights/opportunities", "la-chart-line", ""))},
+                                        ("Opportunity insights", "/insights/opportunities", "la-chart-line", ""),
+                                        ("Action insights", "/insights/actions", "la-forward", ""))},
         notifications_url="/notifications",
         audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",

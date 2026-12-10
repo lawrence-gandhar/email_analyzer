@@ -6,7 +6,9 @@ from datetime import UTC, datetime
 from sqlalchemy import literal, select
 
 from app.actions import facts as action_facts
-from app.actions.rules import raised
+from app.actions.page import ordered, unique
+from app.actions.risk import flags
+from app.actions.rules import BY_KEY, raised
 from app.actions.service import ActionService
 from app.analytics.service import UsageRow
 from app.evidence import plain, quotes
@@ -490,8 +492,8 @@ def client_growth(report: Callable):
     return read
 
 
-def _action_facts(row, name: str, standing, found: list, now: datetime) -> action_facts.Facts:
-    """One client of one mailbox, from its standing and its opportunities, as the rules read it."""
+def _action_facts(mailbox_id: str, owner: str, name: str, standing, found: list) -> action_facts.Facts:
+    """One client, from its standing and its opportunities, as the rules read it."""
     known = standing.facts
     said = {e.result_id: e.quote or e.summary or e.subject for e in known.emails}
 
@@ -504,7 +506,7 @@ def _action_facts(row, name: str, standing, found: list, now: datetime) -> actio
     waiting = max((o for o in found if o.unanswered_since), key=lambda o: o.unanswered_since, default=None)
     fall = standing.fall
     return action_facts.Facts(
-        row.uuid, name, row.owner_username, latest("in"), latest("out"),
+        mailbox_id, name, owner, latest("in"), latest("out"),
         [action_facts.Seen(o.kind, o.topic, o.value, o.note, o.quote, o.result_id, o.message_id, o.date)
          for o in known.observations],
         [email(e) for e in known.emails],
@@ -519,16 +521,16 @@ def _action_facts(row, name: str, standing, found: list, now: datetime) -> actio
          for s in sorted(waiting.signals, key=lambda s: s.at, reverse=True)] if waiting else [])
 
 
-def client_facts_of_mailbox(sessions, settings_service) -> Callable:
-    """What the warnings and rules know of each client of one mailbox."""
+def action_facts_reader(sessions, settings_service) -> Callable:
+    """What the warnings and rules know of each client of these mailboxes, taken together."""
     health = health_service(sessions, settings_service)
     opportunities = opportunity_reader(sessions, leak_days(settings_service))
 
-    async def read(row) -> list[action_facts.Facts]:
-        standings = await health.clients([row.uuid])
-        found = (await opportunities([row.uuid])).opportunities
-        now = datetime.now(UTC)
-        return [_action_facts(row, name, standing, [o for o in found if o.client == name], now)
+    async def read(mailbox_ids: list[str], owner: str = "", client: str | None = None) -> list[action_facts.Facts]:
+        standings = await health.clients(mailbox_ids, client)
+        found = (await opportunities(mailbox_ids)).opportunities
+        mailbox_id = mailbox_ids[0] if len(mailbox_ids) == 1 else ""
+        return [_action_facts(mailbox_id, owner, name, standing, [o for o in found if o.client == name])
                 for name, standing in standings.items()]
 
     return read
@@ -536,7 +538,7 @@ def client_facts_of_mailbox(sessions, settings_service) -> Callable:
 
 def action_refresher(sessions, settings_service, actions: ActionService, notify: Callable) -> Callable:
     """Bring the actions of these mailboxes up to date and tell each owner once about the new ones."""
-    facts = client_facts_of_mailbox(sessions, settings_service)
+    facts = action_facts_reader(sessions, settings_service)
 
     async def refresh(mailboxes: list) -> int:
         created: dict[str, dict[str, int]] = {}
@@ -544,8 +546,8 @@ def action_refresher(sessions, settings_service, actions: ActionService, notify:
             if not (row.is_active and row.track_loops):
                 continue
             now = datetime.now(UTC)
-            new = await actions.refresh(row.uuid, row.owner_username,
-                                        {known.client: raised(known, now) for known in await facts(row)})
+            new = await actions.refresh(row.uuid, row.owner_username, {
+                known.client: raised(known, now) for known in await facts([row.uuid], row.owner_username)})
             if new:
                 created.setdefault(row.owner_username, {})[row.name] = new
         for owner, named in created.items():
@@ -554,3 +556,23 @@ def action_refresher(sessions, settings_service, actions: ActionService, notify:
         return sum(count for named in created.values() for count in named.values())
 
     return refresh
+
+
+def missing_reader(sessions, settings_service, actions: ActionService) -> Callable:
+    """For a client's page: the early warnings, the opportunities left alone and what is waiting to be done."""
+    facts = action_facts_reader(sessions, settings_service)
+    opportunities = opportunity_reader(sessions, leak_days(settings_service))
+
+    async def read(mailbox_ids: list[str], client: str, merged: bool) -> dict:
+        if not mailbox_ids:
+            return {"flags": [], "missed": [], "todo": []}
+        now = datetime.now(UTC)
+        found = [o for o in (await opportunities(mailbox_ids)).opportunities if o.client == client]
+        if merged:
+            found = merge(found)
+        todo = ordered(await actions.listed(mailbox_ids, client), "open")
+        return {"flags": [flag for known in await facts(mailbox_ids, client=client) for flag in flags(known, now)],
+                "missed": [o for o in found if o.stage in OPEN_STAGES and (o.leak or not o.owner)],
+                "todo": [(BY_KEY[row.rule], row) for row in (unique(todo) if merged else todo) if row.rule in BY_KEY]}
+
+    return read

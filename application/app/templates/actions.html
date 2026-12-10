@@ -1,0 +1,19 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Next actions", "What to do next for each client, raised by fixed rules from their email.") }}
+{% call page_stack() %}
+  {% if logged %}
+  <div class="alert alert-info mb-0">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</div>
+  {% endif %}
+  <ul class="nav nav-pills">
+    {% for value, name in views %}<li class="nav-item"><a class="nav-link{% if value == choice %} active{% endif %}" href="{{ path }}?view={{ value }}">{{ name }}</a></li>{% endfor %}
+  </ul>
+  {% call card() %}{{ table(action_table) }}{% endcall %}
+  {{ pagination(pages) }}
+{% endcall %}
+{% endblock %}

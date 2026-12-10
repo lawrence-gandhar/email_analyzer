@@ -7,11 +7,63 @@
 {% from "timeline/timeline.html" import timeline %}
 {% from "insight.html" import insight_card %}
 {% block content %}
+{% macro entry_card(title, entries, nothing) %}
+  {% call card(title) %}
+  <div class="p-3">
+    {% for entry in entries %}
+    <div class="mb-3">
+      <p class="mb-1"><strong>{{ entry.title }}</strong>{% if entry.note %}: {{ entry.note }}{% endif %} <span class="ui-badge ui-badge--neutral">AI suggestion</span></p>
+      <p class="mb-0 small"><mark>{{ entry.quote }}</mark> {{ entry.date.strftime("%d %b %Y") }} <a href="{{ email_base }}/{{ entry.result_id }}">Open the email</a></p>
+    </div>
+    {% else %}<p class="mb-0 text-muted">{{ nothing }}</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+{% endmacro %}
 {{ page_header(standing.facts.client, "From the last year of email. Calls, chats and meetings are not seen.") }}
 {% call page_stack() %}
   {% if logged %}
   <div class="alert alert-info mb-0">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</div>
   {% endif %}
+  <ul class="nav nav-pills">
+    <li class="nav-item"><a class="nav-link{% if not tab %} active{% endif %}" href="{{ here }}">Overview</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab %} active{% endif %}" href="{{ here }}?tab=missing">What are we missing?</a></li>
+  </ul>
+  {% if tab %}
+  {% call card("Early warnings") %}
+  <div class="p-3">
+    <p class="text-muted">Counted from their email. A reason to look, not proof of trouble.</p>
+    {% for flag in flags %}
+    <div class="mb-3">
+      <p class="mb-1"><strong>{{ flag.title }}</strong>: {{ flag.warning }}</p>
+      {% for item in flag.evidence %}<p class="mb-0 small"><mark>{{ item.quote }}</mark> <a href="{{ email_base }}/{{ item.result_id }}">Open the email</a></p>{% endfor %}
+    </div>
+    {% else %}<p class="mb-0">No warning to give.</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+  {% for title, entries, nothing in sections[:2] %}{{ entry_card(title, entries, nothing) }}{% endfor %}
+  {% call card("Opportunities missed") %}
+  <div class="p-3">
+    {% for item in missed %}
+    <p class="mb-2"><strong>{{ item.service or "Service not named" }}</strong>: {{ item.leak or "Nobody is looking after it" }} <a href="{{ email_base }}/{{ item.signals[-1].result_id }}">Open the email</a><br><mark class="small">{{ item.signals[-1].quote }}</mark></p>
+    {% else %}<p class="mb-0 text-muted">No open opportunity has been left alone.</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+  {% call card("What to do next") %}
+  <div class="p-3">
+    {% for rule, row in todo %}
+    <div class="mb-3">
+      <p class="mb-1"><strong>{{ rule.action }}</strong> by {{ row.due }}{% if row.owner %}, {{ row.owner }}{% endif %}</p>
+      <p class="mb-1 small">{{ row.reason }} {{ rule.why }}</p>
+      {% for item in row.quotes %}<p class="mb-0 small"><mark>{{ item.quote }}</mark> <a href="{{ email_base }}/{{ item.result_id }}">Open the email</a></p>{% endfor %}
+    </div>
+    {% else %}<p class="mb-0 text-muted">No action is waiting.</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+  {% else %}
   {% call card("Health") %}
     {% if score %}{{ insight_card(score, email_base) }}{% else %}<p class="p-3 mb-0">{{ standing.health.why_not }}</p>{% endif %}
     {% if fall %}{{ insight_card(fall, email_base) }}{% endif %}
@@ -34,19 +86,8 @@
   </div>
   {% endcall %}
   {% call card("Sentiment over time") %}<div class="p-3">{{ column_chart(chart) }}</div>{% endcall %}
-  {% for title, entries, nothing in sections %}
-  {% call card(title) %}
-  <div class="p-3">
-    {% for entry in entries %}
-    <div class="mb-3">
-      <p class="mb-1"><strong>{{ entry.title }}</strong>{% if entry.note %}: {{ entry.note }}{% endif %} <span class="ui-badge ui-badge--neutral">AI suggestion</span></p>
-      <p class="mb-0 small"><mark>{{ entry.quote }}</mark> {{ entry.date.strftime("%d %b %Y") }} <a href="{{ email_base }}/{{ entry.result_id }}">Open the email</a></p>
-    </div>
-    {% else %}<p class="mb-0 text-muted">{{ nothing }}</p>
-    {% endfor %}
-  </div>
-  {% endcall %}
-  {% endfor %}
+  {% for title, entries, nothing in sections %}{{ entry_card(title, entries, nothing) }}{% endfor %}
   {% call card("Timeline") %}<div class="p-3">{% if events %}{{ timeline(events) }}{% else %}<p class="mb-0 text-muted">Nothing analyzed from this client yet.</p>{% endif %}</div>{% endcall %}
+  {% endif %}
 {% endcall %}
 {% endblock %}

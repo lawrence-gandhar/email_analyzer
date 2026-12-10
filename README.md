@@ -139,6 +139,15 @@ service across the mailboxes that are not private, read only; each view is writt
 **Growth potential**: High (a high-interest open opportunity, or two or more), Medium (one), Low (none open, some
 before). Emails analyzed before this have no suggested type or date until analyzed again.
 
+**Next actions.** Eight fixed rules turn each client's email into what to do next
+([rules](docs/phases/06-risk-and-next-action/design.md#the-rules)): what is happening, why it matters, the action, who,
+by when and the expected outcome, with the words that show it. The **Next actions** page (Staff, own mailboxes) lets the
+owner be changed and an action be marked done or dismissed; one whose cause goes away closes itself, and a done or
+dismissed one returns only on newer evidence. Management has **Action insights**, read only. A client's page has a
+**What are we missing?** tab: early warnings (at-risk score, falling sentiment, gone quiet, slower replies, cancellation
+threat, trust concern, competitor), what we do well and where we fall short, opportunities left alone and what to do.
+No model writes any of it, and it sees email only.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
@@ -197,7 +206,7 @@ or dismissed). Deleting an analyzed email also takes its words out of any action
 Actions are raised after each mailbox run and once a day (01:00 UTC, by `beat`); each owner gets one notification for
 the new ones. Restart `worker` and `beat` after upgrading.
 
-Next: commitments and delivery ([design](docs/phases/04-commitments-and-delivery/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+Next: management view ([design](docs/phases/07-management-view/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test

@@ -28,7 +28,6 @@ class Found:
 @dataclass(frozen=True)
 class Rule:
     key: str
-    title: str  # what to do, in a few words
     why: str
     action: str
     outcome: str
@@ -130,24 +129,24 @@ def _engagement(facts: Facts, now: datetime) -> Found | None:
 
 
 RULES = (
-    Rule("status_update", "Send a status update", "Silence from us is read as nothing happening.",
+    Rule("status_update", "Silence from us is read as nothing happening.",
          "Schedule a proactive status update.", "They know where things stand without having to ask.", 7,
          _status_update),
-    Rule("progress_review", "Arrange a progress review", "Asking again and again shows they cannot see progress.",
+    Rule("progress_review", "Asking again and again shows they cannot see progress.",
          "Arrange a progress review.", "Fewer chasing emails and a shared view of what comes next.", 7, _progress),
-    Rule("expand_service", "Explore expanding a service", "A service they value is the easiest one to grow.",
+    Rule("expand_service", "A service they value is the easiest one to grow.",
          "Explore opportunities to expand that service.", "More of a service that already works for them.", 14, _expand),
-    Rule("initiative", "Start a business discussion", "Early talk shapes a plan before another supplier does.",
+    Rule("initiative", "Early talk shapes a plan before another supplier does.",
          "Initiate a business discussion about what they plan.", "We are part of the plan from the start.", 14,
          _initiative),
-    Rule("dissatisfaction", "Arrange a management conversation", "Unhappiness left alone becomes a lost client.",
+    Rule("dissatisfaction", "Unhappiness left alone becomes a lost client.",
          "Arrange a management-level conversation.", "The complaint is heard and a way forward agreed.", 2,
          _dissatisfaction),
-    Rule("proposal", "Follow up on the proposal", "A proposal left unanswered tends to die.",
+    Rule("proposal", "A proposal left unanswered tends to die.",
          "Initiate a follow-up.", "A decision, or knowing what stands in its way.", 2, _proposal),
-    Rule("root_cause", "Arrange a root-cause analysis", "A problem that returns was not solved.",
+    Rule("root_cause", "A problem that returns was not solved.",
          "Arrange a root-cause analysis.", "The issue stops coming back.", 7, _root_cause),
-    Rule("engagement", "Explore a new engagement", "A need we do not meet is one somebody else may.",
+    Rule("engagement", "A need we do not meet is one somebody else may.",
          "Explore a potential new engagement.", "A new piece of work, or a clear answer that we do not offer it.", 14,
          _engagement),
 )

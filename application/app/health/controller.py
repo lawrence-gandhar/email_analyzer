@@ -52,16 +52,24 @@ async def growth(request: Request, mailboxes: list, client: str, merged: bool) -
     return {"growth": rating, "opportunities": open_ones}
 
 
+async def missing(request: Request, mailboxes: list, client: str, tab: str, merged: bool) -> dict:
+    """The "What are we missing?" tab, read only when it is the one shown."""
+    if tab != "missing":
+        return {"tab": ""}
+    return {"tab": tab, **await request.app.state.missing(tracked(mailboxes), client, merged)}
+
+
 class ClientPageController(Controller):
     path = STAFF_PATH
     guards = [require("use_loops", "clients")]
 
     @get("/{client:path}")
-    async def client(self, request: Request, client: str) -> Template:
+    async def client(self, request: Request, client: str, tab: str = "") -> Template:
         mailboxes = await own_mailboxes(request)
         found = await standing(request, mailboxes, client)
         return app_page(request, "client.html", STAFF_PATH, title=found.facts.client, email_base="/results",
-                        left_out=0, logged=False, set_target="",
+                        left_out=0, logged=False, set_target="", here=address(STAFF_PATH, found.facts.client),
+                        **await missing(request, mailboxes, found.facts.client, tab, merged=False),
                         **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)),
                         **await growth(request, mailboxes, found.facts.client, merged=False))
 
@@ -80,7 +88,7 @@ class ClientInsightController(Controller):
                         clients=client_list(shown, PATH), left_out=left_out)
 
     @get("/{client:path}")
-    async def client(self, request: Request, client: str) -> Template:
+    async def client(self, request: Request, client: str, tab: str = "") -> Template:
         mailboxes = await visible_mailboxes(request)
         found = await standing(request, mailboxes, client)
         actor = await current_actor(request)
@@ -88,6 +96,8 @@ class ClientInsightController(Controller):
         left_out = await request.app.state.mailbox_service.left_out(actor)
         return app_page(request, "client.html", PATH, title=found.facts.client, email_base="/insights/email",
                         left_out=left_out, logged=True, set_target=address(PATH, found.facts.client),
+                        here=address(PATH, found.facts.client),
+                        **await missing(request, mailboxes, found.facts.client, tab, merged=True),
                         **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)),
                         **await growth(request, mailboxes, found.facts.client, merged=True))
 
