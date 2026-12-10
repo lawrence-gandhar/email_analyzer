@@ -1,0 +1,140 @@
+"""The dashboards as tiles, charts and short tables. Counting is done elsewhere; this only picks and orders."""
+
+from datetime import date, datetime, timedelta
+
+from service_kit.web import when
+from ui_kit import Action, Actions, ChartPoint, Column, ColumnChart, Stacked, Table, Tile
+
+from app.dashboards.facts import ESCALATION, GAP, LATE, REPEATED, UNANSWERED, UNOWNED, Item, Overview
+
+VIEWS = (("leadership", "Leadership"), ("business", "Business development"), ("delivery", "Delivery"))
+SHOWN = 10
+NEW = timedelta(days=30)
+SALES = {"upsell": "Upsell", "cross_sell": "Cross-sell", "renewal": "Renewal"}
+
+
+def _count(label: str, found: int, icon: str, tone: str = "neutral") -> Tile:
+    return Tile(label, str(found), icon, tone if found else "neutral")
+
+
+def staff_tiles(overview: Overview, now: datetime) -> list[Tile]:
+    """What is added to the Staff dashboard beside the three it had."""
+    today = now.date().isoformat()
+    return [
+        _count("Pending replies", len(overview.of(UNANSWERED)), "la-reply", "warning"),
+        _count("Late promises", len(overview.of(LATE)), "la-clock", "danger"),
+        _count("Actions due", sum(bool(t.due) and t.due <= today for t in overview.todos), "la-bolt", "warning"),
+        _count("Appreciation, last 30 days", sum(p.at > now - NEW for p in overview.praise), "la-thumbs-up", "success")]
+
+
+def _open(base: str, result_id: str) -> Actions:
+    return Actions([Action("Open the email", "la-envelope-open", href=f"{base}/{result_id}")] if result_id else [])
+
+
+def _table(ident: str, headings: tuple[str, ...], rows: list[dict], empty: str) -> Table:
+    keys = ["client", "what", "since", "actions"][:len(headings)]
+    return Table(ident, [Column(key, heading) for key, heading in zip(keys, headings)], rows[:SHOWN], empty)
+
+
+def _items(ident: str, items: list[Item], empty: str, base: str) -> dict:
+    rows = [{"client": item.client, "what": item.text, "since": when(item.at), "actions": _open(base, item.result_id)}
+            for item in sorted(items, key=lambda item: item.at)]
+    more = f" The {SHOWN} oldest of {len(rows)}." if len(rows) > SHOWN else ""
+    return {"table": _table(ident, ("Client", "What", "Since", ""), rows, empty), "more": more}
+
+
+def _chart(title: str, points: list[tuple[str, float | None]], top: float, written, empty: str) -> ColumnChart:
+    named = [ChartPoint(f"{date.fromisoformat(month + '-01'):%b %Y}", float(value), written(value))
+             for month, value in points if value is not None]
+    return ColumnChart(title, named, top, written(top), written(top / 2), written(0), empty)
+
+
+def _clients(overview: Overview) -> dict:
+    risky = [c for c in overview.clients if c.band == "At risk" or c.fall or c.quiet]
+    rows = [{"client": c.name,
+             "what": Stacked(c.band or "Not enough mail to score",
+                             " · ".join(part for part in (f"feeling fell {c.fall}" if c.fall else "",
+                                                          "gone quiet" if c.quiet else "") if part)),
+             "since": "—" if c.score is None else str(c.score)}
+            for c in sorted(risky, key=lambda c: (c.score is None, c.score or 0, c.name))]
+    return {"title": "Clients to watch", "more": "",
+            "table": _table("watch", ("Client", "How they stand", "Health"), rows, "No client needs watching.")}
+
+
+def _leadership(overview: Overview, now: datetime, base: str) -> dict:
+    bands = {band: sum(c.band == band for c in overview.clients)
+             for band in ("Healthy", "Needs attention", "At risk")}
+    new = [o for o in overview.opportunities if o.open and o.first_seen > now - NEW]
+    missed = [o for o in overview.opportunities
+              if o.leak or (o.stage == "lost" and o.closed_at and o.closed_at > now - NEW)]
+    traffic_top = max((count for _, count in overview.traffic), default=0) or 1
+    return {
+        "tiles": [_count("Healthy clients", bands["Healthy"], "la-smile", "success"),
+                  _count("Need attention", bands["Needs attention"], "la-meh", "warning"),
+                  _count("At risk", bands["At risk"], "la-frown", "danger"),
+                  _count("New opportunities, 30 days", len(new), "la-lightbulb", "success"),
+                  _count("Missed opportunities", len(missed), "la-hourglass-end", "warning"),
+                  _count("Open opportunities", sum(o.open for o in overview.opportunities), "la-funnel-dollar"),
+                  _count("Open escalations", len(overview.of(ESCALATION)), "la-exclamation-triangle", "danger")],
+        "charts": [_chart("Client feeling by month", [(m, None if v is None else (v + 1) * 50)
+                                                      for m, v in overview.feeling],
+                          100, lambda v: f"{v:.0f}", "No analyzed email in these months."),
+                   _chart("Messages by month", [(m, count or None) for m, count in overview.traffic], traffic_top,
+                          lambda v: f"{v:,.0f}", "No mail in these months.")],
+        "note": "Feeling runs from 0 (very negative) to 100 (very positive). No money amounts are estimated.",
+        "tables": [_clients(overview),
+                   {"title": "Open escalations",
+                    **_items("escalations", overview.of(ESCALATION), "No escalation is open.", base)}],
+        "links": [("/insights/clients", "Client insights"), ("/insights/opportunities", "Opportunity insights")]}
+
+
+def _business(overview: Overview, now: datetime, base: str) -> dict:
+    open_ones = [o for o in overview.opportunities if o.open]
+    new = [o for o in open_ones if o.first_seen > now - NEW]
+    soon = (now + timedelta(days=90)).date().isoformat()
+    rows = [{"client": o.client,
+             "what": Stacked(o.service or "Unnamed service",
+                             " · ".join(part for part in (SALES.get(o.sale_type, ""), o.leak,
+                                                          "" if o.owner else "no owner") if part)),
+             "since": when(o.first_seen), "actions": _open(base, o.result_id)}
+            for o in sorted(open_ones, key=lambda o: (not o.leak, bool(o.owner), o.first_seen))]
+    return {
+        "tiles": [_count("New opportunities, 30 days", len(new), "la-lightbulb", "success"),
+                  _count("Upsell and cross-sell", sum(o.sale_type in ("upsell", "cross_sell") for o in open_ones),
+                         "la-level-up-alt"),
+                  _count("Dormant clients", sum(c.quiet for c in overview.clients), "la-user-clock", "warning"),
+                  _count("Proposals pending", sum(o.stage == "proposal_sent" for o in open_ones), "la-file-signature"),
+                  _count("Left without follow-up", sum(bool(o.leak) for o in open_ones), "la-hourglass-end", "warning"),
+                  _count("Renewals in 90 days",
+                         sum(o.sale_type == "renewal" and o.expected <= soon for o in open_ones), "la-sync"),
+                  _count("Without an owner", sum(not o.owner for o in open_ones), "la-user-slash", "warning")],
+        "charts": [], "note": "A renewal with no date named counts as coming up.",
+        "tables": [{"title": "Open opportunities", "more": "",
+                    "table": _table("opps", ("Client", "Opportunity", "First seen", ""), rows,
+                                    "No opportunity is open.")}],
+        "links": [("/insights/opportunities", "Opportunity insights")]}
+
+
+def _delivery(overview: Overview, now: datetime, base: str) -> dict:
+    sections = (("late", "Late promises", LATE, "No promise is late."),
+                ("replies", "Pending replies", UNANSWERED, "Nobody is waiting for a reply."),
+                ("escalations", "Open escalations", ESCALATION, "No escalation is open."),
+                ("gaps", "Expectations we are not meeting", GAP, "No high gap."))
+    return {
+        "tiles": [_count("Late promises", len(overview.of(LATE)), "la-clock", "danger"),
+                  _count("Open escalations", len(overview.of(ESCALATION)), "la-exclamation-triangle", "danger"),
+                  _count("Repeated follow-ups", len(overview.of(REPEATED)), "la-redo", "warning"),
+                  _count("Pending replies", len(overview.of(UNANSWERED)), "la-reply", "warning"),
+                  _count("High expectation gaps", len(overview.of(GAP)), "la-not-equal", "warning"),
+                  _count("Without an owner", len(overview.of(UNOWNED)), "la-user-slash", "warning")],
+        "charts": [], "note": "Mail is not linked to projects, so nothing here is split by project.",
+        "tables": [{"title": title, **_items(ident, overview.of(kind), empty, base)}
+                   for ident, title, kind, empty in sections],
+        "links": [("/insights/delivery", "Delivery insights")]}
+
+
+BUILDERS = {"leadership": _leadership, "business": _business, "delivery": _delivery}
+
+
+def dashboard_of(view: str, overview: Overview, now: datetime, base: str) -> dict:
+    return BUILDERS[view](overview, now, base)

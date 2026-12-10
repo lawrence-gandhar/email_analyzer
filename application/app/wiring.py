@@ -1,7 +1,7 @@
 """Where the mailbox and filter features are handed to the pipeline, which knows neither."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import literal, select
 
@@ -14,13 +14,19 @@ from app.analytics.service import UsageRow
 from app.contacts.page import contact_table
 from app.contacts.pipeline import Line, contacts, dependency
 from app.contacts.service import ContactService
+from app.accounts.models import MANAGEMENT_ROLE, Staff
+from app.actions.repository import ActionRepository
+from app.dashboards import facts as board
+from app.dashboards.kpis import Ask, KpiFacts, Message as KpiMessage, Promise
+from app.dashboards.repository import BriefingRepository
+from app.dashboards.service import Audience, BriefingService
 from app.team.metrics import Loop as TeamLoop, Mail as TeamMail, Person
 from app.evidence import plain, quotes
 from app.delivery.facts import Gap, Item, Report, Wait
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
 from app.health.facts import ClientFacts, EmailFact, LoopFact, MessageFact, SeenFact
-from app.health.score import Targets
+from app.health.score import Targets, score
 from app.health.service import HealthService
 from app.insights.controller import OpenedEmail
 from app.ledger.delivery import WINDOW as DELIVERY_WINDOW, delivery
@@ -331,16 +337,20 @@ def client_reader(sessions):
 
 def health_service(sessions, settings_service) -> HealthService:
     """Client health, handed the reader, the Admin's targets and the ledger's own silence flags."""
-    async def targets() -> Targets:
-        live = await settings_service.live()
-        return Targets(live.reply_hours, live.healthy_at, live.attention_at, await settings_service.client_hours())
-
     def silence(found: dict[str, ClientFacts], now: datetime) -> dict:
         messages = (Message(m.mailbox_id, m.thread_key, m.direction, name, m.sent_at)
                     for name, facts in found.items() for m in facts.messages)
         return {client.name: client for client in clients(messages, now)}
 
-    return HealthService(client_reader(sessions), targets, silence)
+    return HealthService(client_reader(sessions), health_targets(settings_service), silence)
+
+
+def health_targets(settings_service) -> Callable:
+    async def targets() -> Targets:
+        live = await settings_service.live()
+        return Targets(live.reply_hours, live.healthy_at, live.attention_at, await settings_service.client_hours())
+
+    return targets
 
 
 # What needs attention first, in each list.
@@ -697,3 +707,157 @@ def communication_reader(sessions) -> Callable:
         return found
 
     return read
+
+
+MONTHS_SHOWN = 6
+
+
+def overview_reader(sessions, settings_service) -> Callable:
+    """What the dashboards and the briefing say about a set of mailboxes, each figure from the feature that counts
+    it. `merged` is for reading across people: one opportunity for each client and service."""
+    health = health_service(sessions, settings_service)
+    opportunities = opportunity_reader(sessions, leak_days(settings_service))
+    delivered = delivery_report(sessions, settings_service)
+    actions = ActionService(ActionRepository(sessions))
+    mail = MailMessage
+
+    async def read(mailbox_ids: list[str], merged: bool, now: datetime) -> board.Overview:
+        if not mailbox_ids:
+            return board.Overview()
+        standings = await health.clients(mailbox_ids)
+        found = (await opportunities(mailbox_ids)).opportunities
+        report = await delivered(mailbox_ids)
+        todo = ordered(await actions.listed(mailbox_ids), "open")
+        async with sessions() as session:
+            where: dict[str, set[str]] = {}
+            for client, box in await session.execute(select(mail.client, mail.mailbox_id).where(
+                    mail.mailbox_id.in_(mailbox_ids)).distinct()):
+                where.setdefault(client, set()).add(box)
+            praise = list(await session.scalars(select(Observation).where(
+                Observation.mailbox_id.in_(mailbox_ids), Observation.kind == "appreciation",
+                Observation.verdict != NOT_REAL, Observation.observed_at >= now - DELIVERY_WINDOW
+            ).order_by(Observation.observed_at.desc())))
+
+        def clients_of(name: str, st) -> board.Client:
+            fall = st.fall
+            return board.Client(
+                name, tuple(sorted(where.get(name, ()))), st.health.score, st.health.band,
+                f"from {fall.before:+.2f} to {fall.recent:+.2f}" if fall else "", st.gone_quiet, st.slowing,
+                fall.emails[0].result_id if fall and fall.emails else "")
+
+        items = [board.Item(board.UNANSWERED, w.client, (w.mailbox_id,), w.subject, w.since, w.result_id)
+                 for w in report.unanswered]
+        items += [board.Item(board.REPEATED, w.client, (w.mailbox_id,), w.subject, w.since, w.result_id)
+                  for w in report.repeated if not w.answered]
+
+        def item(kind: str, i) -> board.Item:
+            return board.Item(kind, i.client, (i.mailbox_id,), i.quote or i.note, i.opened_at, i.result_id, i.due)
+
+        items += [item(board.LATE, i) for i in report.promises if i.state in ("overdue", "lapsed")]
+        items += [item(board.ESCALATION, i) for i in report.asks if i.kind == "escalation" and i.state == "waiting"]
+        items += [item(board.UNOWNED, i) for i in report.unowned]
+        items += [board.Item(board.GAP, g.client, (g.mailbox_id,), g.expected, g.date, g.expected_result, g.due)
+                  for g in report.gaps if g.level == "High"]
+
+        boxes: dict[tuple, set[str]] = {}
+        for row in todo:
+            boxes.setdefault((row.client, row.rule), set()).add(row.mailbox_id)
+        scored = [(e.date, e.score) for st in standings.values() for e in st.facts.emails if e.score is not None]
+        sent = [m.sent_at for st in standings.values() for m in st.facts.messages]
+        months = _months(now, MONTHS_SHOWN)
+
+        def of_month(moment: datetime) -> str:
+            return _utc(moment).strftime("%Y-%m")
+
+        feeling = []
+        for month in months:
+            values = [value for at, value in scored if of_month(at) == month]
+            feeling.append((month, sum(values) / len(values) if values else None))
+        return board.Overview(
+            [clients_of(name, st) for name, st in sorted(standings.items())],
+            [_opportunity(o) for o in (merge(found) if merged else found)],
+            items,
+            [board.Praise(r.client, (r.mailbox_id,), r.quote, _utc(r.observed_at), r.result_id)
+             for r in once_per_email(praise)],
+            [board.Todo(r.client, tuple(sorted(boxes[r.client, r.rule])) if merged else (r.mailbox_id,),
+                        BY_KEY[r.rule].action, r.due, r.owner, r.quotes[0].result_id if r.quotes else "")
+             for r in (unique(todo) if merged else todo) if r.rule in BY_KEY],
+            feeling, [(month, sum(of_month(at) == month for at in sent)) for month in months])
+
+    return read
+
+
+def _months(now: datetime, count: int) -> list[str]:
+    """The last `count` months, oldest first, as YYYY-MM."""
+    index = now.year * 12 + now.month - 1
+    return [f"{(i // 12):04d}-{i % 12 + 1:02d}" for i in range(index - count + 1, index + 1)]
+
+
+def _opportunity(o) -> board.Opportunity:
+    last = o.signals[-1]
+    return board.Opportunity(
+        o.client, tuple(sorted({s.mailbox_id for s in o.signals})), o.service, o.stage, o.sale_type,
+        min(_utc(s.at) for s in o.signals), o.owner, o.leak, o.expected,
+        _utc(o.closed_at) if o.closed_at else None, last.quote, last.result_id)
+
+
+def kpi_reader(sessions, settings_service) -> Callable:
+    """The stored facts the KPIs are counted from, for a period of `days` and the one before."""
+    read_clients = client_reader(sessions)
+    opportunities = opportunity_reader(sessions, leak_days(settings_service))
+    targets = health_targets(settings_service)
+
+    async def read(mailbox_ids: list[str], days: int, now: datetime) -> KpiFacts:
+        if not mailbox_ids:
+            return KpiFacts()
+        clients_found = await read_clients(mailbox_ids)
+        limits = await targets()
+        async with sessions() as session:
+            loops = list(await session.scalars(select(OpenLoop).where(
+                OpenLoop.mailbox_id.in_(mailbox_ids), OpenLoop.status != DISMISSED,
+                OpenLoop.loop_kind.in_(("promise", "escalation", "question"))).order_by(OpenLoop.id)))
+        promises, asks = [], []
+        for loop in _one_of_each_loop(loops):
+            if loop.loop_kind != "promise":
+                asks.append(Ask(_utc(loop.opened_at), loop.status == OPEN))
+            elif loop.due:
+                state = fulfilment(loop, now.date())
+                on_time = (not late(loop) if state == "fulfilled"
+                           else False if state in ("overdue", "lapsed") else None)
+                promises.append(Promise(date.fromisoformat(loop.due), on_time))
+        messages = sorted((KpiMessage(name, m.thread_key, m.direction, m.sent_at)
+                           for name, known in clients_found.items() for m in known.messages),
+                          key=lambda m: m.sent_at)
+        return KpiFacts(
+            messages,
+            [_opportunity(o) for o in merge((await opportunities(mailbox_ids)).opportunities)],
+            [(e.date, e.score) for known in clients_found.values() for e in known.emails if e.score is not None],
+            promises, asks,
+            {back: {name: score(known, now - timedelta(days=back), limits).band
+                    for name, known in clients_found.items()} for back in (0, days, 2 * days)})
+
+    return read
+
+
+def briefing_builder(sessions, settings_service, notify: Callable) -> Callable:
+    """Build every briefing that is due: one for each Staff user with a tracked mailbox, from their own, and one
+    for Management from the mailboxes not marked private."""
+    service = BriefingService(BriefingRepository(sessions))
+    overview = overview_reader(sessions, settings_service)
+
+    async def build_due() -> int:
+        live = await settings_service.live()
+        async with sessions() as session:
+            boxes = list(await session.scalars(select(Mailbox).where(
+                Mailbox.is_active.is_(True), Mailbox.track_loops.is_(True)).order_by(Mailbox.id)))
+            people = list(await session.scalars(select(Staff).where(Staff.is_active.is_(True)).order_by(Staff.id)))
+        audiences = [Audience(p.username, own, [p.username]) for p in people
+                     if (own := [m.uuid for m in boxes if m.owner_username == p.username])]
+        managers = [p.username for p in people if p.role == MANAGEMENT_ROLE]
+        shared = [m.uuid for m in boxes if not m.private]
+        if managers and shared:
+            audiences.append(Audience("", shared, managers))
+        return await service.build_due(live.briefing_frequency, live.briefing_hour, live.briefing_timezone,
+                                       audiences, overview, notify)
+
+    return build_due

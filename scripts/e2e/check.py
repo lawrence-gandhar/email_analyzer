@@ -7,6 +7,7 @@ import imaplib
 import os
 import re
 import smtplib
+import subprocess
 import sys
 import time
 from email.message import EmailMessage
@@ -16,6 +17,7 @@ from pathlib import Path
 import httpx
 
 BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:8000")
+COMPOSE = ("docker", "compose", "-f", "compose.yaml", "-f", "compose.test.yaml")  # COMPOSE_PROJECT_NAME is honoured
 
 
 def env(name: str) -> str:
@@ -110,6 +112,7 @@ def main() -> None:
         check_action_insights(admin, f"m{suffix}")
         check_people(admin, staff, f"m{suffix}")
         check_refetch(staff, mailbox)
+        check_dashboards(admin, staff, f"m{suffix}")
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -289,6 +292,27 @@ def check_refetch(staff: httpx.Client, mailbox: str) -> None:
         else:
             sys.exit(f"FAIL: deleted emails did not come back after {path}")
     print("OK: deleted and cleared emails are fetched again.")
+
+
+def check_dashboards(admin: httpx.Client, staff: httpx.Client, lead_name: str) -> None:
+    assert "Pending replies" in staff.get("/").text, "FAIL: no new Staff tiles"
+    with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as lead:
+        sign_in(lead, lead_name, "e2e-password-long")
+        for view in ("leadership", "business", "delivery"):
+            assert "recorded in the audit log" in lead.get(f"/insights/dashboard?view={view}").text, f"FAIL: {view}"
+        assert "Unresolved issue rate" in lead.get("/insights/kpis?days=7").text, "FAIL: no KPIs"
+        # Built by beat within a quarter of an hour; here the worker is asked at once.
+        subprocess.run([*COMPOSE, "exec", "-T", "worker", "celery", "-A", "app.worker:celery_app", "call",
+                        "briefing.build_due"], check=True, capture_output=True)
+        for _ in range(60):
+            page = staff.get("/briefing").text
+            if "Client risks" in page:
+                break
+            time.sleep(2)
+        else:
+            sys.exit("FAIL: no briefing was built")
+        assert "Management attention required" in lead.get("/insights/briefing").text, "FAIL: no shared briefing"
+    print("OK: the new tiles, three dashboards, KPIs and a briefing for Staff and Management.")
 
 
 if __name__ == "__main__":

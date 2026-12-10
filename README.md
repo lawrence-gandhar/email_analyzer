@@ -23,7 +23,7 @@ docker compose up --build
   out of Management's view (a copy of the same email in a mailbox that is not private is still visible); the
   **Mailboxes** page tells Staff what Management can read. `/insights/email/<result id>` shows Management one analyzed
   email with its quotes highlighted, without the earlier messages it quoted and without any action; each opening is
-  written to the audit log. No page lists those links yet: later phases' insights will.
+  written to the audit log.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
   **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
@@ -185,6 +185,16 @@ this, tracking off, not kept, or nothing noticed.
 observations, and on confirmation analyzes each again in full, at the usual cost. The new result replaces the old one,
 which stays in the history; a try that fails leaves the old result in place. Nothing is added to **Open loops**.
 
+**Dashboards and briefing.** The Staff **Dashboard** adds pending replies, late promises, actions due and praise to
+its tiles. Management has **Dashboards** (Leadership, Business development, Delivery) and **KPIs**: the nine of the
+project plan, each defined on screen, over 7, 30 or 90 days against the period before. A figure with nothing behind it,
+or a period older than the mail held, reads "Not enough data"; deleting results changes past figures. A **briefing**
+(client risks, opportunities, pending actions, good news, what needs management) is built daily or on Mondays, at the
+hour and time zone set on **Settings** (default daily, 07:00 UTC), one for each Staff user with a tracked mailbox and
+one for Management over the mailboxes not marked private. It is a page with a notification and is not emailed. All of it
+is counted from stored facts, with no model call. Clearing a mailbox takes its lines out of stored briefings, and making
+one private hides its lines from Management.
+
 **Client pages.** On **Clients**, each client has a health score that opens their page: the score with each part and
 why, whether sentiment is deteriorating, sentiment by week, what we do well, where we fall short, leadership feedback
 and a timeline, each AI finding with its quote and a link to the email. The score is counted, not asked of a model:
@@ -224,7 +234,10 @@ read again over the next runs of each mailbox (downgrading drops the addresses).
 of roles set by hand; deleting the last email that names an address removes its entry. Migration 0027 adds a team to
 Staff accounts, which the Admin sets on the Staff page.
 
-Next: dashboards and briefings ([design](docs/phases/08-dashboards-and-briefings/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+Migration 0029 adds the `briefing` table (downgrading drops the stored briefings). Briefings are built by `beat` and
+`worker`, so restart both after upgrading.
+
+Next: AI narratives ([design](docs/phases/09-ai-narratives/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test
@@ -240,8 +253,9 @@ uv venv --python 3.12 .venv
 Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
 checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
 prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
-and a reply filed in Sent closes it. To keep a stack you already run untouched, give
-this one its own project name and port: `-p ea-e2e`, `WEB_PORT=8010`, `E2E_BASE=http://127.0.0.1:8010`:
+and a reply filed in Sent closes it. At the end it asks the test stack's worker, through `docker compose`, to build the
+briefings. To keep a stack you already run untouched, give this one its own project name and port first:
+`export COMPOSE_PROJECT_NAME=ea-e2e WEB_PORT=8010 E2E_BASE=http://127.0.0.1:8010`:
 
 ```bash
 docker compose -f compose.yaml -f compose.test.yaml up -d --build

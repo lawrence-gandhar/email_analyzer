@@ -10,25 +10,34 @@ Show each audience what needs attention without making them look for it.
 
 ## To build
 
-### `[ ]` Dashboards
+### `[x]` Dashboards
 - **Leadership** (Management): client health, at risk, new and missed opportunities, sentiment trend, escalations,
   engagement.
 - **Business development** (Management): the phase 05 views in one place.
 - **Delivery** (Management): late commitments, escalations, repeats, pending replies, gaps.
 - **Mine** (Staff): pending replies, commitments, follow-ups, praise, issues to escalate. Extends today's tiles.
 
-Built from `Tile`, `Table`, `ColumnChart` and the functions of earlier phases; no new counting.
+Built from `Tile`, `Table`, `ColumnChart` and the functions of earlier phases; no new counting. Left out: satisfaction
+by project (mail is not linked to projects), money amounts, and communication suggestions (phase 09).
 
-### `[ ]` Briefing
+### `[x]` Briefing
 Daily or weekly, by the existing Celery beat: risks, opportunities, pending actions, good news, needs management. Kept
 and shown on a page, with a notification. It is not emailed: the application sends no mail.
 
-### `[ ]` Platform KPIs
-The ten of your section 15, each with its definition on screen, compared with the previous period.
+### `[x]` Platform KPIs
+The nine of section 15 of the project plan, each with its definition on screen, compared with the previous period.
 
 ## What could break, and the guard
 Admin and Staff dashboards keep every present tile.
 
-## Open questions
-1. Briefing daily or weekly, and at what time and time zone?
-2. Should it be emailed later? That needs an outgoing mail server.
+## Decisions (10 December 2026)
+1. **Schedule:** the Admin chooses daily or weekly (Mondays), the hour and the time zone on Settings. Default: daily,
+   07:00, UTC.
+2. **Recipients:** Management gets one briefing over every mailbox not marked private; each Staff user with a tracked
+   mailbox gets one over their own.
+3. **Email:** none. A page and a notification.
+4. **KPIs:** Management only, over 7, 30 or 90 days against the period before (30 to start). The project plan lists
+   nine, so nine are built.
+
+The briefing and the KPIs are counted from stored facts; no model is asked. A stored briefing line remembers the
+mailboxes it came from: it is deleted when one of them is cleared, and hidden from Management when one is made private.

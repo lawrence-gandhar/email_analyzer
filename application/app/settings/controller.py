@@ -7,6 +7,7 @@ from service_kit.auth.guards import require
 from service_kit.web import FormData, app_page, page, redirect
 from ui_kit import Field
 
+from app.schedule import FREQUENCIES
 from app.settings.service import SettingsService
 
 PATH = "/settings"
@@ -49,6 +50,12 @@ def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_
         Field("leak_days", "Days before an opportunity counts as leaked", "number", value=data.get("leak_days", ""),
               error=errors.get("leak_days", ""),
               help="With no follow-up, or a proposal unanswered, for longer than this. Empty means 14."),
+        Field("briefing_frequency", "Briefing", "select", value=data.get("briefing_frequency", "daily"),
+              options=tuple(FREQUENCIES.items()), error=errors.get("briefing_frequency", "")),
+        Field("briefing_hour", "Briefing hour (0 to 23)", "number", value=data.get("briefing_hour", ""),
+              error=errors.get("briefing_hour", ""), help="Empty means 7."),
+        Field("briefing_timezone", "Briefing time zone", value=data.get("briefing_timezone", ""),
+              error=errors.get("briefing_timezone", ""), placeholder="Asia/Kolkata", help="Empty means UTC."),
         Field("price_input", "Price per 1 million input tokens (USD)", value=data.get("price_input", ""),
               error=errors.get("price_input", ""), placeholder="0.15",
               help="Used to cost each analysis from now on. Both prices are needed; results already stored keep theirs."),
@@ -60,6 +67,7 @@ def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_
 def summary(fields: list[Field], data: dict[str, str], key_unreadable: bool) -> list[tuple[str, str]]:
     """What the page shows while the form is closed: each setting's label and its current value."""
     shown = {"llm_key": "Cannot be read. Edit the settings and enter it again." if key_unreadable else data.get("llm_key")}
+    shown["briefing_frequency"] = FREQUENCIES.get(data.get("briefing_frequency", ""))
     return [(field.label, shown.get(field.name, data.get(field.name)) or "Not set") for field in fields]
 
 

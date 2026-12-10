@@ -1,4 +1,6 @@
-"""The landing page: usage, spend and service health for the Admin, a short welcome for Staff."""
+"""The landing page: usage, spend and service health for the Admin, what is waiting for Staff."""
+
+from datetime import UTC, datetime
 
 from litestar import Request, get
 from litestar.response import Template
@@ -11,6 +13,7 @@ from ui_kit import Badge, Column, Table, Tile
 
 from app.analytics import view
 from app.analytics.controller import overview
+from app.dashboards.page import staff_tiles
 from app.ledger.controller import my_clients
 from app.scope import own_mailboxes
 
@@ -23,9 +26,12 @@ async def waiting_tiles(request: Request) -> list[Tile]:
     entries = await request.app.state.loop_service.queue([m.uuid for m in mailboxes])
     escalations = sum(entry.loop.loop_kind == "escalation" for entry in entries)
     quiet = sum(client.gone_quiet for client in await my_clients(request))
+    now = datetime.now(UTC)
+    mine = await request.app.state.overview([m.uuid for m in mailboxes if m.track_loops], False, now)
     return [Tile("Open loops", str(len(entries)), "la-tasks"),
             Tile("Escalations", str(escalations), "la-exclamation-triangle", "danger" if escalations else "neutral"),
-            Tile("Clients gone quiet", str(quiet), "la-user-clock", "warning" if quiet else "neutral")]
+            Tile("Clients gone quiet", str(quiet), "la-user-clock", "warning" if quiet else "neutral"),
+            *staff_tiles(mine, now)]
 
 
 @get("/", guards=[require("view_dashboard", "dashboard")])
