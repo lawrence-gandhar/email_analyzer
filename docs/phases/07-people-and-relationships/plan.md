@@ -6,7 +6,7 @@ Branch `feature/relationships`.
 - `[x]` **0. Ask the open questions** (question 1 blocks everything below).
 - `[x]` **1. Contact on the ledger:** migration, `ledger/service.py` records it, old rows stay empty. Tests: existing
   ledger and silence tests unchanged.
-- `[ ]` **2. Contacts and roles:** package, table, deletion, edit form.
+- `[~]` **2. Contacts and roles:** package, table, deletion, edit form.
 - `[ ]` **3. Stakeholder silence and dependency risk** (pure). Tests: your single-employee example.
 - `[ ]` **4. Teams** on Staff.
 - `[ ]` **5. Communication metrics** including proactive and reactive. Tests per metric. Commit `feat: team metrics`.

@@ -208,7 +208,8 @@ the new ones. Restart `worker` and `beat` after upgrading.
 
 **The client's addresses.** The mail history keeps who at the client wrote and who of theirs was in To or Cc, never
 our addresses or any text. Tell Staff before upgrading. Migration 0025 adds this; mail already recorded has its headers
-read again over the next runs of each mailbox (downgrading drops the addresses).
+read again over the next runs of each mailbox (downgrading drops the addresses). Migration 0026 adds the `contact` table
+of roles set by hand; deleting the last email that names an address removes its entry.
 
 Next: management view ([design](docs/phases/07-management-view/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.

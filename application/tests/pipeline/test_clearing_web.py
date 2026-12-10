@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from app.actions.models import Action
+from app.contacts.models import Contact
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.mailboxes.models import Mailbox
@@ -202,3 +203,17 @@ def test_deleting_emails_takes_their_words_out_of_the_actions(web):
     [kept] = all_of(web, Action)
     assert kept.rule == "root_cause" and "<1@x>" not in kept.evidence and "<2@x>" in kept.evidence
     assert kept.reason == "Some of the emails behind this were deleted."  # it may have repeated their words
+
+
+def test_deleting_the_last_email_of_a_contact_removes_what_was_recorded_about_them(web):
+    mailbox, first, _ = two_emails(web)
+    with db(web) as session:
+        by_id = {row.message_id: row for row in session.scalars(select(MailMessage))}
+        by_id["<1@x>"].contact = "gone@example.com"
+        by_id["<2@x>"].contact, by_id["<2@x>"].recipients = "stays@example.com", "copied@example.com"
+        session.commit()
+    store(web, *(Contact(client="example.com", address=address, role="technical")
+                 for address in ("gone@example.com", "stays@example.com", "copied@example.com")))
+    sign_in(web, "alice", STAFF_PASSWORD)
+    assert post(web, f"/results/{first}/delete", {}).status_code == 204
+    assert sorted(row.address for row in all_of(web, Contact)) == ["copied@example.com", "stays@example.com"]
