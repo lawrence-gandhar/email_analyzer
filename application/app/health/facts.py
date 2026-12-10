@@ -25,6 +25,7 @@ class EmailFact:
     label: str
     score: float | None
     summary: str = ""
+    quote: str = ""  # the first words the AI quoted as showing the feeling
 
 
 @dataclass(frozen=True)

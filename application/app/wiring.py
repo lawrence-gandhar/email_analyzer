@@ -280,7 +280,8 @@ def client_reader(sessions):
             if name in found and not (row.message_id and row.message_id in taken):
                 taken.add(row.message_id)
                 found[name].emails.append(EmailFact(row.uuid, row.message_id, _utc(sent_at), row.subject,
-                                                    row.sentiment_label, row.sentiment_score, row.summary))
+                                                    row.sentiment_label, row.sentiment_score, row.summary,
+                                                    next(iter(quotes(row.sentiment_evidence)), "")))
         for row in _judged_once(loops, lambda r: (r.message_id, r.loop_kind, r.subtype, plain(r.quote))):
             if row.client in found:
                 found[row.client].loops.append(LoopFact(row.result_id, row.loop_kind, row.subtype, row.note,

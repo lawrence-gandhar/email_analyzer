@@ -9,12 +9,13 @@ One page per client: how the relationship stands, which way it is moving, and wh
 
 ## To build
 
-### `[ ]` Sentiment over time
+### `[~]` Sentiment over time
 Weekly and monthly mean score per client from stored results. **Deteriorating** when the last 28 days average at least
-0.3 below the 28 before, with 3 or more emails in each. The date bucketing in `analytics/service.py` moves to a shared
+0.3 below the 28 before, with 3 or more emails in each, **or** the last 14 days average at least 0.3 below the 14 before, with 2 or more in each
+(so a slide over four weeks shows). The date bucketing in `analytics/service.py` moves to a shared
 module and is used by both.
 
-### `[ ]` Health score
+### `[~]` Health score
 Pure function `score(facts, as_of)` in `app/health/`, counted on read, no model, so any past date can be scored.
 
 | Dimension | Weight | From |
@@ -53,3 +54,5 @@ The existing Clients list keeps its columns and flags; a score column is added a
 - **Responsiveness:** 5 or more replies of ours in the last 90 days. Times are calendar time, as on the Clients list.
 - **Engagement:** messages in the last 30 days against the monthly average of the 90 days before, at most 100. Needs
   mail that goes back 60 days or more.
+
+6. The 14-day check was added beside the 28-day rule, which alone could not see the four-week example.

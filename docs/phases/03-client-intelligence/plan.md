@@ -10,8 +10,8 @@ Branch `feature/client-health`.
 - `[x]` **1. Share date bucketing** from `analytics/service.py`. Existing analytics tests stay green.
 - `[x]` **2. Client facts reader** in `wiring.py`: results, ledger, loops, observations for a client over a list of
   mailboxes, each Message-ID once. Test: scope and de-duplication.
-- `[ ]` **3. Sentiment trend** (pure). Tests: your four-week deployment example reads as deteriorating; thin data does not.
-- `[ ]` **4. Health score** (pure). Tests: each dimension, rescaling, thresholds, too little data.
+- `[x]` **3. Sentiment trend** (pure). Tests: your four-week deployment example reads as deteriorating; thin data does not.
+- `[x]` **4. Health score** (pure). Tests: each dimension, rescaling, thresholds, too little data.
   Commit `feat: client health score`.
 - `[ ]` **5. Settings:** reply target and thresholds, following `settings/service.py` `FIELDS`.
 - `[ ]` **6. Client page and timeline** for both roles, using the phase 01 insight template. Tests: another Staff
