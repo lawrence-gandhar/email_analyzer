@@ -225,14 +225,14 @@ def test_a_long_email_is_sent_in_parts_one_after_another_and_the_answers_are_mer
 
 
 def test_the_sentiment_of_the_parts_is_averaged_by_size():
-    class Mixed(FakeLLM):
+    class Swinging(FakeLLM):
         async def generate(self, system, user, schema):
             self.answers["SentimentReply"] = {"label": "x", "score": 0.0} | {
                 "label": "positive", "score": 0.9 if len(self.calls) % 2 == 0 else -0.9}
             return await super().generate(system, user, schema)
 
-    found = run(make_analyze_sentiment(Mixed())(LONG))["sentiment"]
-    assert found["label"] == "neutral" and abs(found["score"]) < 0.2
+    found = run(make_analyze_sentiment(Swinging())(LONG))["sentiment"]
+    assert found["label"] == "mixed" and abs(found["score"]) < 0.2  # strong on both sides, so not neutral
 
 
 def test_the_category_is_the_one_most_of_the_email_votes_for():
@@ -290,3 +290,26 @@ def test_a_paragraph_cut_into_parts_counts_once_when_its_last_part_is_done():
     body = "short\n\n" + ("A sentence here. " * 40).strip()
     assert paragraph_count(body) == 2 and [p.paragraphs for p in plan(body, 200)][-1] == 1
     assert sum(p.paragraphs for p in plan(body, 200)) == 2 and paragraph_count("") == 0
+
+
+def test_the_model_may_call_an_email_mixed():
+    llm = FakeLLM(SentimentReply={"label": "mixed", "score": 0.1})
+    assert run(make_analyze_sentiment(llm)(STATE))["sentiment"]["label"] == "mixed"
+    assert "mixed" in llm.calls[0][1]
+
+
+@pytest.mark.parametrize("first, second, expected", [
+    (("positive", 0.4), ("negative", -0.4), "mixed"),
+    (("positive", 0.3), ("negative", -0.9), "negative"),  # the praise is only mild
+    (("mixed", 0.0), ("neutral", 0.0), "mixed"),  # one part already praises and complains
+    (("positive", 0.8), ("positive", 0.6), "positive"),
+])
+def test_the_parts_of_a_long_email_are_mixed_when_both_sides_are_clear(first, second, expected):
+    class InTurn(FakeLLM):
+        async def generate(self, system, user, schema):
+            label, score = [first, second][self.count()]
+            self.calls.append((schema.__name__, system, user))
+            return schema(label=label, score=score)
+
+    body = "a" * 2900 + "\n\n" + "b" * 2900  # two parts of the same size
+    assert run(make_analyze_sentiment(InTurn())({**STATE, "body": body}))["sentiment"]["label"] == expected

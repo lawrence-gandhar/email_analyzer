@@ -8,9 +8,9 @@ from ui_kit import Action, Actions, ChartPoint, Column, ColumnChart, Table, Tile
 from app.analytics.service import Report, Totals, grouped, mix, tokens_by_task
 from app.money import money
 from app.promptspec import TITLES
+from app.sentiment import TONES
 
 RANGES = (("7", "7 days"), ("30", "30 days"), ("90", "90 days"), ("all", "All time"))
-TONES = {"positive": "success", "neutral": "neutral", "negative": "danger"}
 
 
 def days_of(choice: str) -> tuple[str, int | None]:

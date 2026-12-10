@@ -1,4 +1,4 @@
-{# Labelled bars sized against the largest value. rows: {label, value, hint?, shown?, tone?: success|neutral|danger}; `empty` shows when nothing is above zero. #}
+{# Labelled bars sized against the largest value. rows: {label, value, hint?, shown?, tone?: success|neutral|danger|warning}; `empty` shows when nothing is above zero. #}
 {% macro bar_list(rows, empty) %}{% set peak = rows | map(attribute="value") | max if rows else 0 %}{% if peak %}
 <ul class="ui-bar-list">{% for row in rows %}
   <li class="ui-bar-list__row">

@@ -23,7 +23,7 @@ _TAG = re.compile(r"<[^>]*>")
 
 
 class SentimentReply(BaseModel):
-    label: Literal["positive", "neutral", "negative"]
+    label: Literal["positive", "neutral", "negative", "mixed"]
     score: float = Field(ge=-1, le=1)
     reason: str = ""
     evidence: list[str] = []  # passages copied from the email; every one the model gives is kept
@@ -179,6 +179,16 @@ def _label(score: float) -> str:
     return "positive" if score >= 0.2 else "negative" if score <= -0.2 else "neutral"
 
 
+CLEAR = 0.4  # how strong a feeling is "clear": parts this far apart on both sides make a long email mixed
+
+
+def _combined(replies: list, score: float) -> str:
+    if any(r.label == "mixed" for r in replies) or (
+            max(r.score for r in replies) >= CLEAR and min(r.score for r in replies) <= -CLEAR):
+        return "mixed"
+    return _label(score)
+
+
 def _unique(quotes) -> list[str]:
     return list(dict.fromkeys(quote for quote in quotes if quote))
 
@@ -196,7 +206,7 @@ def make_analyze_sentiment(llm: LanguageModel, instructions: str = DEFAULTS["sen
                                   "evidence": reply.evidence}}
         score = sum(r.score * size for r, size in zip(replies, sizes, strict=True)) / sum(sizes)
         strongest = max(replies, key=lambda r: abs(r.score))  # the part that says most about the feeling
-        return {"sentiment": {"label": _label(score), "score": round(score, 3), "reason": strongest.reason.strip(),
+        return {"sentiment": {"label": _combined(replies, score), "score": round(score, 3), "reason": strongest.reason.strip(),
                               "evidence": _unique(q for r in replies for q in r.evidence)}}
 
     return analyze_sentiment

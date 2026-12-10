@@ -11,7 +11,7 @@ Capture, once per email, everything later phases count.
 
 ## To build
 
-### `[ ]` Mixed sentiment
+### `[x]` Mixed sentiment
 A fourth label for mail that clearly praises and complains. A long email with both strong positive and strong negative
 parts is also `mixed`. The label column is text, so no migration; badges and charts learn the new label.
 

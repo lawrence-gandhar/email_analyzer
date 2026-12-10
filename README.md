@@ -52,7 +52,8 @@ text with the passages the AI quoted as support highlighted (one colour for the 
 the AI gave that is not in the email is listed apart, so wrong output is easy to spot. The whole text of every analyzed
 email is now stored in the `pipeline_result` table, with no length limit. A long email is not cut: it is sent to the
 model in parts of about 3,000 characters (whole paragraphs, long ones split at sentence ends), one part after another,
-and the answers are merged once every part has replied: the sentiment is the size-weighted average, the category is
+and the answers are merged once every part has replied: the sentiment is the size-weighted average (`mixed` when one part
+is clearly positive and another clearly negative, 0.4 or more each way), the category is
 the one most of the email votes for, the quotes of all parts are kept, and the summary is written from the parts'
 summaries. If any part fails, that step fails for the email.
 Results stored before
@@ -121,6 +122,9 @@ stay. This is a heuristic: an unusual quote format may slip through (it is then 
 nothing new is left the whole text is analyzed. The same words arriving under another Message-ID (a forward, a copy)
 are not analyzed again either: the finished result for that text in the same mailbox is reused, and the Read box says
 so. **Analyze again** always does a real run. Results stored before this change keep their quotes until analyzed again.
+
+Sentiment is positive, neutral, negative or **mixed** (an email that clearly praises and complains). Results made
+before mixed existed keep their label until analyzed again.
 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and

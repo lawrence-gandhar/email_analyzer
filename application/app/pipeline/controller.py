@@ -22,9 +22,9 @@ from app.money import money, tokens
 from app.runstate import KIND_EMAIL, KIND_MAILBOX, in_progress
 from app.runview import run_view, subtitle_for
 from app.scope import own_mailboxes
+from app.sentiment import TONES
 
 USE = "use_results"
-TONES = {"positive": "success", "neutral": "neutral", "negative": "danger"}
 
 
 def results(request: Request) -> ResultRepository:
