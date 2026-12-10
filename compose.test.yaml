@@ -16,6 +16,7 @@ services:
         -Dgreenmail.users=reader:readerpw@example.com
     ports:
       - "127.0.0.1:3025:3025"
+      - "127.0.0.1:3143:3143"
 
   stub-gateway:
     image: python:3.12-slim

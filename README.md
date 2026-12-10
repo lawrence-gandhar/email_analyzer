@@ -67,7 +67,8 @@ records who wrote to whom and when, for the Inbox and the Sent folder: all mail,
 the last 12 months. It stores the client (the other side's domain, or the whole address at free-mail providers), the
 direction, the time, the conversation it belongs to and whether a quote or proposal was attached. **No subject, text or
 file name is stored.** Internal mail, mailing lists and no-reply senders are left out. The Admin lists extra company
-domains under **Our email domains** on **Settings**. History is read 500 Inbox headers and 100 Sent messages per run, so
+domains under **Our email domains** on **Settings** (needed when a mailbox's login is not an email address, or your
+replies are not recognised as yours). History is read 500 Inbox headers and 100 Sent messages per run, so
 a large mailbox takes several runs. The Sent folder is found by its IMAP `\Sent` flag or usual names; POP3 has none.
 Staff should be told that who they write to and when is recorded. A mailbox with no rules is still not read at all.
 
@@ -124,9 +125,10 @@ uv venv --python 3.12 .venv
 
 ### End-to-end check
 
-Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends three emails, and
+Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
 checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
-prompt, Analyze again, the comparison and the usage pages work together. To keep a stack you already run untouched, give
+prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
+and a reply filed in Sent closes it. To keep a stack you already run untouched, give
 this one its own project name and port: `-p ea-e2e`, `WEB_PORT=8010`, `E2E_BASE=http://127.0.0.1:8010`:
 
 ```bash

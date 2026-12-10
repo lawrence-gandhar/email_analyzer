@@ -117,3 +117,11 @@ def test_a_missing_sent_folder_is_remembered(sessions):
     found = sync(sessions, Provider([mail(1)], None))
     assert found.sent_missing
     assert not sync(sessions, Provider([mail(1)], [])).sent_missing
+
+
+def test_the_first_mail_into_an_empty_sent_folder_is_new_not_history(sessions):
+    mailbox = box()
+    sync(sessions, Provider([], []), mailbox)
+    reply = mail(1, "me@agency.com", ("bob@acme.com",), 0)
+    found = sync(sessions, Provider([], [reply]), mailbox)
+    assert [item.mail.uid for item in found.new_sent] == [1]

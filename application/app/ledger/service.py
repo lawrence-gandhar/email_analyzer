@@ -38,8 +38,8 @@ def _choose(uids: list[int], cursor: dict, limit: int) -> tuple[list[int], list[
     low, high = cursor.get("low"), cursor.get("high")
     if low is None:
         taken = uids[-limit:]
-        if taken:
-            cursor.update(low=taken[0], high=taken[-1])
+        # An empty folder is level too: what arrives in it next is new, not history.
+        cursor.update(low=taken[0] if taken else 0, high=taken[-1] if taken else 0)
         return [], taken
     new = [uid for uid in uids if uid > high][:limit]
     older = [uid for uid in reversed(uids) if uid < low][:limit - len(new)]

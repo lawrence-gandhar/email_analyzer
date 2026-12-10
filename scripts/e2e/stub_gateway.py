@@ -23,11 +23,19 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
         name = body["response_format"]["json_schema"]["name"]
         text = " ".join(m["content"] for m in body["messages"])
+        email = body["messages"][-1]["content"]  # the email alone: the instructions mention cancelling too
         if "BOOM" in text and name == "SentimentReply":
             return self._send(500, {})
         if name == "SentimentReply":
             reply = {"label": "negative" if "refund" in text.lower() else "positive", "score": -0.6,
                      "reason": "The sender asks for money back.", "evidence": ["refund", "this quote is not in the email"]}
+        elif name == "SignalsReply":
+            threat = "we will cancel" in email
+            reply = {"frustration": "strong" if threat else "none", "frustration_quote": "we will cancel" if threat else "",
+                     "items": [{"kind": "cancellation_threat", "note": "", "quote": "we will cancel"}] if threat else []}
+        elif name == "PromisesReply":
+            promised = "by Friday" in email
+            reply = {"promises": [{"note": "Send the credit note", "quote": "by Friday", "due": ""}] if promised else []}
         elif name == "SummaryReply":
             reply = {"summary": "A stub summary of the email."}
         else:
