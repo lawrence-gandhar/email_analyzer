@@ -24,6 +24,9 @@ class Noticed:
     unlisted: bool
     client: str
     observed_at: datetime
+    sale_type: str = ""
+    interest: str = ""
+    expected: str = ""
 
 
 def _about(item) -> tuple[str, str, str]:
@@ -49,7 +52,8 @@ class ObservationService:
                 taken.append(found)
                 await self._repository.change(Observation, found.uuid, result_id=result_id, value=item.value,
                                               topic=item.topic, note=item.note, confidence=item.confidence,
-                                              unlisted=item.unlisted, client=item.client)
+                                              unlisted=item.unlisted, client=item.client, sale_type=item.sale_type,
+                                              interest=item.interest, expected=item.expected)
             elif not any(twin(row) for row in taken):  # a longer quote of what is already kept
                 fingerprint = hashlib.sha256("\x00".join(
                     (mailbox_id, message_id, *_about(item), plain(item.quote))).encode()).hexdigest()

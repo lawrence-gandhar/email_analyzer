@@ -17,7 +17,7 @@
     {% if fall %}{{ insight_card(fall, email_base) }}{% endif %}
     {{ table(parts) }}
     {% for insight in feelings %}{{ insight_card(insight, email_base) }}{% endfor %}
-    <p class="p-3 mb-0">Open opportunities: {{ opportunities }} <span class="text-muted">(not part of the score)</span></p>
+    <p class="p-3 mb-0">Growth potential: <strong>{{ growth }}</strong> · Open opportunities: {{ opportunities }} <span class="text-muted">(not part of the score)</span></p>
   {% endcall %}
   {% call card("Reply target") %}
   <div class="p-3">

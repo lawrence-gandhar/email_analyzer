@@ -1,6 +1,6 @@
 """Deleting analyzed emails: everything the application stored about them. The mailbox is never connected to.
 
-An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, with the saved run logs naming it and
+An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, with decisions about opportunities left with no evidence, with the saved run logs naming it and
 the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
 
 import json
@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.observations.models import Observation
+from app.opportunities.models import OpportunityDecision
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.runs.models import PipelineRun
 from app.runs.store import RunStore
@@ -61,10 +62,33 @@ class Clearing:
                 await session.execute(query)
             else:
                 await session.execute(query.where(model.message_id.in_(ids)))
+        await self._decisions(session, mailbox_id, wanted is None)
         await self._saved_runs(session, mailbox_id, rows, [r for r in stored if r.message_id not in ids],
                                None if wanted is None else ids)
         await self._checkpoints(session, mailbox_id)
         return ids
+
+    @staticmethod
+    async def _decisions(session: AsyncSession, mailbox_id: str, everything: bool) -> None:
+        """What was decided about an opportunity goes with the last piece of evidence for it."""
+        mine = OpportunityDecision.mailbox_id == mailbox_id
+        if everything:
+            await session.execute(delete(OpportunityDecision).where(mine))
+            return
+        await session.flush()
+        asked = set(await session.scalars(select(OpenLoop.client).where(
+            OpenLoop.mailbox_id == mailbox_id, OpenLoop.loop_kind == "opportunity")))
+        noticed = (await session.execute(select(
+            Observation.client, Observation.kind, Observation.value, Observation.topic).where(
+            Observation.mailbox_id == mailbox_id,
+            Observation.kind.in_(("service_interest", "expansion", "future_initiative", "renewal"))))).all()
+        named = {(client, (value if kind == "service_interest" else topic).casefold())
+                 for client, kind, value, topic in noticed}
+        for row in await session.scalars(select(OpportunityDecision).where(mine)):
+            kept = ((row.client, row.service.casefold()) in named if row.service
+                    else row.client in asked or any(client == row.client for client, _ in named))
+            if not kept:
+                await session.delete(row)
 
     @staticmethod
     async def _replies(session: AsyncSession, mailbox_id: str, stored: list[PipelineResult],

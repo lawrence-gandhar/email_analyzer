@@ -28,6 +28,9 @@ class Found:
     quote: str
     due: str
     opened_at: datetime
+    sale_type: str = ""  # these three are the model's suggestions about an opportunity
+    interest: str = ""
+    expected: str = ""
 
 
 @dataclass(frozen=True)
@@ -78,7 +81,9 @@ class LoopService:
             twin = next((loop for loop in known if (loop.loop_kind, loop.subtype) == (item.loop_kind, item.subtype)
                          and same(loop.quote, item.quote)), None)
             if twin:
-                await self._repository.change(OpenLoop, twin.uuid, result_id=item.result_id)
+                newer = {name: getattr(item, name) for name in ("sale_type", "interest", "expected")
+                         if getattr(item, name)}
+                await self._repository.change(OpenLoop, twin.uuid, result_id=item.result_id, **newer)
                 continue
             fingerprint = hashlib.sha256("\x00".join(
                 (mailbox_id, item.message_id, item.loop_kind, item.subtype, plain(item.quote))).encode()).hexdigest()

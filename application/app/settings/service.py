@@ -16,12 +16,13 @@ from app.settings.repository import SettingsRepository
 
 PRICES = ("price_input", "price_output")  # USD per 1 million tokens; empty means not set
 FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", "services", "own_domains",
-          "reply_hours", "healthy_at", "attention_at", *PRICES)
+          "reply_hours", "healthy_at", "attention_at", "leak_days", *PRICES)
 MAX_PRICE = Decimal(1_000_000)
 # Whole numbers for client health: field -> (default, lowest, highest, what to say when it is wrong)
 NUMBERS = {"reply_hours": (24, 1, 720, "Enter a number of hours from 1 to 720."),
            "healthy_at": (80, 1, 100, "Enter a score from 1 to 100."),
-           "attention_at": (60, 1, 100, "Enter a score from 1 to 100.")}
+           "attention_at": (60, 1, 100, "Enter a score from 1 to 100."),
+           "leak_days": (14, 1, 365, "Enter a number of days from 1 to 365.")}
 KEY_FIELD = "llm_key"
 MASK = "•••• "
 TARGET = "settings"
@@ -46,6 +47,7 @@ class Live:
     reply_hours: int = 24
     healthy_at: int = 80
     attention_at: int = 60
+    leak_days: int = 14
 
 
 def price(raw: str) -> Decimal | None:

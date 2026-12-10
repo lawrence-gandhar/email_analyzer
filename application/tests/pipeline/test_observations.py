@@ -25,7 +25,7 @@ def observed(*items, services=()):
 def test_an_observation_keeps_what_the_email_says_and_missing_fields_are_fine():
     assert observed({"kind": "appreciation", "quote": "Great work on the audit"}) == [
         {"kind": "appreciation", "topic": "", "value": "", "note": "", "quote": "Great work on the audit",
-         "confidence": None}]
+         "confidence": None, "sale_type": "", "interest": "", "expected": ""}]
 
 
 def test_a_quote_the_email_does_not_hold_drops_the_observation():

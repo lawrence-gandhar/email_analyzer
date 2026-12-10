@@ -26,6 +26,9 @@ AUDIT_ACTIONS = {
     "loop.assigned": "Named the owner of a waiting item",
     "client.target_set": "Changed a client's reply target",
     "insight.delivery_viewed": "Viewed the delivery lists",
+    "opportunity.changed": "Changed an opportunity",
+    "opportunity.closed": "Marked an opportunity won or lost",
+    "insight.opportunities_viewed": "Viewed the opportunities",
 }
 
 
@@ -43,9 +46,11 @@ def build_product() -> Product:
         staff_navigation=(("Dashboard", "/", "la-th-large", ""), ("Mailboxes", "/mailboxes", "la-inbox", ""),
                           ("Results", "/results", "la-chart-bar", ""),
                           ("Open loops", "/loops", "la-tasks", ""), ("Delivery", "/delivery", "la-truck", ""),
+                          ("Opportunities", "/opportunities", "la-lightbulb", ""),
                           ("Clients", "/clients", "la-user-friends", ""), ("Prompts", "/prompts", "la-comment-dots", "")),
         role_navigation={"management": (("Client insights", "/insights/clients", "la-heartbeat", ""),
-                                        ("Delivery insights", "/insights/delivery", "la-clipboard-check", ""))},
+                                        ("Delivery insights", "/insights/delivery", "la-clipboard-check", ""),
+                                        ("Opportunity insights", "/insights/opportunities", "la-chart-line", ""))},
         notifications_url="/notifications",
         audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",

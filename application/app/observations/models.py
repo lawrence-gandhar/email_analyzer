@@ -31,3 +31,6 @@ class Observation(Base):
     verdict: Mapped[str] = mapped_column(Text, default="")  # "" or not_real: the labelled data
     verdict_by: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = created()
+    sale_type: Mapped[str] = mapped_column(Text, default="", server_default="")  # the model's suggestions
+    interest: Mapped[str] = mapped_column(Text, default="", server_default="")
+    expected: Mapped[str] = mapped_column(Text, default="", server_default="")  # YYYY-MM-DD

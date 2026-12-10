@@ -46,16 +46,24 @@ async def reply_target(request: Request, client: str) -> dict:
     return {"own_hours": (await settings.client_hours()).get(client), "general_hours": (await settings.live()).reply_hours}
 
 
+async def growth(request: Request, mailboxes: list, client: str, merged: bool) -> dict:
+    """Growth potential, counted from the client's opportunities and shown beside the score."""
+    rating, open_ones = await request.app.state.growth(tracked(mailboxes), client, merged)
+    return {"growth": rating, "opportunities": open_ones}
+
+
 class ClientPageController(Controller):
     path = STAFF_PATH
     guards = [require("use_loops", "clients")]
 
     @get("/{client:path}")
     async def client(self, request: Request, client: str) -> Template:
-        found = await standing(request, await own_mailboxes(request), client)
+        mailboxes = await own_mailboxes(request)
+        found = await standing(request, mailboxes, client)
         return app_page(request, "client.html", STAFF_PATH, title=found.facts.client, email_base="/results",
                         left_out=0, logged=False, set_target="",
-                        **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)))
+                        **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)),
+                        **await growth(request, mailboxes, found.facts.client, merged=False))
 
 
 class ClientInsightController(Controller):
@@ -73,13 +81,15 @@ class ClientInsightController(Controller):
 
     @get("/{client:path}")
     async def client(self, request: Request, client: str) -> Template:
-        found = await standing(request, await visible_mailboxes(request), client)
+        mailboxes = await visible_mailboxes(request)
+        found = await standing(request, mailboxes, client)
         actor = await current_actor(request)
         await request.app.state.audit.record(actor.name, "insight.client_viewed", found.facts.client, "success", {})
         left_out = await request.app.state.mailbox_service.left_out(actor)
         return app_page(request, "client.html", PATH, title=found.facts.client, email_base="/insights/email",
                         left_out=left_out, logged=True, set_target=address(PATH, found.facts.client),
-                        **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)))
+                        **await reply_target(request, found.facts.client), **context(found, datetime.now(UTC)),
+                        **await growth(request, mailboxes, found.facts.client, merged=True))
 
     @post("/{client:path}", status_code=200)
     async def set_target(self, request: Request, client: str,

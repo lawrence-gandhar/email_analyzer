@@ -35,6 +35,10 @@ class Handler(BaseHTTPRequestHandler):
                      "items": [{"kind": "cancellation_threat", "note": "", "quote": "we will cancel"}] if threat else [],
                      "observations": [{"kind": "trust_concern", "topic": "", "value": "", "note": "They may leave.",
                                        "quote": "we will cancel", "confidence": 0.8}] if threat else []}
+            if "move to the cloud" in email:
+                reply["observations"] = [{"kind": "service_interest", "value": "Cloud migration",
+                                          "quote": "move to the cloud", "sale_type": "new_project",
+                                          "interest": "high"}]
         elif name == "PromisesReply":
             promised = "by Friday" in email
             reply = {"promises": [{"note": "Send the credit note", "quote": "by Friday", "due": ""}] if promised else []}

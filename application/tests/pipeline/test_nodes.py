@@ -8,7 +8,7 @@ import pytest
 from ai_kit.llm.base import ModelError
 from ai_kit.llm.gateway import GatewayClient
 
-from app.pipeline.nodes import (chunks, make_analyze_sentiment, make_classify_email, make_read_email,
+from app.pipeline.nodes import (chunks, make_analyze_sentiment, make_classify_email, make_detect_signals, make_read_email,
                                 make_summarize_email, read_email)
 from app.pipeline.quotes import fingerprint
 from tests.pipeline.fakes import FakeLLM
@@ -313,3 +313,22 @@ def test_the_parts_of_a_long_email_are_mixed_when_both_sides_are_clear(first, se
 
     body = "a" * 2900 + "\n\n" + "b" * 2900  # two parts of the same size
     assert run(make_analyze_sentiment(InTurn())({**STATE, "body": body}))["sentiment"]["label"] == expected
+
+
+def test_a_sales_signal_carries_the_suggested_type_interest_and_date():
+    body = "We plan to move to Azure next quarter, please quote."
+    llm = FakeLLM(SignalsReply={"items": [{"kind": "opportunity", "quote": "please quote", "sale_type": "new_project",
+                                  "interest": "high", "expected": "2026-04-01"}],
+                       "observations": [{"kind": "service_interest", "value": "Cloud migration",
+                                         "quote": "move to Azure", "sale_type": "guess", "interest": "very",
+                                         "expected": "next quarter"},
+                                        {"kind": "timeline", "value": "next quarter", "quote": "next quarter",
+                                         "expected": "2020-01-01"}]})
+    found = asyncio.run(make_detect_signals(llm)({"subject": "s", "body": body,
+                                                  "raw": {"date": "2026-01-10T09:00:00+00:00"}}))["signals"]
+    [item] = found["items"]
+    assert (item["sale_type"], item["interest"], item["expected"]) == ("new_project", "high", "2026-04-01")
+    interest, timeline = found["observations"]
+    assert (interest["sale_type"], interest["interest"], interest["expected"]) == ("", "", "")
+    assert timeline["expected"] == ""  # before the email was sent
+    assert "Sent on: Saturday 2026-01-10" in llm.calls[0][2]

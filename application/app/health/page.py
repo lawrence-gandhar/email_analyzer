@@ -160,7 +160,6 @@ def context(standing: Standing, now: datetime) -> dict:
     return {"standing": standing, "score": score_insight(standing, now), "fall": fall_insight(standing, now),
             "feelings": feeling_insights(standing, now), "parts": dimension_table(standing),
             "chart": chart(standing, now),
-            "opportunities": sum(l.kind == "opportunity" and l.status == "open" for l in standing.facts.loops),
             "sections": (("What we do well", observed(standing, WELL), "No appreciation noticed yet."),
                          ("Where we fall short", short(standing), "Nothing of the kind noticed."),
                          ("Leadership feedback", observed(standing, LEADERSHIP), "No feedback about leadership noticed.")),

@@ -28,7 +28,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [02 Richer signals](02-richer-signals/design.md) | `[x]` done | 01 (for cross-mailbox reading) |
 | [03 Client intelligence](03-client-intelligence/design.md) | `[x]` done | 01, 02 |
 | [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[x]` done | 01, 02 |
-| [05 Opportunities](05-opportunities/design.md) | `[~]` opportunity detection done | 02, 04 (owner) |
+| [05 Opportunities](05-opportunities/design.md) | `[x]` done | 02, 04 (owner) |
 | [06 Risk and next best action](06-risk-and-next-action/design.md) | `[ ]` | 03, 04, 05 |
 | [07 People and relationships](07-people-and-relationships/design.md) | `[ ]` | 01, 02 |
 | [08 Dashboards and briefings](08-dashboards-and-briefings/design.md) | `[~]` Staff tiles and Admin usage done | 03 to 07 |
@@ -46,7 +46,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 1 Sentiment trends | 03 | `[x]` |
 | A Expectation vs delivery | 02, 04 | `[x]` |
 | B Client voice of business | 09, 10 | `[ ]` |
-| C Competitor intelligence | 02, 05 | `[~]` mentions captured |
+| C Competitor intelligence | 02, 05 | `[x]` |
 | D Business capability gaps | 09 | `[ ]` |
 | E Relationship dependency risk | 07 | `[ ]` |
 | F Knowledge and capability gaps | 09 | `[ ]` |
@@ -54,9 +54,9 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | H Silence and engagement decay | 03 (client), 07 (stakeholder) | `[~]` per client done |
 | I Management communication effectiveness | 09 | `[ ]` |
 | J What-if intelligence | 10 | `[ ]` |
-| 2 Upsell, cross-sell, new project, budget, expansion, future, renewal, dormant | 02, 05 | `[~]` |
+| 2 Upsell, cross-sell, new project, budget, expansion, future, renewal, dormant | 02, 05 | `[x]` |
 | 2 Unfulfilled requirements | 02, 04 | `[x]` unanswered mail and expectation gaps |
-| 2 Opportunity leakage | 05 | `[ ]` |
+| 2 Opportunity leakage | 05 | `[x]` |
 | 3 Delayed and unanswered replies, repeated follow-ups | 04 | `[x]` |
 | 3 Commitment tracking, missed deadlines | 04 | `[x]` |
 | 3 Ownership gaps, resolution effectiveness | 04 | `[x]` |
@@ -69,7 +69,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 8 Leadership, business development, delivery, employee dashboards | 08 | `[~]` |
 | 9 Client briefing, meeting prep, follow-up assistant | 09 | `[ ]` |
 | 9 Conversation timeline | 03 | `[x]` |
-| 9 Win/loss analysis | 05, 09 | `[ ]` |
+| 9 Win/loss analysis | 05, 09 | `[~]` won and lost recorded with reasons |
 | 10 Client relationship mapping | 07 | `[ ]` |
 | 11 Daily or weekly briefing | 08 | `[ ]` |
 | 12A Cross-client intelligence | 09 | `[ ]` |
@@ -80,5 +80,5 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 14 "What are we missing?" | 06 | `[ ]` |
 | 15 KPIs | 08 | `[ ]` |
 | Predictive: attrition signals, engagement decay | 03, 06 | `[~]` |
-| Predictive: opportunity forecasting | 05 | `[ ]` |
+| Predictive: opportunity forecasting | 05 | `[x]` counts by stage and quarter |
 | Ask Your Business Intelligence | 10 | `[ ]` |
