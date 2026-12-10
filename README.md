@@ -87,6 +87,14 @@ Nothing is deleted: Done and a quote record the finding as real, Not real as wro
 again** does not bring it back. Quotes are recognised by file name or subject, so use **Done** for one that is missed. This is one more model call per matched email, and one per checked reply (counted
 in tokens and spend, not in emails processed). It needs **Track open loops and clients**; it covers email only.
 
+**Clients.** The **Clients** page (Staff only, own mailboxes) uses only the recorded dates and directions, no AI. It
+shows when each client was last heard from, how often they usually write, and your and their reply times, the last 30
+days against the year before. **Gone quiet** means quiet for longer than 90% of that client's own past gaps, and at
+least a week. **Replies slowing** means your middle reply time rose by more than half, with at least 5 replies in each
+period. Nothing is claimed for a client with fewer than 15 messages or one you never write to, so a POP3 mailbox, which
+has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** shows the counts of open loops,
+escalations and clients gone quiet.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it

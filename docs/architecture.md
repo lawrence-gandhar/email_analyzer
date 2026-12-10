@@ -13,7 +13,8 @@ application/app/
   filters/    Staff choose which subjects and senders are read
   pipeline/   LangGraph graphs, run service, queued job, results pages
   settings/   Admin: gateway address and key, concurrency, categories
-  ledger/     who wrote to whom and when, from Inbox and Sent headers; no subjects or text
+  ledger/     who wrote to whom and when, from Inbox and Sent headers; no subjects or text. silence.py
+              counts quiet clients and reply times for the Clients page
   loops/      what is waiting (escalations, questions, promises, opportunities), ranked by counting
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   mailrules.py      client, direction, automated mail and quote rules, shared

@@ -26,6 +26,8 @@ from app.dashboard import dashboard
 from app.filters.controller import FilterController
 from app.filters.repository import FilterRepository
 from app.filters.service import FilterService
+from app.ledger.controller import ClientController
+from app.ledger.repository import LedgerRepository
 from app.loops.controller import LoopController
 from app.loops.repository import LoopRepository
 from app.loops.service import LoopService
@@ -83,6 +85,7 @@ def create_app(
         "result_repository": ResultRepository(resources.sessions),
         "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
         "notification_repository": NotificationRepository(resources.sessions),
+        "ledger_repository": LedgerRepository(resources.sessions),
         "loop_service": LoopService(LoopRepository(resources.sessions)),
         "run_store": run_store or RunStore(resources.redis),
         "run_repository": RunRepository(resources.sessions),
@@ -100,7 +103,7 @@ def create_app(
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
-                  SystemPromptController, PromptController, UsageController, LoopController],
+                  SystemPromptController, PromptController, UsageController, LoopController, ClientController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

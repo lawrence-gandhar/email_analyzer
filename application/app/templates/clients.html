@@ -1,0 +1,14 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{{ page_header("Clients", "Who has gone quiet and where replies are slowing, each client against their own past.") }}
+{% call page_stack() %}
+  <div class="alert alert-info mb-0">Email only: calls, chats and meetings are not seen. Times are calendar time, weekends included. Reply times compare the last 30 days with the year before them. Older mail is read a batch per run, so figures settle after several runs.</div>
+  {% call card("Clients") %}{{ table(client_table) }}{% endcall %}
+  {{ pagination(pages) }}
+{% endcall %}
+{% endblock %}

@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ledger.models import MailMessage
+from app.ledger.silence import Message
 
 _BATCH = 500  # how many ids go into one IN (...)
 
@@ -30,6 +31,14 @@ class LedgerRepository:
             found = await session.scalars(select(MailMessage).where(
                 MailMessage.mailbox_id == mailbox_id, MailMessage.message_id.in_(message_ids)))
             return {row.message_id: row for row in found}
+
+    async def history(self, mailbox_ids: list[str], since: datetime) -> list[Message]:
+        if not mailbox_ids:
+            return []
+        query = select(MailMessage.mailbox_id, MailMessage.thread_key, MailMessage.direction, MailMessage.client,
+                       MailMessage.sent_at).where(MailMessage.mailbox_id.in_(mailbox_ids), MailMessage.sent_at >= since)
+        async with self._sessions() as session:
+            return [Message(*row) for row in await session.execute(query)]
 
     async def traffic(self, mailbox_id: str, client: str) -> tuple[int, int]:
         """How many messages this client sent us, and we sent them."""

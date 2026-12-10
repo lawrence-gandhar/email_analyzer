@@ -4,6 +4,7 @@
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
 {% from "bar_list/bar_list.html" import bar_list %}
+{% from "tile/tile.html" import tile_grid %}
 {% block content %}
 {{ page_header("Dashboard", "Welcome, " ~ actor_name ~ ".") }}
 {% if services %}
@@ -15,6 +16,11 @@
   {% call card("Categories of processed emails") %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
   {% call card("Services") %}{{ table(services) }}{% endcall %}
   {% call card("Recent activity", "View audit log", "/audit") %}{{ table(activity) }}{% endcall %}
+{% endcall %}
+{% else %}
+{% call page_stack() %}
+  {{ tile_grid(waiting) }}
+  <p class="mb-0"><a href="/loops">Open loops</a> · <a href="/clients">Clients</a></p>
 {% endcall %}
 {% endif %}
 {% endblock %}
