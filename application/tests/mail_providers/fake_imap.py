@@ -48,9 +48,11 @@ class FakeMailbox:
             raise self.login_error
         return self
 
-    def fetch(self, criteria="ALL", *, limit=None, mark_seen=True, reverse=False, bulk=False, **_):
+    def fetch(self, criteria="ALL", *, limit=None, mark_seen=True, reverse=False, bulk=False, uid_list=None, **_):
         self.calls.append(("fetch", mark_seen, reverse, limit))
         found = sorted(self.emails, key=lambda e: e.uid, reverse=reverse)
+        if uid_list is not None:
+            found = [e for e in found if str(e.uid) in uid_list]
         return iter(found[:limit] if limit else found)
 
     def logout(self):

@@ -13,7 +13,9 @@ application/app/
   filters/    Staff choose which subjects and senders are read
   pipeline/   LangGraph graphs, run service, queued job, results pages
   settings/   Admin: gateway address and key, concurrency, categories
+  ledger/     who wrote to whom and when, from Inbox and Sent headers; no subjects or text
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
+  mailrules.py      client, direction, automated mail and quote rules, shared
   wiring.py   hands mailbox and filter data to the pipeline
 ```
 

@@ -83,3 +83,11 @@ def test_settings_changes_are_audited_without_the_key(web):
     post(web, "/settings", FORM)
     audit = get(web, "/audit").text
     assert "settings" in audit.lower() and KEY not in audit
+
+
+def test_our_email_domains_are_tidied_and_checked(web):
+    sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
+    assert post(web, "/settings", {**FORM, "own_domains": "not a domain"}).status_code == 200
+    assert "Enter domains" in post(web, "/settings", {**FORM, "own_domains": "nodot"}).text
+    post(web, "/settings", {**FORM, "own_domains": " @Agency.com , agency.co.uk,agency.com"})
+    assert 'value="agency.com,agency.co.uk"' in get(web, "/settings").text

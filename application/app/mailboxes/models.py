@@ -25,6 +25,8 @@ class Mailbox(Base):
     secret_key_id: Mapped[str] = mapped_column(Text)
     interval_minutes: Mapped[int] = mapped_column(Integer, default=15)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    track_loops: Mapped[bool] = mapped_column(Boolean, default=True)  # keep the ledger and open loops
+    ledger_state: Mapped[str] = mapped_column(Text, default="{}")  # JSON: how far each folder has been recorded
     last_uid: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_status: Mapped[str] = mapped_column(Text, default="")
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

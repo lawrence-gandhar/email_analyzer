@@ -62,6 +62,15 @@ category mix. The **Usage** button on a **Staff** row shows the same for that pe
 step. An email counts once however often it was analyzed, dated by its latest analysis; tokens and spend include every
 rerun. Totals missing tokens or a price say so. Only counts and labels are read, never subjects or email text.
 
+**Clients and sent mail.** With **Track open loops and clients** on (the default for a mailbox), each run also
+records who wrote to whom and when, for the Inbox and the Sent folder: all mail, whether or not a rule matches it, for
+the last 12 months. It stores the client (the other side's domain, or the whole address at free-mail providers), the
+direction, the time, the conversation it belongs to and whether a quote or proposal was attached. **No subject, text or
+file name is stored.** Internal mail, mailing lists and no-reply senders are left out. The Admin lists extra company
+domains under **Our email domains** on **Settings**. History is read 500 Inbox headers and 100 Sent messages per run, so
+a large mailbox takes several runs. The Sent folder is found by its IMAP `\Sent` flag or usual names; POP3 has none.
+Staff should be told that who they write to and when is recorded. A mailbox with no rules is still not read at all.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
@@ -74,7 +83,7 @@ so. **Analyze again** always does a real run. Results stored before this change 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
-cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), and 0013 the `prompt_version` table. Run `python -m app.seed` after
+cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), 0013 the `prompt_version` table, and 0014 the `mail_message` table and the mailbox's tracking columns. Run `python -m app.seed` after
 migrating (compose does) to store the first system prompts.
 
 How it works: [docs/architecture.md](docs/architecture.md).

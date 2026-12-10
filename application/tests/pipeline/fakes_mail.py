@@ -24,6 +24,11 @@ class FakeSources:
         self.rule_rows = [SimpleNamespace(field="subject", match="contains", value="refund", is_enabled=True)] \
             if rules is None else rules
         self.prompt_set = built_in()
+        self.sent, self.tracked = [], 0
+
+    async def track(self, row, provider) -> list:
+        self.tracked += 1
+        return self.sent
 
     async def get(self, mailbox_id):
         return self.mailbox if mailbox_id == self.mailbox.uuid else None

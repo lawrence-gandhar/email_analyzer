@@ -7,6 +7,7 @@ from service_kit.db import Base
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.mail_providers.base import ProviderError
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
@@ -218,3 +219,17 @@ def test_analyze_again_asks_the_model_even_for_text_it_has_seen(sessions):
     asked = llm.count()
     run(svc.analyze_one("m1", "", "<1@x>"))
     assert llm.count() == asked * 2
+
+
+def test_each_run_updates_the_ledger_and_a_ledger_failure_never_fails_the_run(sessions):
+    sources = FakeSources()
+    run(service(sessions, sources, FetchingProvider([])).run_mailbox("m1"))
+    assert sources.tracked == 1
+
+    async def broken(row, provider):
+        raise ProviderError("Could not read the folder.")
+
+    sources.track = broken
+    sources.mailbox.last_status = ""
+    summary = run(service(sessions, sources, FetchingProvider([mail(1)])).run_mailbox("m1"))
+    assert summary.done == 1 and "1 analyzed" in sources.mailbox.last_status

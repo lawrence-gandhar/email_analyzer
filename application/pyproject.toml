@@ -10,7 +10,7 @@ dependencies = [
   "ai-kit",
   "service-kit",
   "nh3>=0.2,<1",
-  "imap-tools>=1.7,<2",
+  "imap-tools>=1.17,<2",
 ]
 
 [project.optional-dependencies]

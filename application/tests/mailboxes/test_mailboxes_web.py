@@ -2,6 +2,8 @@
 
 import re
 
+from sqlalchemy import create_engine, text
+
 from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME, STAFF_PASSWORD, get, post, sign_in
 from tests.test_staff_auth import add_staff
 
@@ -94,3 +96,20 @@ def test_the_edit_form_is_a_panel_fragment_and_never_shows_the_secret(web):
     assert 'hx-swap-oob="true"' in panel.text and "<html" not in panel.text and 'data-bs-dismiss="offcanvas"' in panel.text
     opened_as_a_page = get(web, f"/mailboxes/{ident}")
     assert opened_as_a_page.status_code == 303 and opened_as_a_page.headers["location"] == "/mailboxes"
+
+
+def test_tracking_is_on_by_default_can_be_switched_off_and_says_when_there_is_no_sent_folder(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, "/mailboxes", FORM)
+    key = mailbox_id(web)
+    assert 'name="track_loops"' in get(web, "/mailboxes").text
+    engine = create_engine(web.db_url)
+    with engine.begin() as connection:
+        assert connection.execute(text("SELECT track_loops FROM mailbox")).scalar_one() == 1
+        connection.execute(text("""UPDATE mailbox SET ledger_state = '{"sent": {"missing": true}}'"""))
+    assert "No Sent folder found" in get(web, "/mailboxes").text
+    post(web, f"/mailboxes/{key}", {**FORM, "secret": "", "track_loops": "no"})
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT track_loops FROM mailbox")).scalar_one() == 0
+    assert "No Sent folder found" not in get(web, "/mailboxes").text

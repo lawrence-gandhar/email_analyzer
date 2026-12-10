@@ -7,9 +7,11 @@ from sqlalchemy import select
 from app.analytics.service import UsageRow
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
+from app.ledger.service import LedgerService
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
+from app.mailrules import our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
 from app.pipeline.models import PipelineResult
@@ -23,8 +25,17 @@ from app.runs.tracker import RunTracker
 
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
-                 prompts: PromptRepository) -> None:
+                 prompts: PromptRepository, ledger: LedgerService, own_domains: tuple[str, ...] = ()) -> None:
         self._mailboxes, self._service, self._filters, self._prompts = mailboxes, service, filters, prompts
+        self._ledger, self._own_domains = ledger, own_domains
+
+    async def track(self, row, provider) -> list:
+        """Bring the mail ledger up to date and give back what we sent since tracking began."""
+        if not row.track_loops:
+            return []
+        synced = await self._ledger.sync(row, provider, our_domains(row.username, self._own_domains))
+        await self._mailboxes.change(Mailbox, row.uuid, ledger_state=synced.state)
+        return synced.new_sent
 
     async def get(self, mailbox_id: str):
         return await self._mailboxes.get(Mailbox, mailbox_id)

@@ -44,6 +44,7 @@ class MailboxSources(Protocol):
     async def due(self, now: datetime) -> list[Any]: ...
     async def prompts(self, mailbox_id: str) -> dict[str, Prompt]: ...
     def matches(self, email: RawEmail, rules: RuleSet) -> bool: ...
+    async def track(self, row: Any, provider: Any) -> list: ...
 
 
 @dataclass(frozen=True)
@@ -244,6 +245,7 @@ class PipelineService:
             stage = "store"
             await log("store", "running", f"Storing {len(records)} result{'s' if len(records) != 1 else ''}.")
             await self._results.store([self._row(row.uuid, record, run_id) for record in records])
+            await self._track(row, provider, log)
             await log("store", "done", f"Stored {len(records)} result{'s' if len(records) != 1 else ''}.")
         except Exception as error:
             await log(stage, "failed", str(error) if isinstance(error, ProviderError) else
@@ -255,6 +257,16 @@ class PipelineService:
             await self._sources.record(row.uuid, last_uid=max(mail.uid for mail in fetched))
         return (f"Read {summary.fetched} new email{'s' if summary.fetched != 1 else ''}: {summary.done} analyzed, "
                 f"{summary.failed} failed, {summary.skipped} already known.")
+
+    async def _track(self, row, provider, log: "_Log") -> list:
+        """Record who wrote to whom. The run's results are already stored, so a failure here only waits for the
+        next run."""
+        try:
+            return await self._sources.track(row, provider)
+        except Exception as error:  # noqa: BLE001
+            logger.warning("could not update the mail ledger", extra={"context": {"error": type(error).__name__}})
+            await log("store", "running", "The mail ledger could not be updated; the next run tries again.")
+            return []
 
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
                        total: int = 0, reuse: bool = True) -> list[dict]:
