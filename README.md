@@ -206,6 +206,10 @@ or dismissed). Deleting an analyzed email also takes its words out of any action
 Actions are raised after each mailbox run and once a day (01:00 UTC, by `beat`); each owner gets one notification for
 the new ones. Restart `worker` and `beat` after upgrading.
 
+**The client's addresses.** The mail history keeps who at the client wrote and who of theirs was in To or Cc, never
+our addresses or any text. Tell Staff before upgrading. Migration 0025 adds this; mail already recorded has its headers
+read again over the next runs of each mailbox (downgrading drops the addresses).
+
 Next: management view ([design](docs/phases/07-management-view/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 

@@ -9,7 +9,7 @@ the client's domain.
 
 ## To build
 
-### `[ ]` Contacts
+### `[~]` Contacts
 Contact address on ledger rows, and a `contact` list per client with a role set by hand (decision maker, influencer,
 technical, procurement, project), influence, and sentiment and engagement counted from mail. Silence per contact reuses
 `ledger/silence.py`.
@@ -27,7 +27,13 @@ Per colleague and team: reply times, follow-ups due, escalations, appreciation r
 reactive** (we wrote first, or again unprompted, against answered a client message). Listed by name, never ranked, with
 the caution that volume and speed are not productivity. Staff see their own; Management sees all. Needs `staff.team`.
 
-## Open questions
-1. Recording contact addresses widens what is kept about people. Approve it, and tell Staff and (if needed) clients?
-2. Management sees metrics per person (recommended: yes, unranked) or per team only?
-3. Projects appear in your graph but nothing records them. Skip (recommended) or let Staff tag conversations?
+## Decisions
+1. The client's addresses on a message are recorded: sender, To and Cc. Ours are not. Staff (and clients, if needed)
+   should be told; that is for the organisation to do.
+2. Mail already in the ledger has its headers read again, a batch each run, to fill the addresses in.
+3. One role and influence per contact address, shared by everyone whose mailbox has the contact; changes are audited.
+4. Contacts and figures come from one's own mailboxes. Management reads every mailbox that is not private, audited.
+5. Management sees communication figures per person, listed by name and never ranked. Staff see their own.
+6. "One colleague handles it" means: 80% or more of a client's messages (15 or more) are held by one person alone, and
+   mailboxes of two or more people have seen the client. With one, nothing is claimed.
+7. No projects.
