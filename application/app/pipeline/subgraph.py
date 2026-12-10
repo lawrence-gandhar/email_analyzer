@@ -1,15 +1,18 @@
 """The per-email subgraph: read, then sentiment, classification and summary side by side."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import asdict
 
 from ai_kit.graph.isolated import isolated
 from ai_kit.llm.base import LanguageModel
+from ai_kit.llm.usage import metering
 from langgraph.graph import END, START, StateGraph
 
 from app.pipeline.nodes import (Lookup, chunks, make_analyze_sentiment, make_classify_email, make_read_email,
                                 make_summarize_email, paragraph_count)
 from app.pipeline.progress import reporter
 from app.pipeline.state import EmailState
+from app.promptspec import Prompt, built_in
 
 
 BOXES = {"read_email": "read", "analyze_sentiment": "sentiment", "classify_email": "classify", "summarize_email": "summary"}
@@ -66,13 +69,31 @@ def traced(box: str, step, trace: Trace | None):
     return run
 
 
+def metered(task: str, step):
+    """Note the tokens a box used. Around the isolated step, so retries and failed tries are counted."""
+
+    async def run(state: dict) -> dict:
+        with metering() as used:
+            update = await step(state)
+        return {**update, "usage": {task: asdict(used)}} if used.calls else update
+
+    return run
+
+
 def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace | None = None,
-                         lookup: Lookup | None = None):
+                         lookup: Lookup | None = None, prompts: dict[str, Prompt] | None = None):
     graph = StateGraph(EmailState)
-    steps = {"read_email": make_read_email(lookup), "analyze_sentiment": make_analyze_sentiment(llm),
-             "classify_email": make_classify_email(llm, categories), "summarize_email": make_summarize_email(llm)}
+    use = {task: prompt.instructions for task, prompt in (prompts or built_in()).items()}
+    steps = {"read_email": make_read_email(lookup),
+             "analyze_sentiment": make_analyze_sentiment(llm, use["sentiment"]),
+             "classify_email": make_classify_email(llm, categories, use["category"]),
+             "summarize_email": make_summarize_email(llm, use["summary"])}
+    tasks = {"analyze_sentiment": "sentiment", "classify_email": "category", "summarize_email": "summary"}
     for name, step in steps.items():
-        graph.add_node(name, traced(BOXES[name], isolated(step, item_key="item_id"), trace))
+        node = isolated(step, item_key="item_id")
+        if name in tasks:
+            node = metered(tasks[name], node)
+        graph.add_node(name, traced(BOXES[name], node, trace))
     graph.add_edge(START, "read_email")
     graph.add_edge("read_email", "analyze_sentiment")
     graph.add_edge("read_email", "classify_email")

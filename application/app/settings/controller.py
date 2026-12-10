@@ -32,6 +32,11 @@ def form_fields(data: dict[str, str], errors: dict[str, str] | None = None, key_
               required=True, error=errors.get("max_concurrency", "")),
         Field("categories", "Categories", value=data.get("categories", ""), required=True,
               error=errors.get("categories", ""), help="Comma separated. The classifier answers with one of them."),
+        Field("price_input", "Price per 1 million input tokens (USD)", value=data.get("price_input", ""),
+              error=errors.get("price_input", ""), placeholder="0.15",
+              help="Used to cost each analysis from now on. Both prices are needed; results already stored keep theirs."),
+        Field("price_output", "Price per 1 million output tokens (USD)", value=data.get("price_output", ""),
+              error=errors.get("price_output", ""), placeholder="0.60"),
     ]
 
 

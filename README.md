@@ -16,7 +16,7 @@ docker compose up --build
 ## Roles
 
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
-  AI gateway, concurrency and categories on **Settings**.
+  AI gateway, concurrency, categories and token prices on **Settings**.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
   **Run now** and reads **Results**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
@@ -41,6 +41,14 @@ summaries. If any part fails, that step fails for the email.
 Results stored before
 this change have no text; **Analyze again** fills it in.
 
+**Model, prompt version and cost.** Every result records the model asked for, the model the gateway says answered, the
+prompt version of each step (with a hash of the exact system prompt sent), the tokens used and their cost. The Admin
+enters two prices on **Settings**, USD per 1 million input and output tokens; cost is fixed when the analysis runs, so a
+later price change does not rewrite old results. Tokens the gateway does not report are shown as "Not reported", never
+as zero. **Analyze again** keeps the earlier result: the result page has a **History** card, and any earlier analysis can
+be compared side by side with the one shown. An identical text reuses earlier answers (and costs nothing) only when the
+model and prompts are the same.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
@@ -52,7 +60,8 @@ so. **Analyze again** always does a real run. Results stored before this change 
 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
-evidence columns of `pipeline_result`, and 0011 its `quoted` and `body_hash` columns.
+evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
+cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses).
 
 How it works: [docs/architecture.md](docs/architecture.md).
 

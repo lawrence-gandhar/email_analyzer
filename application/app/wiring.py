@@ -9,6 +9,7 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
+from app.promptspec import Prompt, built_in
 from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.runs.tracker import RunTracker
@@ -32,6 +33,9 @@ class PipelineSources:
 
     async def due(self, now: datetime):
         return await self._mailboxes.find(Mailbox, Mailbox.is_active.is_(True))
+
+    async def prompts(self, mailbox_id: str) -> dict[str, Prompt]:
+        return built_in()
 
     def matches(self, email, rules) -> bool:
         return matches(email, rules)

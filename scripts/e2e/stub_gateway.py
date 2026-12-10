@@ -33,7 +33,8 @@ class Handler(BaseHTTPRequestHandler):
         else:
             reply = {"category": "billing" if "invoice" in text.lower() else "support", "confidence": 0.9,
                      "reason": "It mentions an invoice.", "evidence": ["invoice"]}
-        self._send(200, {"choices": [{"message": {"content": json.dumps(reply)}}]})
+        self._send(200, {"model": "stub-0601", "usage": {"prompt_tokens": 100, "completion_tokens": 20},
+                         "choices": [{"message": {"content": json.dumps(reply)}}]})
 
 
 HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

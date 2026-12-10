@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Protocol
 from uuid import uuid4
 
@@ -21,6 +22,8 @@ from app.pipeline.graph import build_parent_graph
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.subgraph import build_email_subgraph
+from app.promptspec import RULES_VERSION, TASKS, Prompt, compose, digest
+from app.money import cost_of
 from app.runstate import KIND_EMAIL, KIND_MAILBOX, RUNNING, RunTracker
 
 FETCH_LIMIT = 50
@@ -39,7 +42,52 @@ class MailboxSources(Protocol):
     async def rules(self, mailbox_id: str) -> RuleSet: ...
     async def record(self, mailbox_id: str, **values) -> None: ...
     async def due(self, now: datetime) -> list[Any]: ...
+    async def prompts(self, mailbox_id: str) -> dict[str, Prompt]: ...
     def matches(self, email: RawEmail, rules: RuleSet) -> bool: ...
+
+
+@dataclass(frozen=True)
+class _Analysis:
+    """What one run analyzes with: the model, the prompts in force and the prices."""
+
+    model: str
+    categories: list[str]
+    prompts: dict[str, Prompt]
+    prices: tuple[Decimal | None, Decimal | None]
+
+    @property
+    def hashes(self) -> dict[str, str]:
+        return {task: digest(compose(task, self.prompts[task].instructions, self.categories)) for task in TASKS}
+
+    @property
+    def key(self) -> str:
+        return digest(self.model, *self.hashes.values())
+
+    def provenance(self, record: dict) -> dict:
+        """The columns that say how this result came to be and what it cost."""
+        source = record.get("source")
+        if source:  # copied from an earlier result: its prompts and model, and nothing spent
+            made = json.loads(source["prompts"] or "{}")
+            for task in made.get("tasks", {}).values():
+                task["input_tokens"] = task["output_tokens"] = 0
+            return {"model": self.model, "model_version": source["model_version"], "prompts": json.dumps(made),
+                    "analysis_key": self.key, "input_tokens": 0, "output_tokens": 0, "cost": Decimal(0),
+                    "reused_from": source["id"]}
+        used, hashes, tasks = record.get("usage") or {}, self.hashes, {}
+        for task in TASKS:
+            spent = used.get(task)
+            known = spent is not None and not spent["unreported"]
+            tasks[task] = {"version_id": self.prompts[task].version_id, "label": self.prompts[task].label,
+                           "hash": hashes[task], "rules": RULES_VERSION,
+                           "input_tokens": spent["input_tokens"] if known else None,
+                           "output_tokens": spent["output_tokens"] if known else None}
+        complete = bool(used) and not any(spent["unreported"] for spent in used.values())
+        sent = sum(spent["input_tokens"] for spent in used.values()) if complete else None
+        answered = sum(spent["output_tokens"] for spent in used.values()) if complete else None
+        return {"model": self.model, "model_version": next((s["model"] for s in used.values() if s["model"]), ""),
+                "prompts": json.dumps({"categories": self.categories, "tasks": tasks}), "analysis_key": self.key,
+                "input_tokens": sent, "output_tokens": answered, "cost": cost_of(sent, answered, *self.prices),
+                "reused_from": ""}
 
 
 @dataclass
@@ -77,10 +125,12 @@ class PipelineService:
     def __init__(self, sources: MailboxSources, results: ResultRepository, provider_factory: Callable,
                  llm: LanguageModel, categories: list[str], *, max_concurrency: int = 2,
                  saver: Callable[[], AbstractAsyncContextManager] = lambda: nullcontext(None),
-                 notify: Notify | None = None, tracker: RunTracker | None = None) -> None:
+                 notify: Notify | None = None, tracker: RunTracker | None = None, model: str = "",
+                 prices: tuple[Decimal | None, Decimal | None] = (None, None)) -> None:
         self._sources, self._results, self._provider = sources, results, provider_factory
         self._llm, self._categories, self._concurrency, self._saver = llm, categories, max_concurrency, saver
         self._notify, self._tracker = notify, tracker
+        self._model, self._prices = model, prices
 
     async def run_mailbox(self, mailbox_id: str, run_id: str | None = None) -> RunSummary:
         """Never raises for a mailbox or model problem: the outcome is written on the mailbox's `last_status`.
@@ -212,17 +262,20 @@ class PipelineService:
         async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
             await log(box, state, text, subject, total=total, progress=progress)
 
+        # Read once, so every email of the run is analyzed with the same versions.
+        analysis = _Analysis(self._model, self._categories, await self._sources.prompts(mailbox_id), self._prices)
+
         async def lookup(body_hash: str) -> dict | None:
-            found = await self._results.find_by_hash(mailbox_id, body_hash)
+            found = await self._results.find_by_hash(mailbox_id, body_hash, analysis.key)
             return self._reusable(found) if found else None
 
         subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None,
-                                        lookup if reuse else None)
+                                        lookup if reuse else None, analysis.prompts)
         async with self._saver() as saver:
             graph = build_parent_graph(subgraph, lambda: [asdict(mail) for mail in emails], saver)
             config = run_config(f"mailbox-{mailbox_id}-{uuid4().hex}", self._concurrency)
             final = await graph.ainvoke({}, config)
-        return final.get("results", [])
+        return [record | {"provenance": analysis.provenance(record)} for record in final.get("results", [])]
 
     async def _begin(self, row, run_id: str, kind: str, target: str = "") -> "_Log":
         log = _Log(self._tracker, run_id)
@@ -248,7 +301,8 @@ class PipelineService:
                               "reason": row.sentiment_reason, "evidence": json.loads(row.sentiment_evidence or "[]")},
                 "category": {"category": row.category, "confidence": row.confidence, "reason": row.category_reason,
                              "evidence": json.loads(row.category_evidence or "[]")},
-                "summary": row.summary}
+                "summary": row.summary,
+                "source": {"id": row.uuid, "prompts": row.prompts, "model_version": row.model_version}}
 
     @staticmethod
     def _row(mailbox_id: str, record: dict, run_id: str = "") -> PipelineResult:
@@ -261,7 +315,8 @@ class PipelineService:
             run_id=run_id or None, body=record.get("body", ""), quoted=record.get("quoted", ""),
             body_hash=record.get("body_hash", ""), summary=record.get("summary", ""),
             sentiment_reason=sentiment.get("reason", ""), sentiment_evidence=json.dumps(sentiment.get("evidence") or []),
-            category_reason=category.get("reason", ""), category_evidence=json.dumps(category.get("evidence") or []))
+            category_reason=category.get("reason", ""), category_evidence=json.dumps(category.get("evidence") or []),
+            **record["provenance"])
 
     async def run_due(self, enqueue: Callable[[str], Any]) -> int:
         """Queue every active mailbox whose interval has passed; returns how many."""

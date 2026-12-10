@@ -5,6 +5,7 @@ opened to be used and to show its last four characters, and is never audited, lo
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 
 from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
@@ -13,7 +14,9 @@ from service_kit.crypto import DecryptionError, Sealed, SecretCipher
 from app.settings.models import AppSetting
 from app.settings.repository import SettingsRepository
 
-FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories")
+PRICES = ("price_input", "price_output")  # USD per 1 million tokens; empty means not set
+FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", *PRICES)
+MAX_PRICE = Decimal(1_000_000)
 KEY_FIELD = "llm_key"
 MASK = "•••• "
 TARGET = "settings"
@@ -30,6 +33,17 @@ class Live:
     max_concurrency: int
     categories: list[str]
     keys_unreadable: bool = False
+    price_input: Decimal | None = None
+    price_output: Decimal | None = None
+
+
+def price(raw: str) -> Decimal | None:
+    """A price from 0 to a million, or None when the box is empty or holds something else."""
+    try:
+        found = Decimal(raw.strip())
+    except InvalidOperation:
+        return None
+    return found if found.is_finite() and 0 <= found <= MAX_PRICE else None
 
 
 def context(name: str) -> str:
@@ -58,6 +72,10 @@ def validate(form: dict[str, str]) -> dict[str, str]:
     if not categories:
         errors["categories"] = "Enter at least one category, separated by commas."
     clean["categories"] = ",".join(categories)
+    for name in PRICES:
+        clean[name] = form.get(name, "").strip()
+        if clean[name] and price(clean[name]) is None:
+            errors[name] = "Enter a price of 0 or more, such as 0.15, or leave it empty."
     if errors:
         raise Rejected(errors=errors)
     return clean
@@ -88,14 +106,16 @@ class SettingsService:
             key, unreadable = "", True  # never fall back to the environment's key
         categories = normalise_categories(self._value(rows, "categories"))
         return Live(self._value(rows, "llm_url"), key, self._value(rows, "llm_model"),
-                    int(self._value(rows, "max_concurrency") or 1), categories, unreadable)
+                    int(self._value(rows, "max_concurrency") or 1), categories, unreadable,
+                    price(self._value(rows, "price_input")), price(self._value(rows, "price_output")))
 
     async def draft(self) -> tuple[dict[str, str], bool]:
         """What the page shows: the key as a mask and its last four characters. Second item: key unreadable."""
         live = await self.live()
         shown = MASK + live.key[-4:] if len(live.key) > 4 else (MASK if live.key else "")
         return ({"llm_url": live.url, "llm_key": shown, "llm_model": live.model,
-                 "max_concurrency": str(live.max_concurrency), "categories": ",".join(live.categories)},
+                 "max_concurrency": str(live.max_concurrency), "categories": ",".join(live.categories),
+                 **{name: "" if (found := getattr(live, name)) is None else f"{found:f}" for name in PRICES}},
                 live.keys_unreadable)
 
     async def save(self, actor: str, form: dict[str, str]) -> None:

@@ -24,7 +24,8 @@ def _record(raw: dict, final: dict) -> dict:
             "sentiment": final.get("sentiment"), "category": final.get("category"),
             "summary": final.get("summary") or "", "body": final.get("body") or "",
             "quoted": final.get("quoted") or "", "body_hash": final.get("body_hash") or "",
-            "status": "failed" if failed else "done", "code": code}
+            "status": "failed" if failed else "done", "code": code,
+            "usage": final.get("usage") or {}, "source": (final.get("reused") or {}).get("source")}
 
 
 def build_parent_graph(email_subgraph, fetch: Callable[[], list[dict]], checkpointer=None):

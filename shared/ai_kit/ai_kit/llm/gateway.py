@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from ai_kit.llm.base import ModelError, Reply
 from ai_kit.llm.replies import correction, parse
+from ai_kit.llm.usage import record
 from ai_kit.settings import AISettings
 
 logger = logging.getLogger(__name__)
@@ -60,12 +61,18 @@ class GatewayClient:
         strict = _require_everything(schema.model_json_schema())
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for attempt in (1, 2):
-            data = await self._call({
-                "model": self.model, "temperature": 0,
-                "response_format": {"type": "json_schema", "json_schema": {
-                    "name": schema.__name__, "strict": True, "schema": strict}},
-                "messages": messages,
-            })
+            try:
+                data = await self._call({
+                    "model": self.model, "temperature": 0,
+                    "response_format": {"type": "json_schema", "json_schema": {
+                        "name": schema.__name__, "strict": True, "schema": strict}},
+                    "messages": messages,
+                })
+            except ModelError as error:
+                if error.code == "model_timeout":
+                    record(None)  # it may have run and been charged: its tokens are unknown
+                raise
+            record(data)
             try:
                 content = data["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError):

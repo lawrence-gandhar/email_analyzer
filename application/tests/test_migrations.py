@@ -6,7 +6,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from service_kit.db import Base
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 APPLICATION = Path(__file__).resolve().parents[1]
 
@@ -61,3 +62,25 @@ def test_result_quoted_history_columns_come_and_go(tmp_path, monkeypatch):
     assert not {"quoted", "body_hash"} & {c["name"] for c in inspector.get_columns("pipeline_result")}
     assert not inspector.get_indexes("pipeline_result") or all(
         i["name"] != "ix_pipeline_result_body_hash" for i in inspector.get_indexes("pipeline_result"))
+
+
+def test_result_versions_keep_old_rows_and_come_and_go(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path}/versions.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(APPLICATION / "alembic.ini"))
+    command.upgrade(config, "0011")
+    engine = create_engine(url)
+    insert = ("INSERT INTO pipeline_result (uuid, mailbox_id, message_id, subject, sender, sentiment_label, category, "
+              "status, failure_code, created_at) VALUES (:id, 'm', '<1>', '', '', '', '', 'done', '', '2026-01-01')")
+    with engine.begin() as connection:
+        connection.execute(text(insert), {"id": "old"})
+    command.upgrade(config, "0012")
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE pipeline_result SET superseded = 1"))
+        connection.execute(text(insert), {"id": "new"})  # a second analysis of the same email
+        with pytest.raises(IntegrityError):  # but only one may be current
+            connection.execute(text(insert), {"id": "third"})
+    command.downgrade(config, "0011")
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT uuid FROM pipeline_result")).scalars().all() == ["new"]
+    assert "cost" not in {c["name"] for c in inspect(create_engine(url)).get_columns("pipeline_result")}

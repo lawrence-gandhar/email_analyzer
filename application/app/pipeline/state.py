@@ -17,5 +17,6 @@ class EmailState(TypedDict, total=False):
     sentiment: dict
     category: dict
     summary: str
+    usage: Annotated[dict, operator.or_]  # task -> the tokens its model calls used
     failed: Annotated[bool, operator.or_]
     outcomes: Annotated[list[Outcome], collect]

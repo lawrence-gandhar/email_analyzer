@@ -53,7 +53,8 @@ async def _service() -> AsyncIterator[PipelineService]:
             sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(lambda: _gateway(live)),
             pipeline_categories(live), max_concurrency=live.max_concurrency,
             saver=lambda: open_checkpointer(database_url), notify=notifier(NotificationRepository(resources.sessions)),
-            tracker=run_tracker(resources.redis, resources.sessions))
+            tracker=run_tracker(resources.redis, resources.sessions), model=live.model,
+            prices=(live.price_input, live.price_output))
     finally:
         await resources.close()
 
