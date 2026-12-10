@@ -48,3 +48,7 @@ Loop closing and ranking are not changed; their tests stay as they are.
 4. The health score leaves out Unconfirmed promises and "replied, not confirmed" asks. It counts only confirmed
    against overdue or lapsed, and done against came back or lapsed.
 5. In expectation against delivery, a promise not yet due reads "Not due yet" with no gap level; a lapsed one is High.
+
+## How the score's two parts work
+Both count loops raised in the last 180 days, so a promise left to lapse after 90 days still counts, and need 3 or more
+decided ones. Commitments: fulfilled against overdue or lapsed. Resolution: done against came back or lapsed.

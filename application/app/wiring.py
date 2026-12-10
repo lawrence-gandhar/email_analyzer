@@ -271,6 +271,20 @@ def client_reader(sessions):
                 OpenLoop.mailbox_id.in_(mailbox_ids), *one_client(OpenLoop.client)).order_by(OpenLoop.id)))
             seen = list(await session.scalars(select(Observation).where(
                 Observation.mailbox_id.in_(mailbox_ids), *one_client(Observation.client)).order_by(Observation.id)))
+        sent: dict[str, list[datetime]] = {}
+        for message in messages:
+            if message.direction == "out":
+                sent.setdefault(message.thread_key, []).append(message.sent_at)
+        loops = _one_of_each_loop(loops)
+        escalations = [row for row in loops if row.loop_kind == "escalation"]
+
+        def state(row: OpenLoop) -> str:
+            if row.loop_kind == "promise":
+                return fulfilment(row, datetime.now(UTC).date()) or ""
+            if row.loop_kind in ("escalation", "question"):
+                return resolution(row, escalations, sent.get(row.thread_key, [])) or ""
+            return ""
+
         found: dict[str, ClientFacts] = {}
         for row in once_per_email(messages):
             found.setdefault(row.client, ClientFacts(row.client)).messages.append(
@@ -282,10 +296,11 @@ def client_reader(sessions):
                 found[name].emails.append(EmailFact(row.uuid, row.message_id, _utc(sent_at), row.subject,
                                                     row.sentiment_label, row.sentiment_score, row.summary,
                                                     next(iter(quotes(row.sentiment_evidence)), "")))
-        for row in _one_of_each_loop(loops):
+        for row in loops:
             if row.client in found:
                 found[row.client].loops.append(LoopFact(row.result_id, row.loop_kind, row.subtype, row.note,
-                                                        row.quote, _utc(row.opened_at), row.status))
+                                                        row.quote, _utc(row.opened_at), row.status, state(row),
+                                                        row.message_id))
         for row in _one_of_each_observation(seen):
             if row.client in found:
                 found[row.client].observations.append(SeenFact(

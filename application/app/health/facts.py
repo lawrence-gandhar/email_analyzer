@@ -37,6 +37,8 @@ class LoopFact:
     quote: str
     opened_at: datetime
     status: str
+    state: str = ""  # how a promise or an ask stands, as `loops/fulfilment.py` words it
+    message_id: str = ""
 
 
 @dataclass(frozen=True)

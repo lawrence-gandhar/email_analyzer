@@ -45,7 +45,7 @@ The existing Clients list keeps its columns and flags; a score column is added a
 1. Growth potential stays out of the score. The client page shows the number of open opportunities beside it; a rating
    comes with phase 05.
 2. One client is one domain, or one address at a free-mail provider. Grouping domains can come later.
-3. Commitment fulfilment and issue resolution are left out until phase 04. The score uses sentiment, responsiveness and
+3. Commitment fulfilment and issue resolution are left out until phase 04 (added since). The score uses sentiment, responsiveness and
    engagement rescaled to 100, and the page says the other two are not measured yet.
 4. Every view of a client page by Management is written to the audit log, as well as each email opened.
 5. Management gets a list of clients across all mailboxes that are not private, with a menu entry.

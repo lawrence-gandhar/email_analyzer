@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from app.health.facts import ClientFacts, EmailFact, MessageFact
+from app.health.facts import ClientFacts, EmailFact, LoopFact, MessageFact
 
 NOW = datetime(2026, 6, 30, tzinfo=UTC)
 
@@ -22,3 +22,8 @@ def message(days: float, direction: str = "in", thread: str = "") -> MessageFact
 
 def facts(emails=(), messages=()) -> ClientFacts:
     return ClientFacts("acme.com", list(messages), list(emails))
+
+
+def loop(kind: str, state: str, days: float = 20) -> LoopFact:
+    return LoopFact(f"r{kind}{state}{days}", kind, "", "", f"{state} {kind}", ago(days), "open", state=state,
+                    message_id=f"<{days}@x>")

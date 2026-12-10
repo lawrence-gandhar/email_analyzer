@@ -18,7 +18,8 @@ ENOUGH_EMAILS = 3
 ENOUGH_REPLIES = 5
 RECENT = 30  # days of mail compared with the monthly rate of the 90 before
 HISTORY_NEEDED = 60
-NOT_MEASURED = "Not measured yet: it needs the commitment tracking of phase 04."
+DECIDED_WINDOW = 180  # days: long enough that one left to lapse after 90 days still counts
+ENOUGH_DECIDED = 3
 WEIGHTS = {"sentiment": ("Sentiment", 25), "responsiveness": ("Responsiveness", 15),
            "commitment": ("Commitments kept", 20), "engagement": ("Engagement", 15),
            "resolution": ("Issues resolved", 15)}
@@ -93,11 +94,33 @@ def _engagement(messages: list, as_of: datetime) -> Dimension:
                       f"{recent} messages in the last {RECENT} days against {monthly:.1f} a month before.")
 
 
+def _decided(key: str, loops: list, as_of: datetime, kinds: tuple[str, ...], good: str, bad: tuple[str, ...],
+             words: tuple[str, str]) -> Dimension:
+    """The share that went well of those that are decided. One nobody has confirmed either way is left out.
+
+    How each stands is as of today, so a past `as_of` only drops what was raised after it."""
+    since = as_of - timedelta(days=DECIDED_WINDOW)
+    counted = [loop for loop in loops if loop.kind in kinds and since < loop.opened_at <= as_of
+               and loop.state in (good, *bad)]
+    if len(counted) < ENOUGH_DECIDED:
+        return _dimension(key, None, f"Needs {ENOUGH_DECIDED} or more {words[0]} in the last six months.")
+    missed = sorted((loop for loop in counted if loop.state != good), key=lambda loop: loop.opened_at, reverse=True)
+    kept = len(counted) - len(missed)
+    return _dimension(key, 100 * kept / len(counted),
+                      f"{kept} of {len(counted)} {words[1]}, from the last six months.",
+                      tuple(Evidence(loop.result_id, loop.message_id, loop.quote, loop.opened_at)
+                            for loop in missed[:3]))
+
+
 def score(facts: ClientFacts, as_of: datetime, targets: Targets = Targets()) -> Health:
     messages = sorted((m for m in facts.messages if m.sent_at <= as_of), key=lambda m: m.sent_at)
-    dimensions = [_sentiment(facts, as_of), _responsiveness(messages, as_of, targets.hours_for(facts.client)),
-                  _dimension("commitment", None, NOT_MEASURED), _engagement(messages, as_of),
-                  _dimension("resolution", None, NOT_MEASURED)]
+    dimensions = [
+        _sentiment(facts, as_of), _responsiveness(messages, as_of, targets.hours_for(facts.client)),
+        _decided("commitment", facts.loops, as_of, ("promise",), "fulfilled", ("overdue", "lapsed"),
+                 ("promises confirmed kept, overdue or lapsed", "decided promises were kept")),
+        _engagement(messages, as_of),
+        _decided("resolution", facts.loops, as_of, ("escalation", "question"), "done", ("came back", "lapsed"),
+                 ("escalations or questions done, come back or lapsed", "decided issues were resolved"))]
     measured = [d for d in dimensions if d.value is not None]
     if len(messages) < ENOUGH_MESSAGES:
         return Health(None, "", dimensions, f"Not enough mail: a score needs {ENOUGH_MESSAGES} messages or more.")

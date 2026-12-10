@@ -26,8 +26,8 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 |---|---|---|
 | [01 Foundations](01-foundations/design.md) | `[x]` done | |
 | [02 Richer signals](02-richer-signals/design.md) | `[x]` done | 01 (for cross-mailbox reading) |
-| [03 Client intelligence](03-client-intelligence/design.md) | `[x]` done; two score parts wait for 04 | 01, 02 |
-| [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[~]` promises, escalations, reply times done | 01, 02 |
+| [03 Client intelligence](03-client-intelligence/design.md) | `[x]` done | 01, 02 |
+| [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[x]` done | 01, 02 |
 | [05 Opportunities](05-opportunities/design.md) | `[~]` opportunity detection done | 02, 04 (owner) |
 | [06 Risk and next best action](06-risk-and-next-action/design.md) | `[ ]` | 03, 04, 05 |
 | [07 People and relationships](07-people-and-relationships/design.md) | `[ ]` | 01, 02 |
@@ -44,7 +44,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 1 Frustration detection | 02 | `[x]` |
 | 1 Appreciation, confidence, trust, executive satisfaction | 02, 03 | `[x]` per email and on the client page |
 | 1 Sentiment trends | 03 | `[x]` |
-| A Expectation vs delivery | 02, 04 | `[~]` expectations captured |
+| A Expectation vs delivery | 02, 04 | `[x]` |
 | B Client voice of business | 09, 10 | `[ ]` |
 | C Competitor intelligence | 02, 05 | `[~]` mentions captured |
 | D Business capability gaps | 09 | `[ ]` |
@@ -55,14 +55,14 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | I Management communication effectiveness | 09 | `[ ]` |
 | J What-if intelligence | 10 | `[ ]` |
 | 2 Upsell, cross-sell, new project, budget, expansion, future, renewal, dormant | 02, 05 | `[~]` |
-| 2 Unfulfilled requirements | 02, 04 | `[~]` unanswered questions |
+| 2 Unfulfilled requirements | 02, 04 | `[x]` unanswered mail and expectation gaps |
 | 2 Opportunity leakage | 05 | `[ ]` |
-| 3 Delayed and unanswered replies, repeated follow-ups | 04 | `[~]` reply times |
-| 3 Commitment tracking, missed deadlines | 04 | `[~]` |
-| 3 Ownership gaps, resolution effectiveness | 04 | `[ ]` |
+| 3 Delayed and unanswered replies, repeated follow-ups | 04 | `[x]` |
+| 3 Commitment tracking, missed deadlines | 04 | `[x]` |
+| 3 Ownership gaps, resolution effectiveness | 04 | `[x]` |
 | 3 Escalation detection | 04 | `[x]` |
 | 3 Communication quality | 09 | `[ ]` |
-| 4 Client health score | 03 | `[~]` three of five parts until 04 |
+| 4 Client health score | 03 | `[x]` |
 | 5 Recommendations, Next Best Action | 06 | `[ ]` |
 | 6 Employee and team intelligence, proactive vs reactive | 07 | `[ ]` |
 | 7 Communication gaps and root causes | 09 | `[ ]` |

@@ -156,8 +156,10 @@ which stays in the history; a try that fails leaves the old result in place. Not
 **Client pages.** On **Clients**, each client has a health score that opens their page: the score with each part and
 why, whether sentiment is deteriorating, sentiment by week, what we do well, where we fall short, leadership feedback
 and a timeline, each AI finding with its quote and a link to the email. The score is counted, not asked of a model:
-sentiment (25), our replies within the target (15) and engagement against the client's own past (15), rescaled to 100;
-commitments and resolution are not measured yet. A part without enough data is left out; under 15 messages or two parts
+sentiment (25), our replies within the target (15), promises kept (20), engagement against the client's own past (15)
+and issues resolved (15), rescaled to 100 over the parts measured. Promises and issues need 3 decided in the last six
+months: kept (Done) against overdue or lapsed, and Done against came back or lapsed. What only a reply closed is left
+out. A part without enough data is left out; under 15 messages or two parts
 there is no score. **Deteriorating** means the mean sentiment fell by 0.3 or more between two 28-day periods (3 emails
 in each) or two 14-day periods (2 in each). The Admin sets the reply target and thresholds on **Settings**.
 Management can give a client **its own reply target** on that client's page, which overrides the general one; Staff see
