@@ -14,6 +14,7 @@ class Actor:
     session_id: str = ""  # what the session keeps; empty means the name
     staff: bool = False  # signed in as staff: drives the menu only, the checker decides access
     display_name: str = ""  # what the page shows for this person; empty means the name
+    role: str = ""  # the service's own name for what this person is, beyond admin or staff
 
 
 class PermissionChecker(Protocol):

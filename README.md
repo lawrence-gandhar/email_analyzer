@@ -18,6 +18,8 @@ docker compose up --build
 
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff, reads the audit log, sets the
   AI gateway, concurrency, categories and token prices on **Settings**, and writes the **System prompts**.
+- **Management**: a Staff account the Admin gives the Management role (when adding it, or later on **Staff**). It
+  does everything Staff do. Changing a role signs the person out.
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
   **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
@@ -122,7 +124,7 @@ evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns
 cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), 0013 the `prompt_version` table, 0014 the `mail_message` table and the mailbox's tracking columns, and 0015 the
 `open_loop` table and the `direction` and `signals` columns of `pipeline_result` (downgrading 0015 deletes the analyses of
 sent replies); 0016 adds the `cleared_usage` table (downgrading drops the costs of deleted analyses). Run `python -m app.seed` after
-migrating (compose does) to store the first system prompts.
+migrating (compose does) to store the first system prompts. 0017 adds `staff.role`; existing accounts stay Staff.
 
 How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.

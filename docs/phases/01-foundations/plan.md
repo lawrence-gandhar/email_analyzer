@@ -16,7 +16,7 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
 - `[x]` **2. Move evidence highlighting** to `app/evidence.py`; update imports and `tests/pipeline/test_evidence.py`.
   Commit `refactor: share email highlighting`.
 
-- `[ ]` **3. Role.** Migration (next revision, `0017` today) adding `staff.role` default `staff`; `Staff.role`;
+- `[x]` **3. Role.** Migration (next revision, `0017` today) adding `staff.role` default `staff`; `Staff.role`;
   `Actor.role`; set it in `accounts/authenticator.py`; role field on the Staff form and table;
   `StaffService.add(..., role)` and `set_role`; audit `staff.role_changed` in `product.py`.
   Tests first: default role, Admin changes it, a changed role ends the old session (new `session_stamp`).
