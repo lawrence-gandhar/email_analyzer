@@ -1,7 +1,8 @@
+from celery.schedules import crontab
 from service_kit.worker import create_celery
 
 from app.config import Settings
-from app.pipeline.jobs import SCHEDULE_EVERY_SECONDS, SCHEDULE_TASK
+from app.pipeline.jobs import ACTIONS_HOUR, ACTIONS_TASK, SCHEDULE_EVERY_SECONDS, SCHEDULE_TASK
 
 
 def create_celery_app(settings: Settings):
@@ -12,5 +13,7 @@ def create_celery_app(settings: Settings):
         broker_transport_options={"visibility_timeout": 6 * 60 * 60},
         broker_connection_timeout=5, task_publish_retry=False,
     )
-    app.conf.beat_schedule = {"schedule-due-mailboxes": {"task": SCHEDULE_TASK, "schedule": SCHEDULE_EVERY_SECONDS}}
+    app.conf.beat_schedule = {
+        "schedule-due-mailboxes": {"task": SCHEDULE_TASK, "schedule": SCHEDULE_EVERY_SECONDS},
+        "refresh-actions": {"task": ACTIONS_TASK, "schedule": crontab(hour=ACTIONS_HOUR, minute=0)}}
     return app

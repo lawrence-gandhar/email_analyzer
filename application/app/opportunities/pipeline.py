@@ -88,6 +88,7 @@ class Opportunity:
     owner: str = ""
     reason: str = ""
     leak: str = ""
+    unanswered_since: datetime | None = None  # when a proposal nothing has been heard about was sent
     set_type: bool = False  # the type was chosen by a person, not suggested
     set_expected: bool = False
     closed_at: datetime | None = None
@@ -133,8 +134,10 @@ def _latest(values: Iterable[str]) -> str:
     return next((value for value in reversed(list(values)) if value), "")
 
 
-def _progress(signals: list[Signal], mails: list[Mail], leak_days: int, now: datetime) -> tuple[str, str]:
-    """The stage of an open one and, when it has been left alone too long, why it counts as leaked."""
+def _progress(signals: list[Signal], mails: list[Mail], leak_days: int,
+              now: datetime) -> tuple[str, str, datetime | None]:
+    """The stage of an open one, why it counts as leaked when it has been left alone too long, and since when its
+    proposal has had no answer."""
     first = min(aware(s.at) for s in signals)
     threads = {s.thread_key for s in signals}
     after = [m for m in mails if aware(m.sent_at) > first]
@@ -144,14 +147,16 @@ def _progress(signals: list[Signal], mails: list[Mail], leak_days: int, now: dat
     if quoted:
         proposal = max(quoted)
         heard = any(m.direction == "in" and aware(m.sent_at) > proposal for m in mails)
-        return "proposal_sent", UNANSWERED if not heard and now - proposal > limit else ""
+        waiting = None if heard else proposal
+        return "proposal_sent", UNANSWERED if waiting and now - waiting > limit else "", waiting
     theirs = [aware(s.at) for s in signals] + [aware(m.sent_at) for m in after
                                                if m.direction == "in" and m.thread_key in threads]
     leak = NO_FOLLOW_UP if now - max(theirs + ours) > limit else ""
-    return ("followed_up" if ours else "identified"), leak
+    return ("followed_up" if ours else "identified"), leak, None
 
 
-def _one(signals: list[Signal], details: list[Detail], decision: Decision | None, stage: str, leak: str) -> Opportunity:
+def _one(signals: list[Signal], details: list[Detail], decision: Decision | None, stage: str, leak: str,
+         unanswered_since: datetime | None = None) -> Opportunity:
     first = signals[0]
     threads = {s.thread_key for s in signals}
     messages = {s.message_id for s in signals}
@@ -168,7 +173,7 @@ def _one(signals: list[Signal], details: list[Detail], decision: Decision | None
         expected=chosen.expected or _latest(day for _, day in dated),
         timeline=_latest(d.value for d in added if d.kind == "timeline"),
         budget=_latest(d.value for d in added if d.kind == "budget"),
-        owner=chosen.owner, reason=chosen.reason, leak=leak, set_type=bool(chosen.sale_type),
+        owner=chosen.owner, reason=chosen.reason, leak=leak, unanswered_since=unanswered_since, set_type=bool(chosen.sale_type),
         set_expected=bool(chosen.expected), closed_at=chosen.closed_at, uuid=chosen.uuid)
 
 
@@ -202,8 +207,8 @@ def build(signals: Iterable[Signal], details: Iterable[Detail], decisions: Itera
             decision = next((d for d in chosen.get(key, []) if not d.closed_at), None)
             if decision is None and any(s.unnamed for s in rest):  # decided before the service had a name
                 decision = next((d for d in chosen.get(_key(*who, ""), []) if not d.closed_at), None)
-            stage, leak = _progress(rest, near.get(who, []), leak_days, now)
-            found.append(_one(rest, extra.get(who, []), decision, stage, leak))
+            found.append(_one(rest, extra.get(who, []), decision,
+                              *_progress(rest, near.get(who, []), leak_days, now)))
     return found
 
 

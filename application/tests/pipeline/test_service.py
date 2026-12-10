@@ -256,3 +256,15 @@ def test_batch_progress_is_dropped_once_a_run_ends(sessions):
                           CATEGORIES, saver=saved)
     run(svc.run_mailbox("m1"))
     assert count(sessions) == 1 and not saver.storage
+
+
+def test_what_follows_a_run_is_called_and_its_failure_never_fails_the_run(sessions):
+    followed = []
+
+    async def follow_up(row):
+        followed.append(row.uuid)
+        raise RuntimeError("down")
+
+    svc = PipelineService(FakeSources(), ResultRepository(sessions), FetchingProvider([mail(1)]), FakeLLM(), CATEGORIES,
+                          follow_up=follow_up)
+    assert run(svc.run_mailbox("m1")).done == 1 and followed == ["m1"]

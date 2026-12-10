@@ -136,10 +136,11 @@ class PipelineService:
                  saver: Callable[[], AbstractAsyncContextManager] = lambda: nullcontext(None),
                  notify: Notify | None = None, tracker: RunTracker | None = None, model: str = "",
                  prices: tuple[Decimal | None, Decimal | None] = (None, None),
-                 services: tuple[str, ...] = ()) -> None:
+                 services: tuple[str, ...] = (),
+                 follow_up: Callable[..., Awaitable] | None = None) -> None:
         self._sources, self._results, self._provider = sources, results, provider_factory
         self._llm, self._categories, self._concurrency, self._saver = llm, categories, max_concurrency, saver
-        self._notify, self._tracker = notify, tracker
+        self._notify, self._tracker, self._follow_up = notify, tracker, follow_up
         self._model, self._prices, self._services = model, prices, services
 
     async def run_mailbox(self, mailbox_id: str, run_id: str | None = None) -> RunSummary:
@@ -174,6 +175,7 @@ class PipelineService:
         await self._sources.record(mailbox_id, last_status=status, last_run_at=datetime.now(UTC))
         await self._end(run_id, "failed" if problem else "done", status)
         await self._tell(row, status, "danger" if problem or summary.failed else "success")
+        await self._follow(row)
         return summary
 
     async def _tell(self, row, status: str, tone: str) -> None:
@@ -184,6 +186,15 @@ class PipelineService:
             await self._notify(row.owner_username, f"Run finished: {row.name}", status, tone)
         except Exception:  # noqa: BLE001
             logger.exception("could not store the notification for mailbox %s", row.uuid)
+
+    async def _follow(self, row) -> None:
+        """What is worked out from a mailbox's results once they change; failing never fails the run."""
+        if self._follow_up is None:
+            return
+        try:
+            await self._follow_up(row)
+        except Exception:  # noqa: BLE001
+            logger.exception("could not follow up the run of mailbox %s", row.uuid)
 
     async def run_tracked(self, run_id: str) -> None:
         """A run somebody opened in the tracker: what to do is in its details."""
@@ -225,6 +236,7 @@ class PipelineService:
         await self._sources.record(mailbox_id, last_status=status, last_run_at=datetime.now(UTC))
         await self._end(run_id, "failed" if problem else "done", status)
         await self._tell(row, status, "danger" if problem or tally["failed"] else "success")
+        await self._follow(row)
 
     async def _look_back(self, row, log: "_Log", run_id: str, tally: dict[str, int]) -> str:
         await log("connect", "running", f"Preparing the connection to {row.host}.")
@@ -296,6 +308,7 @@ class PipelineService:
             failed = any(record["status"] != "done" for record in records)
             await self._end(run_id, "failed" if failed else "done", "The email was analyzed again." if not failed
                             else "The email could not be analyzed.")
+            await self._follow(row)
         except Exception as error:  # noqa: BLE001 - the job must end cleanly; the run says what happened
             text = str(error) if isinstance(error, ProviderError) else f"The run failed ({failure_code(error, 'pipeline')})."
             await log(stage, "failed", text)

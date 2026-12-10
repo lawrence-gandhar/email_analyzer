@@ -194,6 +194,9 @@ progress and one that reports a technical issue. Mail analyzed before this has n
 Migration 0024 adds the `action` table of next best actions (downgrading loses who was named and what was marked done
 or dismissed). Deleting an analyzed email also takes its words out of any action.
 
+Actions are raised after each mailbox run and once a day (01:00 UTC, by `beat`); each owner gets one notification for
+the new ones. Restart `worker` and `beat` after upgrading.
+
 Next: commitments and delivery ([design](docs/phases/04-commitments-and-delivery/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
