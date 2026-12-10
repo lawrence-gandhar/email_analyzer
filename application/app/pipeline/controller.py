@@ -17,8 +17,9 @@ from app.pipeline.jobs import KIND_TRACK
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.versions import comparison, history_table, task_table
-from app.pipeline.findings import attention, signal_quotes
+from app.pipeline.findings import attention, observed, signal_quotes
 from app.money import money, tokens
+from app.promptspec import OBSERVATIONS
 from app.runstate import KIND_EMAIL, KIND_MAILBOX, in_progress
 from app.runview import run_view, subtitle_for
 from app.scope import own_mailboxes
@@ -38,6 +39,18 @@ async def my_result(request: Request, result_id: str):
     if row is None or row.mailbox_id not in mailboxes:
         raise NotFoundException()
     return row, mailboxes[row.mailbox_id]
+
+
+def nothing_to_list(row: PipelineResult, mailbox) -> str:
+    """Why a result's page shows no observation: never a bare "none" for what was not looked for or not kept."""
+    quotes_found = observed(row)
+    if not mailbox.track_loops:
+        return "Turn on Track open loops and clients on the mailbox to keep what emails tell about clients."
+    if quotes_found is None:
+        return "Not analyzed for this. Use Analyze again to look."
+    if quotes_found:
+        return "Noticed, but not kept: this sender is never answered or could not be placed with a client."
+    return "Nothing noticed in this email."
 
 
 async def owned_mailbox(request: Request, mailbox_id: str):
@@ -131,6 +144,10 @@ class ResultsController(Controller):
                         input_tokens=tokens(row.input_tokens), output_tokens=tokens(row.output_tokens),
                         task_table=task_table(row), history_table=history_table(history, row), runs=len(history),
                         attention=attention(row),
+                        observations=await request.app.state.observation_service.for_email(row.mailbox_id,
+                                                                                          row.message_id),
+                        observation_note=nothing_to_list(row, mailbox),
+                        observation_names={kind: name for kind, (name, _) in OBSERVATIONS.items()},
                         busy=in_progress(mailbox.last_status, mailbox.last_run_at))
 
     @get("/results/{result_id:str}/compare")

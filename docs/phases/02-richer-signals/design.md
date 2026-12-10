@@ -41,7 +41,7 @@ client and date lookup now inside `_queue` becomes one helper used by both. Adde
 
 Only mailboxes with **Track open loops and clients** on get observations, as the client comes from the ledger.
 
-### `[ ]` Older results
+### `[~]` Older results
 They have no observations and screens say "not analyzed for this". **Analyze again** fills one email.
 
 ## What could break, and the guard

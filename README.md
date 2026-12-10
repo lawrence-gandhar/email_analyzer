@@ -130,8 +130,10 @@ The same call that finds escalations also notes what an email tells about the cl
 and confidence, competitors, interest in services, budget, timeline, renewal, expectations, unmet needs and plans.
 Each needs a quote found in the email and never becomes an open loop. List **Our services** on **Settings** and
 competitor and interest entries are named by that list; other services are kept and marked unlisted. Observations are
-kept per client for mailboxes with **Track open loops and clients** on (not for senders who are never answered); they
-are not shown on a page yet.
+kept per client for mailboxes with **Track open loops and clients** on (not for senders who are never answered); an
+email's **Open** page lists them with their quotes highlighted, each labelled as an AI suggestion, with **Not real** and
+**Undo**. A judgement stays through any later analysis. Where nothing is listed the page says why: not analyzed for
+this, tracking off, not kept, or nothing noticed.
 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and

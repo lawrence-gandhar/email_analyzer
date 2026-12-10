@@ -64,15 +64,16 @@ class ObservationService:
     async def for_email(self, mailbox_id: str, message_id: str) -> list[Observation]:
         return await self._repository.for_email(mailbox_id, message_id)
 
-    async def not_real(self, mailbox_ids: list[str], observation_id: str, username: str) -> None:
+    async def not_real(self, mailbox_ids: list[str], observation_id: str, username: str) -> Observation:
         """The AI was wrong. The row stays, as a labelled example."""
-        await self._judge(mailbox_ids, observation_id, NOT_REAL, username)
+        return await self._judge(mailbox_ids, observation_id, NOT_REAL, username)
 
-    async def undo(self, mailbox_ids: list[str], observation_id: str) -> None:
-        await self._judge(mailbox_ids, observation_id, "", "")
+    async def undo(self, mailbox_ids: list[str], observation_id: str) -> Observation:
+        return await self._judge(mailbox_ids, observation_id, "", "")
 
-    async def _judge(self, mailbox_ids: list[str], observation_id: str, verdict: str, username: str) -> None:
+    async def _judge(self, mailbox_ids: list[str], observation_id: str, verdict: str, username: str) -> Observation:
         row = await self._repository.get(Observation, observation_id)
         if row is None or row.mailbox_id not in mailbox_ids:
             raise LookupError(observation_id)
         await self._repository.change(Observation, row.uuid, verdict=verdict, verdict_by=username)
+        return row

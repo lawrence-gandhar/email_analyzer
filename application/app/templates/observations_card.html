@@ -1,0 +1,23 @@
+{% from "card/card.html" import card %}
+<div id="observations">
+  {% call card("What it tells about the client") %}
+  <div class="p-3">
+    {% for item in observations %}
+    <div class="mb-3">
+      <p class="mb-1"><strong>{{ observation_names.get(item.kind, item.kind) }}</strong>{% if item.value %}: {{ item.value }}{% endif %}{% if item.topic %} ({{ item.topic }}){% endif %}{% if item.note %} — {{ item.note }}{% endif %}</p>
+      <p class="mb-1"><mark>{{ item.quote }}</mark></p>
+      <span class="ui-badge ui-badge--neutral">AI suggestion{% if item.confidence is not none %}, {{ "%.0f"|format(item.confidence * 100) }}% sure{% endif %}</span>
+      {% if item.unlisted %}<span class="ui-badge ui-badge--warning">Unlisted service</span>{% endif %}
+      {% if item.verdict %}
+      <span class="ui-badge ui-badge--danger">Marked not real by {{ item.verdict_by }}</span>
+      <button class="btn btn-link btn-sm" hx-post="/observations/{{ item.uuid }}/undo" hx-target="#observations" hx-swap="outerHTML">Undo</button>
+      {% else %}
+      <button class="btn btn-link btn-sm" hx-post="/observations/{{ item.uuid }}/not-real" hx-target="#observations" hx-swap="outerHTML">Not real</button>
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="mb-0 text-muted">{{ observation_note }}</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+</div>
