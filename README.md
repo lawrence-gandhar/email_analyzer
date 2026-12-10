@@ -188,6 +188,9 @@ migrating (compose does) to store the first system prompts. 0017 adds `staff.rol
 to Management, so tell Staff before giving anyone that role. 0019 adds the `observation` table; emails analyzed before it
 have no observations until analyzed again (downgrading drops the table and its "not real" judgements).
 
+**What the AI notes.** Besides praise, budgets, competitors and the rest, it now notes an email that asks about
+progress and one that reports a technical issue. Mail analyzed before this has neither until it is reanalyzed.
+
 Next: commitments and delivery ([design](docs/phases/04-commitments-and-delivery/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
