@@ -30,6 +30,7 @@ from app.contacts.service import ContactService
 from app.team.controller import TeamController, TeamInsightController
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
+from app.offboarding import Offboarding
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
 from app.dashboards.controller import (BriefingController, BriefingInsightController, DashboardInsightController,
@@ -124,6 +125,7 @@ def create_app(
     async def narrative_prompt(task: str):
         return (await prompt_service.in_force())[task]
 
+    clearing = Clearing(resources.sessions, runs, resources.audit)
     state = {
         "narrative_service": NarrativeService(NarrativeRepository(resources.sessions), model_for=narrative_model,
                                               limits=narrative_limits, prompt=narrative_prompt),
@@ -155,7 +157,8 @@ def create_app(
         "loop_service": LoopService(LoopRepository(resources.sessions)),
         "observation_service": ObservationService(ObservationRepository(resources.sessions)),
         "run_store": runs,
-        "clearing": Clearing(resources.sessions, runs, resources.audit),
+        "clearing": clearing,
+        "offboarding": Offboarding(resources.sessions, clearing, resources.audit),
         "run_repository": RunRepository(resources.sessions),
         "queue": queue or CeleryQueue(create_celery_app(settings)),
         # The filters package never imports mailboxes: it is handed the ownership check.

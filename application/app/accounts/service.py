@@ -19,6 +19,10 @@ MAX_TEAM = 60
 USERNAME = re.compile(r"[a-z0-9._-]{2,40}")
 
 
+class Busy(Exception):
+    """An account cannot be deleted while one of its mailboxes is being analyzed."""
+
+
 def normalise_username(username: str) -> str:
     return username.strip().lower()
 

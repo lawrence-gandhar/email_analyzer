@@ -54,7 +54,7 @@ from app.opportunities.models import OpportunityDecision
 from app.opportunities.pipeline import (OPEN_STAGES, Decision, Detail, Mail, Signal, build, growth as growth_of,
                                         merge)
 from app.pipeline.findings import signal_quotes
-from app.pipeline.models import ClearedUsage, PipelineResult
+from app.pipeline.models import ClearedUsage, KeptUsage, PipelineResult
 from app.prompts.repository import PromptRepository
 from app.prompts.service import in_force
 from app.promptspec import ESCALATIONS, Prompt
@@ -254,6 +254,15 @@ def usage_reader(sessions):
                 if owner is not None:
                     part = part.where(mailbox.owner_username == owner)
                 found += (await session.execute(part)).all()
+            kept = KeptUsage
+            former = select(kept.owner_username, literal(""), literal("Deleted mailboxes"), literal(""), kept.status,
+                            kept.superseded, kept.model, kept.input_tokens, kept.output_tokens, kept.cost,
+                            kept.reused, kept.prompts, literal(""), literal(""), kept.created_at, kept.direction)
+            if since is not None:
+                former = former.where(kept.created_at >= since)
+            if owner is not None:
+                former = former.where(kept.owner_username == owner)
+            found += (await session.execute(former)).all()
             written = select(NarrativeUsage)
             if since is not None:
                 written = written.where(NarrativeUsage.created_at >= since)

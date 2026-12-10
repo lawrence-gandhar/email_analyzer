@@ -16,7 +16,8 @@ docker compose up --build
 
 ## Roles
 
-- **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff (passwords of 4 to 200 characters), reads the audit log, sets the
+- **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff (passwords of 4 to 200 characters) and
+  deletes them, reads the audit log, sets the
   AI gateway, concurrency, categories and token prices on **Settings**, and writes the **System prompts**.
 - **Management**: a Staff account the Admin gives the Management role (when adding it, or later on **Staff**). It
   does everything Staff do, and alone holds the permission to see insights across mailboxes. Changing a role signs the person out. The owner of a mailbox can **Make private** to keep it
@@ -251,6 +252,12 @@ Migration 0030 adds the `narrative` and `narrative_usage` tables (downgrading dr
 
 Next: the rest of AI narratives ([design](docs/phases/09-ai-narratives/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
+
+**Deleting accounts.** On **Staff** the Admin deletes one account, the ticked ones, or all of them (type `DELETE`).
+It cannot be undone: the login, the person's mailboxes and everything read from them, their briefings, narratives,
+notifications and mailbox prompts are removed, and anything assigned to them on other mailboxes becomes unassigned.
+Tokens and cost stay counted under `<username> (deleted)`, and the audit log is kept. Mail servers are not touched.
+Nothing is deleted while one of those mailboxes is being analyzed. Upgrading needs migration 0031.
 
 ## Test
 

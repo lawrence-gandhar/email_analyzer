@@ -7,10 +7,10 @@ from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.permissions import Actor
 from service_kit.web import FormData, app_page, page, redirect, refused
-from ui_kit import Action, Actions, Badge, Column, Field, Table
+from ui_kit import Action, Actions, Badge, Check, Column, Field, Table
 
 from app.accounts.models import MANAGEMENT_ROLE, STAFF_ROLE
-from app.accounts.service import StaffService
+from app.accounts.service import Busy, StaffService
 
 PATH = "/staff"
 MANAGE = "manage_staff"
@@ -57,11 +57,14 @@ class StaffController(Controller):
             else:
                 change = Action("Make Management", "la-user-tie", post=f"{PATH}/{staff.uuid}/role/{MANAGEMENT_ROLE}",
                                 target="body", confirm=f"Let {staff.display_name} see other people's analyzed mail?")
-            rows.append({"username": staff.username, "name": staff.display_name,
+            remove = Action("Delete", "la-trash", post=f"{PATH}/{staff.uuid}/delete", target="body",
+                            confirm=f"Delete {staff.display_name}'s account, mailboxes and everything read from them? "
+                                    "This cannot be undone.")
+            rows.append({"select": Check("ids", staff.uuid, f"Select {staff.display_name}"), "username": staff.username, "name": staff.display_name,
                          "role": dict(ROLE_OPTIONS)[staff.role], "team": staff.team or "—",
                          "status": Badge("Active", "success") if staff.is_active else Badge("Disabled", "danger"),
-                         "actions": Actions([usage, change, action])})
-        table = Table("staff", [Column("username", "Username"), Column("name", "Name"), Column("role", "Role"), Column("team", "Team"), Column("status", "Status"),
+                         "actions": Actions([usage, change, action, remove])})
+        table = Table("staff", [Column("select", "", select_all=True), Column("username", "Username"), Column("name", "Name"), Column("role", "Role"), Column("team", "Team"), Column("status", "Status"),
                                 Column("actions", "")], rows, "No Staff yet. Use Add Staff to create the first one.")
         return app_page(request, "staff.html", PATH, title="Staff", staff_table=table, fields=form_fields(),
                         people=[(staff.uuid, staff.display_name) for staff in found],
@@ -101,4 +104,31 @@ class StaffController(Controller):
     @post("/{staff_id:str}/enable", status_code=200)
     async def enable(self, request: Request, staff_id: str) -> Response:
         await service(request).set_active(admin(request), staff_id, True)
+        return redirect(PATH)
+
+    @post("/{staff_id:str}/delete", status_code=200)
+    async def delete_one(self, request: Request, staff_id: str) -> Response:
+        return await self._delete(request, [staff_id])
+
+    @post("/delete", status_code=200)
+    async def delete_selected(self, request: Request) -> Response:
+        ids = [str(value) for value in (await request.form()).getall("ids", [])]
+        if not ids:
+            return refused(request, "Tick the accounts to delete first.")
+        return await self._delete(request, ids)
+
+    @post("/delete-all", status_code=200)
+    async def delete_all(self, request: Request, data: FormData) -> Response:
+        if data.get("confirm", "").strip() != "DELETE":
+            return refused(request, "Type DELETE to delete every account.")
+        return await self._delete(request, None)
+
+    @staticmethod
+    async def _delete(request: Request, staff_ids: list[str] | None) -> Response:
+        try:
+            await request.app.state.offboarding.delete(admin(request).name, staff_ids)
+        except LookupError:
+            raise NotFoundException() from None
+        except Busy as busy:
+            return refused(request, f"A mailbox of {busy} is being analyzed. Delete when the run has finished.")
         return redirect(PATH)
