@@ -20,4 +20,4 @@ Branch `feature/observations`.
   Tests: no loop from an observation; delete removes them. Commit `feat: store observations`.
 - `[x]` **5. Result page** lists them with highlighted quotes and "Not real" (`pipeline/findings.py`).
 - `[x]` **6. Back-fill**: the 90 day button on the Mailboxes page. Commit `feat: back-fill observations`.
-- `[ ]` **7. Docs** and end-to-end check.
+- `[x]` **7. Docs** and end-to-end check.

@@ -100,6 +100,7 @@ def main() -> None:
         assert "billing" in page and "negative" in page and "Failed" in page, "FAIL: badges missing"
         print("OK: 3 matching emails read (2 analyzed, 1 failed), 1 skipped by the rule.")
         check_versions_and_usage(admin, staff, mailbox, name)
+        check_observations(staff, mailbox)
         check_loops(staff, mailbox, threat)
 
 
@@ -142,6 +143,18 @@ def check_versions_and_usage(admin: httpx.Client, staff: httpx.Client, mailbox: 
     assert "Total spend" in admin.get("/").text and "Total spend" in admin.get(usage.group(1)).text
     assert staff.get(usage.group(1)).status_code == 403, "FAIL: Staff can open the usage page"
     print("OK: versions, history, comparison, mailbox prompt, prices and usage pages.")
+
+
+def check_observations(staff: httpx.Client, mailbox: str) -> None:
+    result = result_ids(staff, "Cancelling our refund plan")
+    page = staff.get(f"/results/{result}").text
+    assert "Trust concern" in page and "AI suggestion, 80% sure" in page, "FAIL: no observation on the result page"
+    observation = re.search(r"/observations/([0-9a-f]{32})/not-real", page).group(1)
+    assert "Marked not real" in post(staff, f"/observations/{observation}/not-real", {}).text, "FAIL: not judged"
+    assert "Trust concern" not in staff.get("/loops").text, "FAIL: an observation reached the loops queue"
+    panel = staff.get(f"/mailboxes/{mailbox}/backfill").text
+    assert "Nothing to look back at" in panel, "FAIL: freshly analyzed mail offered for looking back"
+    print("OK: an observation is listed and judged, and there is nothing to look back at.")
 
 
 def check_loops(staff: httpx.Client, mailbox: str, threat: str) -> None:

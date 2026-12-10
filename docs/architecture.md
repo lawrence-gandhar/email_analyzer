@@ -16,12 +16,14 @@ application/app/
   ledger/     who wrote to whom and when, from Inbox and Sent headers; no subjects or text. silence.py
               counts quiet clients and reply times for the Clients page
   loops/      what is waiting (escalations, questions, promises, opportunities), ranked by counting
+  observations/  what each email tells about the client (praise, competitors, budget and so on), with "not real"
   insights/   what Management sees across mailboxes: for now, the audited view of one email
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   mailrules.py      client, direction, automated mail and quote rules, shared
   scope.py          which mailboxes a page is about: own, or all visible to Management
   insight.py        the one shape of a score, risk or recommendation, with its supporting quotes
-  evidence.py       finds the AI's quotes in an email so a page can highlight them
+  evidence.py       finds the AI's quotes in an email so a page can highlight them, and compares quotes
+  sentiment.py      the sentiment labels and their colours
   wiring.py   hands mailbox and filter data to the pipeline
 ```
 
@@ -44,7 +46,9 @@ parent graph (one run of one mailbox)
 ```
 
 - Each node does one task. `read_email` is not an AI task (it cleans the subject and body); sentiment,
-  category, summary and signals are one model call each (per part of a long email). The model is told the email is data, not instructions.
+  category, summary and signals are one model call each (per part of a long email). The signals call also returns
+  the observations, stored under `signals["observations"]` so that none becomes an open loop; the kinds are in the
+  locked rules, with the Admin's service list. The model is told the email is data, not instructions.
 - Every node is wrapped by `ai_kit.graph.isolated`: a failure becomes a `failed` outcome for that email, and the
   other emails carry on. Temporary model errors are retried with back-off first.
 - The parent maps `{"raw": email}` into the subgraph and its answer back to a result record, because the two
@@ -53,9 +57,11 @@ parent graph (one run of one mailbox)
   ids already stored, runs the graph, stores one `pipeline_result` per email and moves `last_uid` forward. A
   mailbox or model problem is written to `last_status`; it never fails the job.
 - After the incoming mail is stored the ledger is brought up to date; replies newly sent in an analyzed conversation
-  are read for promises. `wiring.PipelineSources.found` then puts the findings on `open_loop`, then
-  closes the loops the ledger shows were answered (`LoopService.settle`). A failure in either is
-  logged and leaves the run's results in place.
+  are read for promises. `wiring.PipelineSources.found` then puts the findings on `open_loop`,
+  closes the loops the ledger shows were answered (`LoopService.settle`) and keeps the observations (`noticed`). A
+  failure is logged and leaves the run's results in place.
+- **Look back** (`PipelineService.backfill`) analyzes again the last 90 days of a mailbox's results that have no
+  observations, and hands them to `noticed` only.
 - Triggers: **Run now** (queues `pipeline.run_mailbox`) and Celery beat's `pipeline.schedule_due` every minute,
   which queues mailboxes whose `interval_minutes` has passed.
 - A run is saved under thread `mailbox-<id>-<uuid>` in the Postgres checkpointer.

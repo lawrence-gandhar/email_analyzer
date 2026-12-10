@@ -25,7 +25,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | Phase | Status | Needs |
 |---|---|---|
 | [01 Foundations](01-foundations/design.md) | `[x]` done | |
-| [02 Richer signals](02-richer-signals/design.md) | `[~]` sentiment and four signal kinds done | 01 (for cross-mailbox reading) |
+| [02 Richer signals](02-richer-signals/design.md) | `[x]` done | 01 (for cross-mailbox reading) |
 | [03 Client intelligence](03-client-intelligence/design.md) | `[~]` silence and reply times done | 01, 02 |
 | [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[~]` promises, escalations, reply times done | 01, 02 |
 | [05 Opportunities](05-opportunities/design.md) | `[~]` opportunity detection done | 02, 04 (owner) |
@@ -40,13 +40,13 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | Project plan item | Phase | Today |
 |---|---|---|
 | 1 Sentiment: positive, neutral, negative | 02 | `[x]` |
-| 1 Sentiment: mixed | 02 | `[ ]` |
+| 1 Sentiment: mixed | 02 | `[x]` |
 | 1 Frustration detection | 02 | `[x]` |
-| 1 Appreciation, confidence, trust, executive satisfaction | 02, 03 | `[ ]` |
+| 1 Appreciation, confidence, trust, executive satisfaction | 02, 03 | `[~]` captured per email |
 | 1 Sentiment trends | 03 | `[ ]` |
-| A Expectation vs delivery | 02, 04 | `[ ]` |
+| A Expectation vs delivery | 02, 04 | `[~]` expectations captured |
 | B Client voice of business | 09, 10 | `[ ]` |
-| C Competitor intelligence | 02, 05 | `[ ]` |
+| C Competitor intelligence | 02, 05 | `[~]` mentions captured |
 | D Business capability gaps | 09 | `[ ]` |
 | E Relationship dependency risk | 07 | `[ ]` |
 | F Knowledge and capability gaps | 09 | `[ ]` |
