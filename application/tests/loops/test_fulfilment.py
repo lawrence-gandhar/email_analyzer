@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from app.loops.fulfilment import fulfilment, late, resolution
+from app.loops.fulfilment import fulfilment, gap, late, resolution
 from app.loops.models import OpenLoop
 
 TODAY = date(2026, 3, 10)
@@ -62,3 +62,16 @@ def test_the_other_ways_an_ask_can_stand():
     assert resolution(ask(1, "done", "manual"), [], []) == "done"
     assert resolution(ask(1, "archived", "expired"), [], []) == "lapsed"
     assert resolution(ask(1, "dismissed", "not_real"), [], []) is None
+
+
+@pytest.mark.parametrize("state, was_late, level", [
+    (None, False, "High"),  # nothing was promised
+    ("overdue", False, "High"),
+    ("lapsed", False, "High"),
+    ("unconfirmed", False, "Medium"),
+    ("fulfilled", True, "Medium"),
+    ("fulfilled", False, "Low"),
+    ("awaiting", False, ""),  # not due yet
+])
+def test_how_far_delivery_is_from_an_expectation(state, was_late, level):
+    assert gap(state, was_late) == level

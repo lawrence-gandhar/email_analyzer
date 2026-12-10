@@ -38,3 +38,13 @@ def resolution(loop: OpenLoop, escalations: list[OpenLoop], replies: list[dateti
     if loop.status == DONE:
         return "done" if loop.closed_reason == BY_HAND else "replied"
     return "lapsed" if loop.status == ARCHIVED else "waiting"
+
+
+def gap(state: str | None, was_late: bool) -> str:
+    """How far delivery is from what a client expected, from the state of our promise in that conversation (None when
+    we made none). Empty while it is not due yet."""
+    if state in (None, "overdue", "lapsed"):
+        return "High"
+    if state == "unconfirmed" or was_late:
+        return "Medium"
+    return "" if state == "awaiting" else "Low"
