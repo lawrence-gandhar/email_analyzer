@@ -6,13 +6,18 @@ from datetime import UTC, datetime
 from sqlalchemy import literal, select
 
 from app.analytics.service import UsageRow
-from app.evidence import quotes
+from app.evidence import plain, quotes
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
+from app.health.facts import ClientFacts, EmailFact, LoopFact, MessageFact, SeenFact
+from app.health.score import Targets
+from app.health.service import HealthService
 from app.insights.controller import OpenedEmail
 from app.ledger.models import MailMessage
 from app.ledger.repository import LedgerRepository
-from app.ledger.service import LedgerService
+from app.ledger.service import HISTORY, LedgerService
+from app.ledger.silence import Message, clients
+from app.loops.models import OpenLoop
 from app.loops.service import Found, LoopService
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
@@ -20,7 +25,8 @@ from app.mailboxes.service import MailboxService
 from app.mailrules import address_of, client_of, is_automated, our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
-from app.observations.service import Noticed, ObservationService
+from app.observations.models import Observation
+from app.observations.service import NOT_REAL, Noticed, ObservationService
 from app.pipeline.findings import signal_quotes
 from app.pipeline.models import ClearedUsage, PipelineResult
 from app.prompts.repository import PromptRepository
@@ -29,6 +35,7 @@ from app.promptspec import ESCALATIONS, Prompt
 from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.runs.tracker import RunTracker
+from app.scope import once_per_email
 
 # A client who writes this often and almost never gets an answer is a newsletter or a feed, not someone waiting.
 ONE_WAY_MINIMUM = 20
@@ -226,3 +233,82 @@ def usage_reader(sessions):
                          row[14] if row[14].tzinfo else row[14].replace(tzinfo=UTC), row[15] == "out") for row in found]
 
     return read
+
+
+def _utc(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def _judged_once(rows: list, key: Callable) -> list:
+    """One of each thing across the mailboxes that hold the email, leaving out what anyone called not real."""
+    wrong = {key(row) for row in rows if row.verdict == NOT_REAL}
+    found: dict = {}
+    for row in rows:
+        if key(row) not in wrong:
+            found.setdefault(key(row), row)
+    return list(found.values())
+
+
+def client_reader(sessions):
+    """What is known about each client of these mailboxes, each email once. Only mailboxes that track clients have
+    a ledger, so the others add nothing."""
+    result, mail = PipelineResult, MailMessage
+
+    async def read(mailbox_ids: list[str], client: str | None = None) -> dict[str, ClientFacts]:
+        if not mailbox_ids:
+            return {}
+
+        def one_client(column):
+            return [column == client] if client else []
+
+        since = datetime.now(UTC) - HISTORY
+        async with sessions() as session:
+            messages = list(await session.scalars(select(mail).where(
+                mail.mailbox_id.in_(mailbox_ids), mail.sent_at >= since, *one_client(mail.client)).order_by(mail.id)))
+            analyzed = (await session.execute(select(result, mail.client, mail.sent_at).join(
+                mail, (mail.mailbox_id == result.mailbox_id) & (mail.message_id == result.message_id)
+            ).where(result.mailbox_id.in_(mailbox_ids), result.superseded.is_(False), result.status == "done",
+                    result.direction == "in", mail.sent_at >= since, *one_client(mail.client))
+              .order_by(result.id))).all()
+            loops = list(await session.scalars(select(OpenLoop).where(
+                OpenLoop.mailbox_id.in_(mailbox_ids), *one_client(OpenLoop.client)).order_by(OpenLoop.id)))
+            seen = list(await session.scalars(select(Observation).where(
+                Observation.mailbox_id.in_(mailbox_ids), *one_client(Observation.client)).order_by(Observation.id)))
+        found: dict[str, ClientFacts] = {}
+        for row in once_per_email(messages):
+            found.setdefault(row.client, ClientFacts(row.client)).messages.append(
+                MessageFact(row.thread_key, row.direction, _utc(row.sent_at)))
+        taken: set[str] = set()
+        for row, name, sent_at in analyzed:
+            if name in found and not (row.message_id and row.message_id in taken):
+                taken.add(row.message_id)
+                found[name].emails.append(EmailFact(row.uuid, row.message_id, _utc(sent_at), row.subject,
+                                                    row.sentiment_label, row.sentiment_score, row.summary,
+                                                    next(iter(quotes(row.sentiment_evidence)), "")))
+        for row in _judged_once(loops, lambda r: (r.message_id, r.loop_kind, r.subtype, plain(r.quote))):
+            if row.client in found:
+                found[row.client].loops.append(LoopFact(row.result_id, row.loop_kind, row.subtype, row.note,
+                                                        row.quote, _utc(row.opened_at), row.status))
+        for row in _judged_once(seen, lambda r: (r.message_id, r.kind, r.value.casefold(), r.topic.casefold(),
+                                                 plain(r.quote))):
+            if row.client in found:
+                found[row.client].observations.append(SeenFact(
+                    row.result_id, row.message_id, row.kind, row.value, row.topic, row.note, row.quote,
+                    _utc(row.observed_at)))
+        return found
+
+    return read
+
+
+def health_service(sessions, settings_service) -> HealthService:
+    """Client health, handed the reader, the Admin's targets and the ledger's own silence flags."""
+    async def targets() -> Targets:
+        live = await settings_service.live()
+        return Targets(live.reply_hours, live.healthy_at, live.attention_at)
+
+    def silence(found: dict[str, ClientFacts], now: datetime) -> dict:
+        messages = (Message(m.mailbox_id, m.thread_key, m.direction, name, m.sent_at)
+                    for name, facts in found.items() for m in facts.messages)
+        return {client.name: client for client in clients(messages, now)}
+
+    return HealthService(client_reader(sessions), targets, silence)

@@ -102,6 +102,7 @@ def main() -> None:
         check_versions_and_usage(admin, staff, mailbox, name)
         check_observations(staff, mailbox)
         check_loops(staff, mailbox, threat)
+        check_clients(admin, staff, f"m{suffix}")
 
 
 def result_ids(staff: httpx.Client, subject: str) -> str:
@@ -176,6 +177,19 @@ def check_loops(staff: httpx.Client, mailbox: str, threat: str) -> None:
     assert "customer.test" in clients and "Not enough mail to judge" in clients, "FAIL: no client listed"
     assert "Clients gone quiet" in staff.get("/").text, "FAIL: no dashboard tiles"
     print("OK: the threat ranked first, the reply closed it and its promise was queued; Clients lists the client.")
+
+
+def check_clients(admin: httpx.Client, staff: httpx.Client, name: str) -> None:
+    page = staff.get("/clients/customer.test").text
+    assert "Not enough mail" in page and "Timeline" in page, "FAIL: no client page"
+    post(admin, "/staff", {"username": name, "display_name": "Lead", "password": "e2e-password-long",
+                           "role": "management"})
+    with httpx.Client(base_url=BASE, follow_redirects=True, timeout=30) as lead:
+        sign_in(lead, name, "e2e-password-long")
+        assert "/insights/clients/customer.test" in lead.get("/insights/clients").text, "FAIL: no client insights"
+        assert "recorded in the audit log" in lead.get("/insights/clients/customer.test").text, "FAIL: no page"
+    assert "customer.test" in admin.get("/audit").text, "FAIL: the view was not audited"
+    print("OK: the client page for Staff and for Management, whose view is audited.")
 
 
 if __name__ == "__main__":

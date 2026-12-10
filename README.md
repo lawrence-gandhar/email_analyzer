@@ -139,6 +139,16 @@ this, tracking off, not kept, or nothing noticed.
 observations, and on confirmation analyzes each again in full, at the usual cost. The new result replaces the old one,
 which stays in the history; a try that fails leaves the old result in place. Nothing is added to **Open loops**.
 
+**Client pages.** On **Clients**, each client has a health score that opens their page: the score with each part and
+why, whether sentiment is deteriorating, sentiment by week, what we do well, where we fall short, leadership feedback
+and a timeline, each AI finding with its quote and a link to the email. The score is counted, not asked of a model:
+sentiment (25), our replies within the target (15) and engagement against the client's own past (15), rescaled to 100;
+commitments and resolution are not measured yet. A part without enough data is left out; under 15 messages or two parts
+there is no score. **Deteriorating** means the mean sentiment fell by 0.3 or more between two 28-day periods (3 emails
+in each) or two 14-day periods (2 in each). The Admin sets the reply target and thresholds on **Settings**.
+Management also has **Client insights**: every client of the mailboxes that are not private, each email counted once,
+lowest score first. Each client page Management opens is written to the audit log.
+
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
@@ -149,7 +159,7 @@ migrating (compose does) to store the first system prompts. 0017 adds `staff.rol
 to Management, so tell Staff before giving anyone that role. 0019 adds the `observation` table; emails analyzed before it
 have no observations until analyzed again (downgrading drops the table and its "not real" judgements).
 
-Next: client intelligence ([design](docs/phases/03-client-intelligence/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
+Next: commitments and delivery ([design](docs/phases/04-commitments-and-delivery/design.md)). How it works: [docs/architecture.md](docs/architecture.md). Which mailboxes a page is about is decided in one place,
 `application/app/scope.py`, and quotes are located in an email by `application/app/evidence.py`.
 
 ## Test

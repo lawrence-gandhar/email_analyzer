@@ -1,0 +1,38 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "column_chart/column_chart.html" import column_chart %}
+{% from "timeline/timeline.html" import timeline %}
+{% from "insight.html" import insight_card %}
+{% block content %}
+{{ page_header(standing.facts.client, "From the last year of email. Calls, chats and meetings are not seen.") }}
+{% call page_stack() %}
+  {% if logged %}
+  <div class="alert alert-info mb-0">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</div>
+  {% endif %}
+  {% call card("Health") %}
+    {% if score %}{{ insight_card(score, email_base) }}{% else %}<p class="p-3 mb-0">{{ standing.health.why_not }}</p>{% endif %}
+    {% if fall %}{{ insight_card(fall, email_base) }}{% endif %}
+    {{ table(parts) }}
+    {% for insight in feelings %}{{ insight_card(insight, email_base) }}{% endfor %}
+    <p class="p-3 mb-0">Open opportunities: {{ opportunities }} <span class="text-muted">(not part of the score)</span></p>
+  {% endcall %}
+  {% call card("Sentiment over time") %}<div class="p-3">{{ column_chart(chart) }}</div>{% endcall %}
+  {% for title, entries, nothing in sections %}
+  {% call card(title) %}
+  <div class="p-3">
+    {% for entry in entries %}
+    <div class="mb-3">
+      <p class="mb-1"><strong>{{ entry.title }}</strong>{% if entry.note %}: {{ entry.note }}{% endif %} <span class="ui-badge ui-badge--neutral">AI suggestion</span></p>
+      <p class="mb-0 small"><mark>{{ entry.quote }}</mark> {{ entry.date.strftime("%d %b %Y") }} <a href="{{ email_base }}/{{ entry.result_id }}">Open the email</a></p>
+    </div>
+    {% else %}<p class="mb-0 text-muted">{{ nothing }}</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+  {% endfor %}
+  {% call card("Timeline") %}<div class="p-3">{% if events %}{{ timeline(events) }}{% else %}<p class="mb-0 text-muted">Nothing analyzed from this client yet.</p>{% endif %}</div>{% endcall %}
+{% endcall %}
+{% endblock %}

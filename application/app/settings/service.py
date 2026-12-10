@@ -15,8 +15,13 @@ from app.settings.models import AppSetting
 from app.settings.repository import SettingsRepository
 
 PRICES = ("price_input", "price_output")  # USD per 1 million tokens; empty means not set
-FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", "services", "own_domains", *PRICES)
+FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", "services", "own_domains",
+          "reply_hours", "healthy_at", "attention_at", *PRICES)
 MAX_PRICE = Decimal(1_000_000)
+# Whole numbers for client health: field -> (default, lowest, highest, what to say when it is wrong)
+NUMBERS = {"reply_hours": (24, 1, 720, "Enter a number of hours from 1 to 720."),
+           "healthy_at": (80, 1, 100, "Enter a score from 1 to 100."),
+           "attention_at": (60, 1, 100, "Enter a score from 1 to 100.")}
 KEY_FIELD = "llm_key"
 MASK = "•••• "
 TARGET = "settings"
@@ -38,6 +43,9 @@ class Live:
     price_output: Decimal | None = None
     own_domains: tuple[str, ...] = ()
     services: tuple[str, ...] = ()
+    reply_hours: int = 24
+    healthy_at: int = 80
+    attention_at: int = 60
 
 
 def price(raw: str) -> Decimal | None:
@@ -47,6 +55,18 @@ def price(raw: str) -> Decimal | None:
     except InvalidOperation:
         return None
     return found if found.is_finite() and 0 <= found <= MAX_PRICE else None
+
+
+def whole(name: str, raw: str) -> int | None:
+    """The number in one of the `NUMBERS` boxes: its default when empty, None when it holds something else."""
+    default, low, high, _ = NUMBERS[name]
+    if not raw.strip():
+        return default
+    try:
+        found = int(raw.strip())
+    except ValueError:
+        return None
+    return found if low <= found <= high else None
 
 
 def context(name: str) -> str:
@@ -93,6 +113,13 @@ def validate(form: dict[str, str]) -> dict[str, str]:
     if any(not DOMAIN.fullmatch(domain) for domain in domains):
         errors["own_domains"] = "Enter domains such as example.com, separated by commas."
     clean["own_domains"] = ",".join(domains)
+    numbers = {name: whole(name, form.get(name, "")) for name in NUMBERS}
+    for name, found in numbers.items():
+        clean[name] = form.get(name, "").strip()
+        if found is None:
+            errors[name] = NUMBERS[name][3]
+    if None not in numbers.values() and numbers["attention_at"] >= numbers["healthy_at"]:
+        errors["attention_at"] = "Enter a score below the Healthy one."
     for name in PRICES:
         clean[name] = form.get(name, "").strip()
         if clean[name] and price(clean[name]) is None:
@@ -130,7 +157,8 @@ class SettingsService:
                     int(self._value(rows, "max_concurrency") or 1), categories, unreadable,
                     price(self._value(rows, "price_input")), price(self._value(rows, "price_output")),
                     tuple(normalise_domains(self._value(rows, "own_domains"))),
-                    tuple(normalise_services(self._value(rows, "services"))))
+                    tuple(normalise_services(self._value(rows, "services"))),
+                    **{name: whole(name, self._value(rows, name)) or NUMBERS[name][0] for name in NUMBERS})
 
     async def draft(self) -> tuple[dict[str, str], bool]:
         """What the page shows: the key as a mask and its last four characters. Second item: key unreadable."""
@@ -139,6 +167,7 @@ class SettingsService:
         return ({"llm_url": live.url, "llm_key": shown, "llm_model": live.model,
                  "max_concurrency": str(live.max_concurrency), "categories": ",".join(live.categories),
                  "own_domains": ",".join(live.own_domains), "services": ",".join(live.services),
+                 **{name: str(getattr(live, name)) for name in NUMBERS},
                  **{name: "" if (found := getattr(live, name)) is None else f"{found:f}" for name in PRICES}},
                 live.keys_unreadable)
 

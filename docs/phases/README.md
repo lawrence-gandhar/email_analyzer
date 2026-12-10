@@ -26,7 +26,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 |---|---|---|
 | [01 Foundations](01-foundations/design.md) | `[x]` done | |
 | [02 Richer signals](02-richer-signals/design.md) | `[x]` done | 01 (for cross-mailbox reading) |
-| [03 Client intelligence](03-client-intelligence/design.md) | `[~]` silence and reply times done | 01, 02 |
+| [03 Client intelligence](03-client-intelligence/design.md) | `[x]` done; two score parts wait for 04 | 01, 02 |
 | [04 Commitments and delivery](04-commitments-and-delivery/design.md) | `[~]` promises, escalations, reply times done | 01, 02 |
 | [05 Opportunities](05-opportunities/design.md) | `[~]` opportunity detection done | 02, 04 (owner) |
 | [06 Risk and next best action](06-risk-and-next-action/design.md) | `[ ]` | 03, 04, 05 |
@@ -42,8 +42,8 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 1 Sentiment: positive, neutral, negative | 02 | `[x]` |
 | 1 Sentiment: mixed | 02 | `[x]` |
 | 1 Frustration detection | 02 | `[x]` |
-| 1 Appreciation, confidence, trust, executive satisfaction | 02, 03 | `[~]` captured per email |
-| 1 Sentiment trends | 03 | `[ ]` |
+| 1 Appreciation, confidence, trust, executive satisfaction | 02, 03 | `[x]` per email and on the client page |
+| 1 Sentiment trends | 03 | `[x]` |
 | A Expectation vs delivery | 02, 04 | `[~]` expectations captured |
 | B Client voice of business | 09, 10 | `[ ]` |
 | C Competitor intelligence | 02, 05 | `[~]` mentions captured |
@@ -51,7 +51,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | E Relationship dependency risk | 07 | `[ ]` |
 | F Knowledge and capability gaps | 09 | `[ ]` |
 | G Relationship opportunity graph | 07 | `[ ]` |
-| H Silence and engagement decay | 03 (client), 07 (stakeholder) | `[~]` |
+| H Silence and engagement decay | 03 (client), 07 (stakeholder) | `[~]` per client done |
 | I Management communication effectiveness | 09 | `[ ]` |
 | J What-if intelligence | 10 | `[ ]` |
 | 2 Upsell, cross-sell, new project, budget, expansion, future, renewal, dormant | 02, 05 | `[~]` |
@@ -62,13 +62,13 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 3 Ownership gaps, resolution effectiveness | 04 | `[ ]` |
 | 3 Escalation detection | 04 | `[x]` |
 | 3 Communication quality | 09 | `[ ]` |
-| 4 Client health score | 03 | `[ ]` |
+| 4 Client health score | 03 | `[~]` three of five parts until 04 |
 | 5 Recommendations, Next Best Action | 06 | `[ ]` |
 | 6 Employee and team intelligence, proactive vs reactive | 07 | `[ ]` |
 | 7 Communication gaps and root causes | 09 | `[ ]` |
 | 8 Leadership, business development, delivery, employee dashboards | 08 | `[~]` |
 | 9 Client briefing, meeting prep, follow-up assistant | 09 | `[ ]` |
-| 9 Conversation timeline | 03 | `[ ]` |
+| 9 Conversation timeline | 03 | `[x]` |
 | 9 Win/loss analysis | 05, 09 | `[ ]` |
 | 10 Client relationship mapping | 07 | `[ ]` |
 | 11 Daily or weekly briefing | 08 | `[ ]` |

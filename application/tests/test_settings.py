@@ -102,3 +102,20 @@ def test_the_service_list_is_optional_and_keeps_the_admins_spelling(web):
     assert 'value="Cyber Security,Cloud hosting"' in get(web, "/settings").text
     # the fixed rules shown with the prompts name them, as the model is told
     assert "Cyber Security, Cloud hosting" in get(web, "/system-prompts").text
+
+
+def test_the_reply_target_and_score_thresholds_have_defaults_and_are_checked(web):
+    def live():
+        found = asyncio.run(web.app.state.settings_service.live())
+        return found.reply_hours, found.healthy_at, found.attention_at
+
+    admin(web)
+    assert live() == (24, 80, 60)
+    post(web, "/settings", {**FORM, "reply_hours": "8", "healthy_at": "75", "attention_at": "50"})
+    assert live() == (8, 75, 50)
+    for bad, message in (({"reply_hours": "0"}, "hours from 1 to 720"), ({"healthy_at": "101"}, "from 1 to 100"),
+                         ({"healthy_at": "50", "attention_at": "70"}, "below the Healthy")):
+        assert message in post(web, "/settings", {**FORM, **bad}).text, bad
+    assert live() == (8, 75, 50)
+    post(web, "/settings", {**FORM, "reply_hours": "", "healthy_at": "", "attention_at": ""})
+    assert live() == (24, 80, 60)

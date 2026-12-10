@@ -48,6 +48,8 @@ def app_page(request: Request, template_name: str, active: str, **context) -> Te
     product = request.app.state.product
     staff = bool(request.session.get("staff"))
     items = product.staff_navigation if staff else product.navigation
+    if staff:
+        items = items + product.role_navigation.get(getattr(request.state, "actor_role", ""), ())
     menus = product.staff_menus if staff else product.menus
     nav = [NavItem(label, href, icon, href == active, group, menus.get(group, ""))
            for label, href, icon, group in items]

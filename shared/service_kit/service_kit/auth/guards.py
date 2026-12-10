@@ -21,6 +21,7 @@ async def ensure(connection, permission: str, target: str) -> None:
         raise LoginRequired
     if not state.permissions.allows(actor, permission, target):
         raise AppError(ErrorCode.PERMISSION_DENIED, "Not allowed", 403)
+    connection.state.actor_role = getattr(actor, "role", "")  # which menu entries the page shows
 
 
 def require(permission: str, target: str):

@@ -1,11 +1,11 @@
-{% macro insight_card(insight) %}
+{% macro insight_card(insight, base="/insights/email") %}
 <article class="p-3 border-bottom">
   <p class="mb-1"><strong>{{ insight.statement }}</strong>
     <span class="text-muted small">{% if insight.confidence is none %}Counted{% else %}AI suggestion, {{ "%.0f"|format(insight.confidence * 100) }}% sure{% endif %} · {{ insight.observed_at.strftime("%d %b %Y") }}</span></p>
   <p class="mb-1">Why: {{ insight.reason }}</p>
   {% if insight.action %}<p class="mb-1">Next: {{ insight.action }}</p>{% endif %}
   {% for proof in insight.evidence %}
-  <p class="mb-1 small"><mark>{{ proof.quote }}</mark>{% if proof.date %} {{ proof.date.strftime("%d %b %Y") }}{% endif %} <a href="/insights/email/{{ proof.result_id }}">Open the email</a></p>
+  <p class="mb-1 small"><mark>{{ proof.quote }}</mark>{% if proof.date %} {{ proof.date.strftime("%d %b %Y") }}{% endif %} <a href="{{ base }}/{{ proof.result_id }}">Open the email</a></p>
   {% endfor %}
 </article>
 {% endmacro %}

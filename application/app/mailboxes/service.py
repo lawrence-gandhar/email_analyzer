@@ -46,6 +46,12 @@ class MailboxService:
             return own
         return own + await self._repository.others_not_private(_staff(actor))
 
+    async def left_out(self, actor: Actor) -> int:
+        """How many private mailboxes of other people a cross-mailbox figure does not include."""
+        if actor.role != "management":
+            return 0
+        return len(await self._repository.others_private(_staff(actor)))
+
     async def set_private(self, actor: Actor, mailbox_id: str, private: bool) -> None:
         """Only the owner: anyone else gets the same LookupError as for a mailbox that does not exist."""
         row = await self.get_for_staff(actor, mailbox_id)
