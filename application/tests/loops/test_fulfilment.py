@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from app.loops.fulfilment import fulfilment, late
+from app.loops.fulfilment import fulfilment, late, resolution
 from app.loops.models import OpenLoop
 
 TODAY = date(2026, 3, 10)
@@ -32,3 +32,33 @@ def test_late_means_closed_after_the_day_it_was_due():
     assert late(loop("done", "manual", "2026-03-04", closed))
     assert not late(loop("done", "manual", "2026-03-05", closed))
     assert not late(loop("done", "manual", "", closed))
+
+
+def ask(day, status="open", closed_reason="", kind="escalation", thread="t1", ident=None):
+    return OpenLoop(id=ident or day, loop_kind=kind, thread_key=thread, status=status, closed_reason=closed_reason,
+                    opened_at=datetime(2026, 3, day, tzinfo=UTC))
+
+
+def replied(day):
+    return datetime(2026, 3, day, tzinfo=UTC)
+
+
+def test_an_ask_the_client_escalates_again_after_our_reply_came_back():
+    first, again = ask(1, "done", "replied"), ask(5)
+    assert resolution(first, [first, again], [replied(3)]) == "came back"
+    assert resolution(again, [first, again], [replied(3)]) == "waiting"
+    question = ask(1, "done", "manual", kind="question")
+    assert resolution(question, [again], [replied(3)]) == "came back"
+
+
+def test_a_second_escalation_before_any_reply_is_the_same_complaint():
+    first = ask(1, "done", "replied")
+    assert resolution(first, [first, ask(2)], [replied(3)]) == "replied"
+    assert resolution(first, [ask(5, thread="other")], [replied(3)]) == "replied"
+    assert resolution(first, [ask(5, "dismissed")], [replied(3)]) == "replied"
+
+
+def test_the_other_ways_an_ask_can_stand():
+    assert resolution(ask(1, "done", "manual"), [], []) == "done"
+    assert resolution(ask(1, "archived", "expired"), [], []) == "lapsed"
+    assert resolution(ask(1, "dismissed", "not_real"), [], []) is None
