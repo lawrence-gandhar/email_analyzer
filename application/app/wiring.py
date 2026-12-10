@@ -16,7 +16,7 @@ from app.insights.controller import OpenedEmail
 from app.ledger.models import MailMessage
 from app.ledger.repository import LedgerRepository
 from app.ledger.service import HISTORY, LedgerService
-from app.ledger.silence import Message, clients
+from app.ledger.silence import Message, clients, one_way
 from app.loops.models import OpenLoop
 from app.loops.service import Found, LoopService
 from app.mailboxes.models import Mailbox
@@ -36,11 +36,6 @@ from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.runs.tracker import RunTracker
 from app.scope import once_per_email
-
-# A client who writes this often and almost never gets an answer is a newsletter or a feed, not someone waiting.
-ONE_WAY_MINIMUM = 20
-ONE_WAY_REPLIES = 0.05
-
 
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
@@ -126,8 +121,7 @@ class PipelineSources:
                         item.get("unlisted", False), client, moment) for item in seen])
 
     async def _one_way(self, mailbox_id: str, client: str) -> bool:
-        received, sent = await self._mail.traffic(mailbox_id, client)
-        return received >= ONE_WAY_MINIMUM and sent / received < ONE_WAY_REPLIES
+        return one_way(*await self._mail.traffic(mailbox_id, client))
 
     async def get(self, mailbox_id: str):
         return await self._mailboxes.get(Mailbox, mailbox_id)

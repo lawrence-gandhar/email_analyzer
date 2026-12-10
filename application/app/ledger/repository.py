@@ -36,7 +36,7 @@ class LedgerRepository:
         if not mailbox_ids:
             return []
         query = select(MailMessage.mailbox_id, MailMessage.thread_key, MailMessage.direction, MailMessage.client,
-                       MailMessage.sent_at).where(MailMessage.mailbox_id.in_(mailbox_ids), MailMessage.sent_at >= since)
+                       MailMessage.sent_at, MailMessage.message_id).where(MailMessage.mailbox_id.in_(mailbox_ids), MailMessage.sent_at >= since)
         async with self._sessions() as session:
             return [Message(*row) for row in await session.execute(query)]
 

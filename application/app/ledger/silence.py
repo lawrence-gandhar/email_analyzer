@@ -16,6 +16,13 @@ QUIET_DAYS = 7  # and never less than this
 RECENT = timedelta(days=30)
 SLOWER = 1.5
 ENOUGH_REPLIES = 5
+# A client who writes this often and almost never gets an answer is a newsletter or a feed, not someone waiting.
+ONE_WAY_MINIMUM = 20
+ONE_WAY_REPLIES = 0.05
+
+
+def one_way(received: int, sent: int) -> bool:
+    return received >= ONE_WAY_MINIMUM and sent / received < ONE_WAY_REPLIES
 
 
 @dataclass(frozen=True)
@@ -25,6 +32,7 @@ class Message:
     direction: str  # in | out
     client: str
     sent_at: datetime
+    message_id: str = ""
 
 
 @dataclass(frozen=True)
