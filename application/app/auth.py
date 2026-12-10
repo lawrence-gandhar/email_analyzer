@@ -4,9 +4,9 @@ from service_kit.auth.service import Authenticator, EnvAdminAuthenticator
 from litestar import Request
 from service_kit.permissions import Actor
 
-STAFF_ALLOWED = frozenset({"view_dashboard", "use_mailboxes", "use_results", "use_prompts"})
+STAFF_ALLOWED = frozenset({"view_dashboard", "use_mailboxes", "use_results", "use_prompts", "use_loops"})
 # Staff's own work: the Admin has no mailboxes or results of their own, so is refused too.
-STAFF_ONLY = frozenset({"use_mailboxes", "use_results", "use_prompts"})
+STAFF_ONLY = frozenset({"use_mailboxes", "use_results", "use_prompts", "use_loops"})
 
 
 class StaffAdminAuthenticator:

@@ -64,7 +64,7 @@ def test_a_run_moves_from_redis_to_the_database_and_leaves_nothing_behind(sessio
     assert [event["node"] for event in log if event["state"] == "running"][:3] == ["run", "connect", "fetch"]
     assert {box: entry["state"] for box, entry in json.loads(stored.graph).items()} == {
         "connect": "done", "fetch": "done", "filter": "done", "dedupe": "done", "read": "done",
-        "sentiment": "done", "classify": "done", "summary": "done", "store": "done"}
+        "sentiment": "done", "classify": "done", "summary": "done", "signals": "done", "store": "done"}
     assert sources.mailbox.last_run_id == stored.uuid
     assert "1 of 1 done" in json.dumps(log)  # the per-email boxes count their emails
 

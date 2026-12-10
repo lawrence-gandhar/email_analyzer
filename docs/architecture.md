@@ -14,6 +14,7 @@ application/app/
   pipeline/   LangGraph graphs, run service, queued job, results pages
   settings/   Admin: gateway address and key, concurrency, categories
   ledger/     who wrote to whom and when, from Inbox and Sent headers; no subjects or text
+  loops/      what is waiting (escalations, questions, promises, opportunities), ranked by counting
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   mailrules.py      client, direction, automated mail and quote rules, shared
   wiring.py   hands mailbox and filter data to the pipeline
@@ -30,11 +31,15 @@ parent graph (one run of one mailbox)
                                                        │
                                   email subgraph (own state schema)
                                   read_email ─┬─▶ analyze_sentiment ─┐
-                                              └─▶ classify_email ────┴─▶ end
+                                              ├─▶ classify_email ────┤
+                                              ├─▶ summarize_email ───┤
+                                              └─▶ detect_signals ────┴─▶ end
+
+                                  a reply we sent:  read_email ─▶ detect_promises ─▶ end
 ```
 
-- Each node does one task. `read_email` is not an AI task (it cleans the subject and body); sentiment and
-  category are one model call each. The model is told the email is data, not instructions.
+- Each node does one task. `read_email` is not an AI task (it cleans the subject and body); sentiment,
+  category, summary and signals are one model call each (per part of a long email). The model is told the email is data, not instructions.
 - Every node is wrapped by `ai_kit.graph.isolated`: a failure becomes a `failed` outcome for that email, and the
   other emails carry on. Temporary model errors are retried with back-off first.
 - The parent maps `{"raw": email}` into the subgraph and its answer back to a result record, because the two
@@ -42,6 +47,9 @@ parent graph (one run of one mailbox)
 - `PipelineService.run_mailbox` fetches after `last_uid` (read-only), keeps emails a rule matches, skips message
   ids already stored, runs the graph, stores one `pipeline_result` per email and moves `last_uid` forward. A
   mailbox or model problem is written to `last_status`; it never fails the job.
+- After the incoming mail is stored the ledger is brought up to date; replies newly sent in an analyzed conversation
+  are read for promises. `wiring.PipelineSources.found` then puts the findings on `open_loop`. A failure in either is
+  logged and leaves the run's results in place.
 - Triggers: **Run now** (queues `pipeline.run_mailbox`) and Celery beat's `pipeline.schedule_due` every minute,
   which queues mailboxes whose `interval_minutes` has passed.
 - A run is saved under thread `mailbox-<id>-<uuid>` in the Postgres checkpointer.

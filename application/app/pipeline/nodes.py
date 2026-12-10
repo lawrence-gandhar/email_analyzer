@@ -3,12 +3,14 @@
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import date, datetime
 from html import unescape
 from typing import Literal
 
 from ai_kit.llm.base import LanguageModel, ModelError
 from pydantic import BaseModel, Field
 
+from app.pipeline.evidence import appears
 from app.pipeline.progress import report
 from app.promptspec import DEFAULTS, compose, compose_join
 from app.pipeline.quotes import fingerprint, split_html, split_reply
@@ -36,6 +38,28 @@ class CategoryReply(BaseModel):
 
 class SummaryReply(BaseModel):
     summary: str
+
+
+class Signal(BaseModel):
+    kind: Literal["manager_request", "cancellation_threat", "formal_complaint", "question", "opportunity"]
+    note: str = ""
+    quote: str
+
+
+class SignalsReply(BaseModel):
+    frustration: Literal["none", "mild", "strong"] = "none"
+    frustration_quote: str = ""
+    items: list[Signal] = []
+
+
+class Promise(BaseModel):
+    note: str = ""
+    quote: str
+    due: str = ""
+
+
+class PromisesReply(BaseModel):
+    promises: list[Promise] = []
 
 
 def _tidy(text: str) -> str:
@@ -138,13 +162,14 @@ def _part_text(state: dict, part: str, number: int, total: int) -> str:
     return f"Subject: {state['subject']}{where}\n\n{part}"
 
 
-async def _ask_each(llm: LanguageModel, system: str, state: dict, schema) -> tuple[list, list[int]]:
+async def _ask_each(llm: LanguageModel, system: str, state: dict, schema,
+                    header: str = "") -> tuple[list, list[int]]:
     """Every part in turn, waiting for each reply; with the parts' sizes. One failing part fails the lot."""
     parts = plan(state["body"])
     total, done, replies = sum(part.paragraphs for part in parts), 0, []
     await report(0, total)
     for n, part in enumerate(parts, 1):
-        replies.append(await llm.generate(system, _part_text(state, part.text, n, len(parts)), schema))
+        replies.append(await llm.generate(system, header + _part_text(state, part.text, n, len(parts)), schema))
         done += part.paragraphs
         await report(done, total)
     return replies, [max(len(part.text), 1) for part in parts]
@@ -220,3 +245,68 @@ def make_summarize_email(llm: LanguageModel, instructions: str = DEFAULTS["summa
         return {"summary": final.summary.strip()}
 
     return summarize_email
+
+
+FRUSTRATION = ("none", "mild", "strong")
+
+
+def _proven(body: str, items: list[dict]) -> list[dict]:
+    """Only what the email itself says, each once: a quote that is not in the new text drops the claim."""
+    kept: dict[tuple[str, str], dict] = {}
+    for item in items:
+        quote = item["quote"].strip()
+        if len(quote) > 2 and appears(body, quote):
+            kept.setdefault((item["kind"], " ".join(quote.lower().split())), item | {"quote": quote})
+    return list(kept.values())
+
+
+def make_detect_signals(llm: LanguageModel, instructions: str = DEFAULTS["signals"]):
+    system = compose("signals", instructions, [])
+
+    async def detect_signals(state: dict) -> dict:
+        if state.get("reused"):
+            return {"signals": state["reused"]["signals"]}
+        replies, _ = await _ask_each(llm, system, state, SignalsReply)
+        level, quote = "none", ""
+        for reply in replies:
+            if FRUSTRATION.index(reply.frustration) > FRUSTRATION.index(level) \
+                    and appears(state["body"], reply.frustration_quote):
+                level, quote = reply.frustration, reply.frustration_quote.strip()
+        items = [{"kind": i.kind, "note": i.note.strip(), "quote": i.quote, "due": ""} for r in replies for i in r.items]
+        return {"signals": {"frustration": level, "frustration_quote": quote,
+                            "items": _proven(state["body"], items)}}
+
+    return detect_signals
+
+
+def _due(text: str, sent: date | None) -> str:
+    """The date as YYYY-MM-DD, or nothing when it is not a date or falls before the email was sent."""
+    try:
+        found = date.fromisoformat(text.strip())
+    except ValueError:
+        return ""
+    return "" if sent and found < sent else found.isoformat()
+
+
+def _sent_on(raw: dict) -> date | None:
+    value = raw.get("date")
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return value.date() if value else None
+
+
+def make_detect_promises(llm: LanguageModel, instructions: str = DEFAULTS["promises"]):
+    system = compose("promises", instructions, [])
+
+    async def detect_promises(state: dict) -> dict:
+        sent = _sent_on(state.get("raw") or {})
+        header = f"Sent on: {sent:%A} {sent.isoformat()}\n" if sent else ""
+        replies, _ = await _ask_each(llm, system, state, PromisesReply, header)
+        items = [{"kind": "promise", "note": p.note.strip(), "quote": p.quote, "due": _due(p.due, sent)}
+                 for r in replies for p in r.promises]
+        return {"signals": {"frustration": "none", "frustration_quote": "", "items": _proven(state["body"], items)}}
+
+    return detect_promises

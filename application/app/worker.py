@@ -16,6 +16,8 @@ from app.config import load_settings
 from app.filters.repository import FilterRepository
 from app.ledger.repository import LedgerRepository
 from app.ledger.service import LedgerService
+from app.loops.repository import LoopRepository
+from app.loops.service import LoopService
 from app.mail_providers.base import build_provider
 from app.mailboxes.hosts import system_resolver
 from app.mailboxes.repository import MailboxRepository
@@ -27,7 +29,7 @@ from app.pipeline.service import PipelineService
 from app.prompts.repository import PromptRepository
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
-from app.wiring import PipelineSources, notifier, pipeline_categories, run_tracker, settings_defaults
+from app.wiring import PipelineSources, analyzed_threads, notifier, pipeline_categories, run_tracker, settings_defaults
 
 settings = load_settings()
 celery_app = create_celery_app(settings)
@@ -50,9 +52,11 @@ async def _service() -> AsyncIterator[PipelineService]:
         # Read once at the start of the job: a change on the Settings page applies to the next run.
         live = await SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
                                      settings_defaults(settings)).live()
+        mail = LedgerRepository(resources.sessions)
         sources = PipelineSources(mailboxes, mailbox_service, FilterRepository(resources.sessions),
-                                  PromptRepository(resources.sessions),
-                                  LedgerService(LedgerRepository(resources.sessions)), live.own_domains)
+                                  PromptRepository(resources.sessions), LedgerService(mail), mail,
+                                  LoopService(LoopRepository(resources.sessions)),
+                                  analyzed_threads(resources.sessions), live.own_domains)
         database_url = settings.database_url.get_secret_value()
         yield PipelineService(
             sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(lambda: _gateway(live)),

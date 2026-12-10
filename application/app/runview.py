@@ -7,11 +7,11 @@ from ui_kit import GraphEdge, GraphNode, PipelineGraph
 from app.runstate import NODES
 
 POSITIONS = {"connect": (10, 8), "fetch": (190, 8), "filter": (370, 8), "dedupe": (550, 8),
-             "read": (10, 188), "sentiment": (190, 104), "classify": (190, 188), "summary": (190, 272),
+             "read": (10, 188), "sentiment": (190, 104), "classify": (190, 188), "summary": (190, 272), "signals": (190, 356),
              "store": (370, 188)}
 EDGES = (("connect", "fetch"), ("fetch", "filter"), ("filter", "dedupe"), ("dedupe", "read"),
-         ("read", "sentiment"), ("read", "classify"), ("read", "summary"),
-         ("sentiment", "store"), ("classify", "store"), ("summary", "store"))
+         ("read", "sentiment"), ("read", "classify"), ("read", "summary"), ("read", "signals"),
+         ("sentiment", "store"), ("classify", "store"), ("summary", "store"), ("signals", "store"))
 
 
 @dataclass(frozen=True)

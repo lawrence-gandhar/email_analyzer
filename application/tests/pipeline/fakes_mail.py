@@ -24,7 +24,10 @@ class FakeSources:
         self.rule_rows = [SimpleNamespace(field="subject", match="contains", value="refund", is_enabled=True)] \
             if rules is None else rules
         self.prompt_set = built_in()
-        self.sent, self.tracked = [], 0
+        self.sent, self.tracked, self.records = [], 0, []
+
+    async def found(self, row, records) -> None:
+        self.records += records
 
     async def track(self, row, provider) -> list:
         self.tracked += 1

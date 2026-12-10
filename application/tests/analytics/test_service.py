@@ -49,8 +49,16 @@ def test_a_long_span_is_shown_by_month():
 def test_groups_tasks_and_mixes():
     other = replace(ROW, mailbox_name="Sales", cost=Decimal(2), sentiment="positive", status="failed")
     assert [name for name, _ in grouped([ROW, other], lambda r: r.mailbox_name)] == ["Sales", "Support"]
-    assert tokens_by_task([ROW, replace(ROW, prompts="broken")]) == {"sentiment": 0, "category": 0, "summary": 120}
+    assert tokens_by_task([ROW, replace(ROW, prompts="broken")]) == {"sentiment": 0, "category": 0, "summary": 120,
+                                                                          "signals": 0, "promises": 0}
     assert mix([ROW, other], "sentiment") == [("negative", 1)]  # a failed result is not a finding
+
+
+def test_a_checked_reply_costs_money_but_is_not_an_email_processed():
+    reply = replace(ROW, message_id="<mine>", sent=True)
+    found = report([ROW, reply])
+    assert (found.totals.emails, found.totals.analyses, found.totals.cost) == (1, 2, Decimal("1.0"))
+    assert found.buckets[-1].emails == 1
 
 
 def test_range_choices_and_round_axis_tops():

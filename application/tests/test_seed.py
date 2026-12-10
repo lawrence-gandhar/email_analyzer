@@ -21,5 +21,5 @@ def test_seeding_writes_the_default_prompts_once_and_keeps_later_edits(tmp_path,
     seed()
     with Session(engine) as session:
         rows = list(session.scalars(select(PromptVersion).order_by(PromptVersion.task, PromptVersion.version)))
-    assert [(r.task, r.version) for r in rows] == [("category", 1), ("sentiment", 1), ("summary", 1), ("summary", 2)]
+    assert [(r.task, r.version) for r in rows] == [("category", 1), ("promises", 1), ("sentiment", 1), ("signals", 1), ("summary", 1), ("summary", 2)]
     assert rows[0].instructions == DEFAULTS["category"] and rows[-1].instructions == "Mine."

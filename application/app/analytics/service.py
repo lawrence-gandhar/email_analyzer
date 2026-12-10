@@ -31,6 +31,7 @@ class UsageRow:
     sentiment: str
     category: str
     created_at: datetime
+    sent: bool = False  # a reply we sent, read for promises: paid for, but not an email processed
 
 
 # (the earliest moment or None for all time, a Staff username or None for everyone) -> the analyses
@@ -50,7 +51,7 @@ class Totals:
 
     def add(self, row: UsageRow) -> None:
         self.analyses += 1
-        self.emails += not row.superseded
+        self.emails += not row.superseded and not row.sent
         self.failed += row.status != "done"
         self.input_tokens += row.input_tokens or 0
         self.output_tokens += row.output_tokens or 0
@@ -105,7 +106,7 @@ def over_time(rows: list[UsageRow], first: date | None, today: date) -> list[Buc
         key = start(row.created_at.date())
         if key in found:
             spend, emails = found[key]
-            found[key] = (spend + (row.cost or 0), emails + (not row.superseded))
+            found[key] = (spend + (row.cost or 0), emails + (not row.superseded and not row.sent))
     return [Bucket(key, monthly, spend, emails) for key, (spend, emails) in sorted(found.items())]
 
 

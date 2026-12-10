@@ -20,7 +20,8 @@ def test_the_graph_has_exactly_the_planned_edges():
     assert edges == {("__start__", "read_email"), ("read_email", "analyze_sentiment"),
                      ("read_email", "classify_email"), ("analyze_sentiment", "__end__"),
                      ("classify_email", "__end__"), ("read_email", "summarize_email"),
-                     ("summarize_email", "__end__")}
+                     ("summarize_email", "__end__"), ("read_email", "detect_signals"),
+                     ("detect_signals", "__end__")}
 
 
 def test_all_three_branches_run_after_read_and_each_asks_the_model_once():
@@ -30,7 +31,7 @@ def test_all_three_branches_run_after_read_and_each_asks_the_model_once():
     assert result["sentiment"] == {"label": "negative", "score": -0.6, "reason": "", "evidence": []}
     assert result["category"] == {"category": "support", "confidence": 0.9, "reason": "", "evidence": []}
     assert result["summary"] == "A short summary."
-    assert llm.count() == 3 and llm.count("SentimentReply") == 1 and llm.count("CategoryReply") == 1
+    assert llm.count() == 4 and llm.count("SentimentReply") == 1 and llm.count("CategoryReply") == 1
     assert llm.count("SummaryReply") == 1
     assert not result.get("failed") and not result.get("outcomes")
 

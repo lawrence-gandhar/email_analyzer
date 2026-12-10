@@ -1,5 +1,6 @@
 """Where the mailbox and filter features are handed to the pipeline, which knows neither."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -7,35 +8,83 @@ from sqlalchemy import select
 from app.analytics.service import UsageRow
 from app.filters.rules import matches
 from app.filters.repository import FilterRepository
+from app.ledger.models import MailMessage
+from app.ledger.repository import LedgerRepository
 from app.ledger.service import LedgerService
+from app.loops.service import Found, LoopService
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
-from app.mailrules import our_domains
+from app.mailrules import address_of, client_of, is_automated, our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
 from app.pipeline.models import PipelineResult
 from app.prompts.repository import PromptRepository
 from app.prompts.service import in_force
-from app.promptspec import Prompt
+from app.promptspec import ESCALATIONS, Prompt
 from app.runs.repository import RunRepository
 from app.runs.store import RunStore
 from app.runs.tracker import RunTracker
 
+# A client who writes this often and almost never gets an answer is a newsletter or a feed, not someone waiting.
+ONE_WAY_MINIMUM = 20
+ONE_WAY_REPLIES = 0.05
+
 
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
-                 prompts: PromptRepository, ledger: LedgerService, own_domains: tuple[str, ...] = ()) -> None:
+                 prompts: PromptRepository, ledger: LedgerService, mail: LedgerRepository, loops: LoopService,
+                 analyzed: Callable, own_domains: tuple[str, ...] = ()) -> None:
         self._mailboxes, self._service, self._filters, self._prompts = mailboxes, service, filters, prompts
-        self._ledger, self._own_domains = ledger, own_domains
+        self._ledger, self._mail, self._loops, self._own_domains = ledger, mail, loops, own_domains
+        self._analyzed = analyzed
 
     async def track(self, row, provider) -> list:
-        """Bring the mail ledger up to date and give back what we sent since tracking began."""
+        """Bring the mail ledger up to date and give back what we newly sent in conversations that are analyzed.
+
+        Mail we sent in any other conversation is never given to the model."""
         if not row.track_loops:
             return []
         synced = await self._ledger.sync(row, provider, our_domains(row.username, self._own_domains))
         await self._mailboxes.change(Mailbox, row.uuid, ledger_state=synced.state)
-        return synced.new_sent
+        if not synced.new_sent:
+            return []
+        analyzed = await self._analyzed(row.uuid, [sent.thread_key for sent in synced.new_sent])
+        return [sent for sent in synced.new_sent if sent.thread_key in analyzed]
+
+    async def found(self, row, records: list[dict]) -> None:
+        """Put what the analyses found on the open loops queue."""
+        records = [record for record in records if (record.get("signals") or {}).get("items")]
+        if not row.track_loops or not records:
+            return
+        known = await self._mail.messages(row.uuid, [record["message_id"] for record in records])
+        ours = our_domains(row.username, self._own_domains)
+        items = []
+        for record in records:
+            mail = known.get(record["message_id"])
+            if mail:
+                client, thread, moment = mail.client, mail.thread_key, mail.sent_at
+            else:  # the ledger missed it (a failed sync): go by the sender, unless nobody is waiting there
+                sender = address_of(record.get("sender", ""))
+                if not sender or is_automated(sender, False) or sender.rsplit("@", 1)[-1] in ours:
+                    continue
+                client, thread = client_of(sender), record["message_id"]
+                moment = record.get("date") or datetime.now(UTC)
+                if isinstance(moment, str):
+                    moment = datetime.fromisoformat(moment)
+            one_way = record["direction"] == "in" and await self._one_way(row.uuid, client)
+            for item in record["signals"]["items"]:
+                escalation = item["kind"] in ESCALATIONS
+                kind = "escalation" if escalation else item["kind"]
+                if one_way and kind != "promise":
+                    continue
+                items.append(Found(kind, item["kind"] if escalation else "", client, thread, record["message_id"],
+                                   record["id"], item["note"], item["quote"], item["due"], moment))
+        await self._loops.record(row.uuid, items)
+
+    async def _one_way(self, mailbox_id: str, client: str) -> bool:
+        received, sent = await self._mail.traffic(mailbox_id, client)
+        return received >= ONE_WAY_MINIMUM and sent / received < ONE_WAY_REPLIES
 
     async def get(self, mailbox_id: str):
         return await self._mailboxes.get(Mailbox, mailbox_id)
@@ -57,6 +106,20 @@ class PipelineSources:
 
     def matches(self, email, rules) -> bool:
         return matches(email, rules)
+
+
+def analyzed_threads(sessions):
+    """Which of these conversations hold an incoming email that was analyzed."""
+    result, mail = PipelineResult, MailMessage
+
+    async def read(mailbox_id: str, thread_keys: list[str]) -> set[str]:
+        query = select(mail.thread_key).join(
+            result, (result.mailbox_id == mail.mailbox_id) & (result.message_id == mail.message_id)
+        ).where(mail.mailbox_id == mailbox_id, mail.thread_key.in_(thread_keys), result.direction == "in")
+        async with sessions() as session:
+            return set(await session.scalars(query))
+
+    return read
 
 
 def settings_defaults(settings) -> dict[str, str]:
@@ -90,7 +153,7 @@ def usage_reader(sessions):
         query = select(mailbox.owner_username, mailbox.uuid, mailbox.name, result.message_id, result.status,
                        result.superseded, result.model, result.input_tokens, result.output_tokens, result.cost,
                        result.reused_from, result.prompts, result.sentiment_label, result.category,
-                       result.created_at).join(mailbox, mailbox.uuid == result.mailbox_id)
+                       result.created_at, result.direction).join(mailbox, mailbox.uuid == result.mailbox_id)
         if since is not None:
             query = query.where(result.created_at >= since)
         if owner is not None:
@@ -98,6 +161,6 @@ def usage_reader(sessions):
         async with sessions() as session:
             found = (await session.execute(query)).all()
         return [UsageRow(*row[:10], bool(row[10]), *row[11:14],
-                         row[14] if row[14].tzinfo else row[14].replace(tzinfo=UTC)) for row in found]
+                         row[14] if row[14].tzinfo else row[14].replace(tzinfo=UTC), row[15] == "out") for row in found]
 
     return read

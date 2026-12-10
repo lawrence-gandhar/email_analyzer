@@ -6,6 +6,7 @@ from service_kit.web import when
 from ui_kit import Action, Actions, Badge, Column, Stacked, Table
 
 from app.money import money, tokens
+from app.pipeline.findings import attention
 from app.pipeline.models import PipelineResult
 from app.promptspec import TASKS, TITLES
 
@@ -72,7 +73,15 @@ def _facts(row: PipelineResult) -> list[tuple[str, str]]:
             ("Tokens", token_pair(row)), ("Cost", money(row.cost)), ("Status", row.status),
             ("Sentiment", row.sentiment_label or "—"), ("Score", score), ("Sentiment reason", row.sentiment_reason or "—"),
             ("Category", row.category or "—"), ("Confidence", confidence), ("Category reason", row.category_reason or "—"),
-            ("Summary", row.summary or "—")]
+            ("Summary", row.summary or "—"), ("Frustration", _found(row)[0]), ("To act on", _found(row)[1])]
+
+
+def _found(row: PipelineResult) -> tuple[str, str]:
+    found = attention(row)
+    if not found:
+        return "none", "—"
+    items = "; ".join(f"{label}: “{quote}”" for label, _, quote, _ in found.items)
+    return found.frustration or "none", items or "—"
 
 
 def comparison(older: PipelineResult, newer: PipelineResult) -> Table:

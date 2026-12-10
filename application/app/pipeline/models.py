@@ -38,6 +38,8 @@ class PipelineResult(Base):
     quoted: Mapped[str] = mapped_column(Text, default="")  # earlier messages the mail carried, not analyzed again
     body_hash: Mapped[str] = mapped_column(Text, default="")  # names the new text, so the same words are analyzed once
     run_id: Mapped[str | None] = mapped_column(Text, nullable=True)  # the run that produced it, to View
+    direction: Mapped[str] = mapped_column(Text, default="in")  # in | out: a reply we sent, read for promises
+    signals: Mapped[str] = mapped_column(Text, default="{}")  # JSON: frustration and what needs acting on
     superseded: Mapped[bool] = mapped_column(Boolean, default=False)  # a later analysis took its place
     model: Mapped[str] = mapped_column(Text, default="")  # the model asked for
     model_version: Mapped[str] = mapped_column(Text, default="")  # the model the gateway says answered

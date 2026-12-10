@@ -8,14 +8,15 @@ from ai_kit.llm.base import LanguageModel
 from ai_kit.llm.usage import metering
 from langgraph.graph import END, START, StateGraph
 
-from app.pipeline.nodes import (Lookup, chunks, make_analyze_sentiment, make_classify_email, make_read_email,
-                                make_summarize_email, paragraph_count)
+from app.pipeline.nodes import (Lookup, chunks, make_analyze_sentiment, make_classify_email, make_detect_promises,
+                                make_detect_signals, make_read_email, make_summarize_email, paragraph_count)
 from app.pipeline.progress import reporter
 from app.pipeline.state import EmailState
 from app.promptspec import Prompt, built_in
 
 
-BOXES = {"read_email": "read", "analyze_sentiment": "sentiment", "classify_email": "classify", "summarize_email": "summary"}
+BOXES = {"read_email": "read", "analyze_sentiment": "sentiment", "classify_email": "classify", "summarize_email": "summary",
+         "detect_signals": "signals", "detect_promises": "signals"}
 # box, state, text, the email's subject; and for a progress line, (email, paragraphs done, paragraphs in all)
 Trace = Callable[..., Awaitable[None]]
 
@@ -36,6 +37,9 @@ def _described(box: str, update: dict) -> str:
         return f"{found.get('label', '?')} ({found.get('score', 0):+.2f})"
     if box == "summary":
         return f"Summary of {len(update.get('summary', ''))} characters."
+    if box == "signals":
+        count = len(update.get("signals", {}).get("items", []))
+        return f"{count} thing{'s' if count != 1 else ''} to act on."
     found = update.get("category", {})
     return f"{found.get('category', '?')} ({found.get('confidence', 0):.0%} sure)"
 
@@ -81,24 +85,23 @@ def metered(task: str, step):
 
 
 def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace | None = None,
-                         lookup: Lookup | None = None, prompts: dict[str, Prompt] | None = None):
+                         lookup: Lookup | None = None, prompts: dict[str, Prompt] | None = None, sent: bool = False):
+    """Read one email, then every task for it side by side. A reply we `sent` is only read for promises."""
     graph = StateGraph(EmailState)
-    use = {task: prompt.instructions for task, prompt in (prompts or built_in()).items()}
-    steps = {"read_email": make_read_email(lookup),
-             "analyze_sentiment": make_analyze_sentiment(llm, use["sentiment"]),
-             "classify_email": make_classify_email(llm, categories, use["category"]),
-             "summarize_email": make_summarize_email(llm, use["summary"])}
-    tasks = {"analyze_sentiment": "sentiment", "classify_email": "category", "summarize_email": "summary"}
-    for name, step in steps.items():
-        node = isolated(step, item_key="item_id")
-        if name in tasks:
-            node = metered(tasks[name], node)
-        graph.add_node(name, traced(BOXES[name], node, trace))
+    use = {task: prompt.instructions for task, prompt in (built_in() | (prompts or {})).items()}
+    if sent:
+        steps = {"detect_promises": ("promises", make_detect_promises(llm, use["promises"]))}
+    else:
+        steps = {"analyze_sentiment": ("sentiment", make_analyze_sentiment(llm, use["sentiment"])),
+                 "classify_email": ("category", make_classify_email(llm, categories, use["category"])),
+                 "summarize_email": ("summary", make_summarize_email(llm, use["summary"])),
+                 "detect_signals": ("signals", make_detect_signals(llm, use["signals"]))}
+    read = isolated(make_read_email(None if sent else lookup), item_key="item_id")
+    graph.add_node("read_email", traced(BOXES["read_email"], read, trace))
     graph.add_edge(START, "read_email")
-    graph.add_edge("read_email", "analyze_sentiment")
-    graph.add_edge("read_email", "classify_email")
-    graph.add_edge("read_email", "summarize_email")
-    graph.add_edge("analyze_sentiment", END)
-    graph.add_edge("classify_email", END)
-    graph.add_edge("summarize_email", END)
+    for name, (task, step) in steps.items():
+        node = metered(task, isolated(step, item_key="item_id"))
+        graph.add_node(name, traced(BOXES[name], node, trace))
+        graph.add_edge("read_email", name)
+        graph.add_edge(name, END)
     return graph.compile()

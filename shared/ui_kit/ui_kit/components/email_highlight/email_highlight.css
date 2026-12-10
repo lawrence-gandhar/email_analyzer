@@ -4,6 +4,8 @@
 .ui-hl__key--sentiment, .ui-hl__mark--sentiment { background: #ffe9a8; }
 .ui-hl__key--category, .ui-hl__mark--category { background: #bfe3ff; }
 .ui-hl__key--both, .ui-hl__mark--category-sentiment, .ui-hl__mark--sentiment-category { background: linear-gradient(90deg, #ffe9a8 50%, #bfe3ff 50%); }
+.ui-hl__key--signal, .ui-hl__mark--signal { background: #ffd0d0; }
+.ui-hl__mark[class*="signal"] { box-shadow: inset 0 -2px #c0392b; }
 .ui-hl__mark { color: inherit; padding: 0.05rem 0.1rem; border-radius: 0.2rem; }
 .ui-hl__text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow-y: auto; padding: 0.75rem 1rem; border: 1px solid var(--ui-border); border-radius: 0.5rem; background: var(--ui-surface); line-height: 1.55; }
 .ui-hl__missing { font-size: 0.85rem; color: var(--ui-muted); }

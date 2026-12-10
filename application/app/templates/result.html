@@ -10,6 +10,17 @@
   {% if row.superseded %}
   <div class="alert alert-warning mb-0">This is an earlier analysis of this email. <a href="/results/{{ current.uuid }}">Open the current one</a>.</div>
   {% endif %}
+  {% if attention %}
+  {% call card("Needs attention") %}
+  <div class="p-3">
+    {% if attention.frustration %}<p class="mb-2"><strong>Frustration: {{ attention.frustration }}</strong> <mark>{{ attention.frustration_quote }}</mark></p>{% endif %}
+    {% for label, note, quote, due in attention["items"] %}
+    <p class="mb-2"><strong>{{ label }}</strong>{% if note %}: {{ note }}{% endif %}{% if due %} (due {{ due }}){% endif %}<br><mark>{{ quote }}</mark></p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+  {% endif %}
+  {% if row.direction != "out" %}
   {% call card("Summary") %}
   <div class="p-3">
     {% if analyzed %}
@@ -25,7 +36,10 @@
     {% endif %}
   </div>
   {% endcall %}
-  {% if analyzed %}
+  {% else %}
+  <div class="alert alert-info mb-0">A reply you sent. It was read only for the promises in it.</div>
+  {% endif %}
+  {% if analyzed or row.direction == "out" %}
   {% call card("Email") %}
   <div class="p-3">{{ email_highlight(evidence) }}</div>
   {% if row.quoted %}
@@ -41,15 +55,17 @@
     <dt>Mailbox</dt><dd>{{ mailbox.name }}</dd>
     <dt>Received</dt><dd>{{ received }}</dd>
     <dt>Status</dt><dd>{{ row.status }}{% if row.failure_code %} ({{ row.failure_code }}){% endif %}</dd>
+    {% if row.direction != "out" %}
     <dt>Sentiment</dt><dd>{{ row.sentiment_label or "—" }}{% if row.sentiment_score is not none %} ({{ "%.2f"|format(row.sentiment_score) }}){% endif %}</dd>
     <dt>Category</dt><dd>{{ row.category or "—" }}{% if row.confidence is not none %} ({{ "%.0f"|format(row.confidence * 100) }}% sure){% endif %}</dd>
+    {% endif %}
     <dt>Model</dt><dd>{{ row.model or "Not recorded" }}{% if row.model_version and row.model_version != row.model %} (answered by {{ row.model_version }}){% endif %}</dd>
     <dt>Tokens</dt><dd>{{ input_tokens }} in, {{ output_tokens }} out</dd>
     <dt>Cost</dt><dd>{{ cost }}{% if row.reused_from %} (copied from an identical text, nothing was sent to the model){% endif %}</dd>
   </dl>
   {{ table(task_table) }}
   <div class="px-3 pb-3 d-flex gap-2">
-    <button class="btn btn-primary" hx-post="/results/{{ row.uuid }}/reanalyze" hx-target="#panel-body" hx-swap="innerHTML">Analyze again</button>
+    {% if row.direction != "out" %}<button class="btn btn-primary" hx-post="/results/{{ row.uuid }}/reanalyze" hx-target="#panel-body" hx-swap="innerHTML">Analyze again</button>{% endif %}
     {% if row.run_id %}<button class="btn btn-light" hx-get="/runs/{{ row.run_id }}" hx-target="#panel-body" hx-swap="innerHTML">View pipeline run</button>{% endif %}
   </div>
   {% endcall %}

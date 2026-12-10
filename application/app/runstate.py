@@ -19,8 +19,8 @@ def in_progress(status: str, at: datetime | None) -> bool:
 # The boxes of the pipeline picture, in order. The middle four work on each email, so they report counts.
 NODES = (("connect", "Connect"), ("fetch", "Fetch"), ("filter", "Filter"), ("dedupe", "Skip known"),
          ("read", "Read"), ("sentiment", "Sentiment"), ("classify", "Category"),
-         ("summary", "Summary"), ("store", "Store"))
-PER_EMAIL = ("read", "sentiment", "classify", "summary")
+         ("summary", "Summary"), ("signals", "Signals"), ("store", "Store"))
+PER_EMAIL = ("read", "sentiment", "classify", "summary", "signals")
 RUN = "run"  # the node name of lines about the run as a whole
 KIND_MAILBOX, KIND_EMAIL = "mailbox", "email"
 

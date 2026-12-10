@@ -17,6 +17,7 @@ class EmailState(TypedDict, total=False):
     sentiment: dict
     category: dict
     summary: str
+    signals: dict  # frustration, escalations, questions and opportunities; for a sent reply, promises
     usage: Annotated[dict, operator.or_]  # task -> the tokens its model calls used
     failed: Annotated[bool, operator.or_]
     outcomes: Annotated[list[Outcome], collect]

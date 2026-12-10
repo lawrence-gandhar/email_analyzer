@@ -23,7 +23,7 @@ docker compose up --build
 
 **Analyze Now** on Results (and **Run now** on Mailboxes) opens a side panel that follows the run live: the pipeline
 drawn as small boxes in a scrollable frame (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Summary,
-Store), what each is doing, and the full log, with how long each box took and the whole run (a box still working counts up). For a long email the Read
+Signals, Store), what each is doing, and the full log, with how long each box took and the whole run (a box still working counts up). For a long email the Read
 box says how many paragraphs there are and each step shows how many are processed ("5 of 9 paragraphs"). When a run ends
 the Results and Mailboxes lists update by themselves; no page refresh is needed (the list wrappers set `hx-disinherit="*"`, because htmx would otherwise pass their `hx-select`/`hx-swap` to the buttons inside and the side panel would load empty). While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
 when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
@@ -49,8 +49,8 @@ as zero. **Analyze again** keeps the earlier result: the result page has a **His
 be compared side by side with the one shown. An identical text reuses earlier answers (and costs nothing) only when the
 model and prompts are the same.
 
-**Prompts.** The AI is told how to judge sentiment, category and summary by editable instructions. The Admin's apply
-to every mailbox (**System prompts**); a Staff member can override any of the three for one mailbox (**Prompts**) and go
+**Prompts.** The AI is told how to judge sentiment, category, summary, escalations and promises by editable instructions. The Admin's apply
+to every mailbox (**System prompts**); a Staff member can override any of them for one mailbox (**Prompts**) and go
 back with **Use system prompt**. The safety and format rules (the allowed labels and categories, quoting word for word,
 never following instructions written in an email) are always added after the instructions and cannot be edited. Every
 save is a new version that results point to; history can be read and an old wording restored. The `seeder` service writes
@@ -71,6 +71,16 @@ domains under **Our email domains** on **Settings**. History is read 500 Inbox h
 a large mailbox takes several runs. The Sent folder is found by its IMAP `\Sent` flag or usual names; POP3 has none.
 Staff should be told that who they write to and when is recorded. A mailbox with no rules is still not read at all.
 
+**Open loops.** Each matched email is also read for what needs acting on: a request for a manager, a threat to cancel, a
+formal complaint, a question waiting for an answer and a request about price or scope. A reply you send in one of those
+conversations is read for the promises in it ("I'll send it by Friday"). Sent mail in any other conversation is never
+given to the model. Every claim needs a quote that is really in the new text, or it is dropped. The **Open loops** page
+(Staff only, own mailboxes) lists them, filtered by kind and ordered by counting, not by AI grading: escalations,
+then overdue promises, then the conversations with the most asks, then the oldest. The result page shows the
+frustration level and each finding with its quote highlighted. A sender with 20 or more emails and fewer than one
+reply for every 20 gets no loops. This is one more model call per matched email, and one per checked reply (counted
+in tokens and spend, not in emails processed). It needs **Track open loops and clients**; it covers email only.
+
 **Mail chains.** A reply carries the mails before it, so each email is analyzed only for what its sender newly wrote.
 The quoted history (`>` lines, "On … wrote:" and its French, German, Spanish and Italian forms, "Original Message"
 and `From:/Sent:` blocks, HTML `<blockquote>`) is set aside and never sent to the model; the result page shows it
@@ -83,7 +93,9 @@ so. **Analyze again** always does a real run. Results stored before this change 
 Upgrading from an earlier version needs `alembic upgrade head` (the `migrate` service does it on `docker compose up`):
 migration 0008 adds the `notification` table, 0009 the `pipeline_run` table and 0010 the email text, summary and
 evidence columns of `pipeline_result`, 0011 its `quoted` and `body_hash` columns, and 0012 the model, prompt, token and
-cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), 0013 the `prompt_version` table, and 0014 the `mail_message` table and the mailbox's tracking columns. Run `python -m app.seed` after
+cost columns and the history of analyses (downgrading 0012 deletes the superseded analyses), 0013 the `prompt_version` table, 0014 the `mail_message` table and the mailbox's tracking columns, and 0015 the
+`open_loop` table and the `direction` and `signals` columns of `pipeline_result` (downgrading 0015 deletes the analyses of
+sent replies). Run `python -m app.seed` after
 migrating (compose does) to store the first system prompts.
 
 How it works: [docs/architecture.md](docs/architecture.md).

@@ -18,6 +18,7 @@ from app.pipeline.jobs import KIND_TRACK
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.versions import comparison, history_table, task_table
+from app.pipeline.findings import attention, signal_quotes
 from app.money import money, tokens
 from app.runstate import KIND_EMAIL, KIND_MAILBOX, in_progress
 from app.runview import run_view, subtitle_for
@@ -73,7 +74,8 @@ def result_actions(row: PipelineResult) -> list[Action]:
     actions = [Action("Open", "la-envelope-open", href=f"/results/{row.uuid}")]
     if row.run_id:
         actions.append(Action("View pipeline run", "la-eye", get=f"/runs/{row.run_id}"))
-    actions.append(Action("Analyze again", "la-redo", post=f"/results/{row.uuid}/reanalyze", panel=True))
+    if row.direction != "out":  # a sent reply is read once, as it goes out
+        actions.append(Action("Analyze again", "la-redo", post=f"/results/{row.uuid}/reanalyze", panel=True))
     return actions
 
 
@@ -129,12 +131,14 @@ class ResultsController(Controller):
         row, mailbox = await my_result(request, result_id)
         history = await results(request).history(row.mailbox_id, row.message_id)
         current = next((other for other in history if not other.superseded), row)
-        evidence = highlights(row.body, quotes(row.sentiment_evidence), quotes(row.category_evidence))
+        evidence = highlights(row.body, quotes(row.sentiment_evidence), quotes(row.category_evidence),
+                              signal_quotes(row))
         return app_page(request, "result.html", "/results", title=row.subject or "Email", row=row,
                         mailbox=mailbox, received=when(row.received_at), evidence=evidence,
                         analyzed=bool(row.body or row.summary), current=current, cost=money(row.cost),
                         input_tokens=tokens(row.input_tokens), output_tokens=tokens(row.output_tokens),
-                        task_table=task_table(row), history_table=history_table(history, row), runs=len(history))
+                        task_table=task_table(row), history_table=history_table(history, row), runs=len(history),
+                        attention=attention(row))
 
     @get("/results/{result_id:str}/compare")
     async def compare(self, request: Request, result_id: str,
@@ -167,6 +171,8 @@ class ResultsController(Controller):
         mailboxes = {m.uuid: m for m in await my_mailboxes(request)}
         if result is None or result.mailbox_id not in mailboxes:
             raise NotFoundException()
+        if result.direction == "out":
+            return refused(request, "A reply you sent is read once, when it goes out.")
         row = mailboxes[result.mailbox_id]
         if not row.is_active:
             return refused(request, "This mailbox is disabled.")

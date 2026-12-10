@@ -47,4 +47,5 @@ class ResultRepository(Repository):
         if not mailbox_ids:
             return []
         return await self.find(PipelineResult, PipelineResult.mailbox_id.in_(mailbox_ids),
-                               PipelineResult.superseded.is_(False), order=PipelineResult.created_at.desc())
+                               PipelineResult.superseded.is_(False), PipelineResult.direction == "in",
+                               order=PipelineResult.created_at.desc())

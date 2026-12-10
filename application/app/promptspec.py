@@ -5,8 +5,13 @@ Shared by the pipeline, which sends them, and the prompt pages, which edit and s
 import hashlib
 from dataclasses import dataclass
 
-TASKS = ("sentiment", "category", "summary")
-TITLES = {"sentiment": "Sentiment", "category": "Category", "summary": "Summary"}
+INBOUND_TASKS = ("sentiment", "category", "summary", "signals")  # run on an email that arrived
+SENT_TASKS = ("promises",)  # run on a reply we sent, in a conversation with a client
+TASKS = INBOUND_TASKS + SENT_TASKS
+TITLES = {"sentiment": "Sentiment", "category": "Category", "summary": "Summary",
+          "signals": "Escalations and open loops", "promises": "Promises we made"}
+ESCALATIONS = {"manager_request": "Asks for a manager", "cancellation_threat": "Threatens to cancel",
+               "formal_complaint": "Formal complaint"}
 RULES_VERSION = 1  # raise it whenever the locked rules below change
 MAX_INSTRUCTIONS = 4000
 
@@ -38,6 +43,24 @@ DEFAULTS = {
         "what, what the reader is asked to do, and any deadline, amount or reference number given.\n"
         "Lead with the request or the main news. Use only what the email says; do not guess motives or add advice. "
         "Leave out greetings, signatures and disclaimers. If nothing is asked, say what the reader is being told."),
+    "signals": (
+        "You look for what in this email needs someone to act, for a team that serves this client.\n"
+        "frustration: strong is anger or exhausted patience; mild is clear annoyance or disappointment; otherwise none. "
+        "A problem reported calmly is none.\n"
+        "manager_request: asks for a manager, a senior person or someone else to take over. cancellation_threat: says "
+        "or hints they may cancel, leave, stop paying or go elsewhere. formal_complaint: says they are complaining, or "
+        "mentions legal steps.\n"
+        "question: something the sender wants answered or done and is now waiting for. opportunity: asks for a price, a "
+        "quote, more work, a new feature or a wider scope.\n"
+        'Offers of help and polite closers ("let us know if you need anything") are not questions. Report each thing '
+        "once, and nothing the email does not clearly say."),
+    "promises": (
+        "This is an email our team sent to a client. List what the writer commits our side to doing later: sending, "
+        'fixing, checking, calling, delivering or replying ("I will send it by Friday").\n'
+        "Not promises: what is already done or attached now, offers that wait for the client to accept, polite closers, "
+        "and anything the client is expected to do.\n"
+        'due is the date the writer gave, worked out from the day the email was sent ("by Friday" is the next Friday). '
+        "Leave it empty when no date or day was given."),
 }
 
 
@@ -61,6 +84,15 @@ def rules(task: str, categories: list[str]) -> str:
         return ("label is positive, neutral or negative. score runs from -1 (very negative) to 1 (very positive) "
                 "and must agree with the label: neutral is between -0.2 and 0.2. "
                 f"{EVIDENCE_RULE} {DATA_RULE}")
+    if task == "signals":
+        return ("frustration is none, mild or strong, and frustration_quote is the words that show it (empty for none). "
+                f"Each item's kind is one of: {', '.join((*ESCALATIONS, 'question', 'opportunity'))}. note is one short "
+                "sentence saying what is wanted. quote is copied exactly, word for word, from the email body (never "
+                f"reworded); an item without such a quote is thrown away. With nothing to report, items is empty. {DATA_RULE}")
+    if task == "promises":
+        return ("note is one short sentence saying what was promised. quote is copied exactly, word for word, from the "
+                "email body (never reworded); a promise without such a quote is thrown away. due is YYYY-MM-DD or empty. "
+                f"With no promise, promises is empty. {DATA_RULE}")
     if task == "category":
         return (f"category is exactly one of: {', '.join(categories)}. confidence runs from 0 to 1. "
                 f"{EVIDENCE_RULE} {DATA_RULE}")

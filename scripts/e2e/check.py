@@ -98,7 +98,7 @@ def check_versions_and_usage(admin: httpx.Client, staff: httpx.Client, mailbox: 
     subject = "Refund for invoice 17"
     first = result_ids(staff, subject)
     page = staff.get(f"/results/{first}").text
-    assert "stub-0601" in page and "300 in, 60 out" in page, "FAIL: model or tokens missing"
+    assert "stub-0601" in page and "400 in, 80 out" in page, "FAIL: model or tokens missing"
 
     reply = post(staff, f"/prompts/{mailbox}/summary", {"instructions": "Summarize in one sentence."})
     assert reply.status_code in (200, 204), "FAIL: the mailbox prompt was not saved"
@@ -111,7 +111,7 @@ def check_versions_and_usage(admin: httpx.Client, staff: httpx.Client, mailbox: 
     else:
         sys.exit("FAIL: the email was not analyzed again")
     page = staff.get(f"/results/{second}").text
-    assert "Mailbox v1" in page and "History" in page and "$0.0012" in page, "FAIL: prompt version or cost missing"
+    assert "Mailbox v1" in page and "History" in page and "$0.0016" in page, "FAIL: prompt version or cost missing"
     compared = staff.get(f"/results/{first}/compare", params={"with": second}).text
     assert "System v1" in compared and "Mailbox v1" in compared and "Differs" in compared, "FAIL: no comparison"
 

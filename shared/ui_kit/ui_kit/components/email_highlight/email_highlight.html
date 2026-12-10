@@ -1,6 +1,6 @@
 {% macro email_highlight(email) %}
 <div class="ui-hl">
-  <div class="ui-hl__legend"><span class="ui-hl__key ui-hl__key--sentiment">Supports the sentiment</span><span class="ui-hl__key ui-hl__key--category">Supports the category</span><span class="ui-hl__key ui-hl__key--both">Supports both</span></div>
+  <div class="ui-hl__legend"><span class="ui-hl__key ui-hl__key--sentiment">Supports the sentiment</span><span class="ui-hl__key ui-hl__key--category">Supports the category</span><span class="ui-hl__key ui-hl__key--both">Supports both</span>{% for part in email.segments if "signal" in part.kinds %}{% if loop.first %}<span class="ui-hl__key ui-hl__key--signal">Needs attention</span>{% endif %}{% endfor %}</div>
   <div class="ui-hl__text" tabindex="0">{% for part in email.segments %}{% if part.kinds %}<mark class="ui-hl__mark ui-hl__mark--{{ part.kinds | join('-') }}">{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}</div>
   {% if email.missing %}
   <div class="ui-hl__missing"><strong>Not found in the email</strong> (the AI quoted text that is not there)

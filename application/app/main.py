@@ -26,6 +26,9 @@ from app.dashboard import dashboard
 from app.filters.controller import FilterController
 from app.filters.repository import FilterRepository
 from app.filters.service import FilterService
+from app.loops.controller import LoopController
+from app.loops.repository import LoopRepository
+from app.loops.service import LoopService
 from app.mail_providers.base import build_provider
 from app.mailboxes.controller import MailboxController
 from app.mailboxes.hosts import Resolver, system_resolver
@@ -80,6 +83,7 @@ def create_app(
         "result_repository": ResultRepository(resources.sessions),
         "analytics_service": AnalyticsService(usage_reader(resources.sessions)),
         "notification_repository": NotificationRepository(resources.sessions),
+        "loop_service": LoopService(LoopRepository(resources.sessions)),
         "run_store": run_store or RunStore(resources.redis),
         "run_repository": RunRepository(resources.sessions),
         "queue": queue or CeleryQueue(create_celery_app(settings)),
@@ -96,7 +100,7 @@ def create_app(
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
-                  SystemPromptController, PromptController, UsageController],
+                  SystemPromptController, PromptController, UsageController, LoopController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 
