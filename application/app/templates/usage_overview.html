@@ -1,4 +1,5 @@
 {% from "card/card.html" import card %}
+{% from "page_grid/page_grid.html" import page_pair %}
 {% from "tile/tile.html" import tile_grid %}
 {% from "column_chart/column_chart.html" import column_chart %}
 <ul class="nav nav-pills">
@@ -6,4 +7,4 @@
 </ul>
 {% for note in notes %}<div class="alert alert-warning mb-0">{{ note }}</div>{% endfor %}
 {{ tile_grid(tiles) }}
-{% for data in charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}
+{% call page_pair() %}{% for data in charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}{% endcall %}

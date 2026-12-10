@@ -1,6 +1,6 @@
 {% extends "layout/layout.html" %}
 {% from "page_header/page_header.html" import page_header %}
-{% from "page_grid/page_grid.html" import page_stack %}
+{% from "page_grid/page_grid.html" import page_stack, page_pair %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
 {% from "bar_list/bar_list.html" import bar_list %}
@@ -13,8 +13,10 @@
   {% include "usage_overview.html" %}
   {% call card("Spend by Staff") %}{{ table(staff_table) }}{% endcall %}
   {% call card("By model") %}{{ table(model_table) }}{% endcall %}
+  {% call page_pair() %}
   {% call card("Sentiment of processed emails") %}{{ bar_list(sentiment_bars, "No finished results in this period.") }}{% endcall %}
   {% call card("Categories of processed emails") %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
+  {% endcall %}
   {% call card("Services") %}{{ table(services) }}{% endcall %}
   {% call card("Recent activity", "View audit log", "/audit") %}{{ table(activity) }}{% endcall %}
 {% endcall %}
@@ -24,12 +26,14 @@
   <p class="mb-0"><a href="/loops">Open loops</a> · <a href="/clients">Clients</a></p>
   {% if left_out %}<div class="alert alert-info mb-0">{{ left_out }} analyzed {{ "email has" if left_out == 1 else "emails have" }} no entry in your client history, usually because the sender is at your own company's domain, a mailing list or a no-reply address, or tracking started later. The client and open loop figures leave such mail out; the analysis figures below include it.</div>{% endif %}
   <h2 class="h5 mb-0">Your clients</h2>
-  {% for data in clients.charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}
+  {% call page_pair() %}{% for data in clients.charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}{% endcall %}
   {% for part in clients.tables %}{% call card(part.title) %}{{ table(part.table) }}{% if part.more %}<p class="px-3 mb-2 text-muted">{{ part.more }}</p>{% endif %}{% endcall %}{% endfor %}
   <h2 class="h5 mb-0">Your email analysis and usage</h2>
   {% include "usage_overview.html" %}
+  {% call page_pair() %}
   {% call card("Sentiment of processed emails") %}{{ bar_list(sentiment_bars, "No finished results in this period.") }}{% endcall %}
   {% call card("Categories of processed emails") %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
+  {% endcall %}
   {% call card("By mailbox") %}{{ table(mailbox_table) }}{% endcall %}
   {% call card("By model") %}{{ table(model_table) }}{% endcall %}
   {% call card("Tokens by task") %}{{ bar_list(task_bars, "No tokens recorded in this period.") }}{% endcall %}
