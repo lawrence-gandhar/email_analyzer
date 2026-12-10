@@ -31,7 +31,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [05 Opportunities](05-opportunities/design.md) | `[x]` done | 02, 04 (owner) |
 | [06 Risk and next best action](06-risk-and-next-action/design.md) | `[x]` | 03, 04, 05 |
 | [07 People and relationships](07-people-and-relationships/design.md) | `[x]` | 01, 02 |
-| [08 Dashboards and briefings](08-dashboards-and-briefings/design.md) | `[~]` Staff tiles and Admin usage done | 03 to 07 |
+| [08 Dashboards and briefings](08-dashboards-and-briefings/design.md) | `[x]` | 03 to 07 |
 | [09 AI narratives](09-ai-narratives/design.md) | `[~]` per-email summary done | 02 to 07 |
 | [10 Ask your business intelligence](10-ask-business-intelligence/design.md) | `[ ]` | all of the above |
 
@@ -66,19 +66,19 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | 5 Recommendations, Next Best Action | 06 | `[x]` |
 | 6 Employee and team intelligence, proactive vs reactive | 07 | `[x]` |
 | 7 Communication gaps and root causes | 09 | `[ ]` |
-| 8 Leadership, business development, delivery, employee dashboards | 08 | `[~]` |
+| 8 Leadership, business development, delivery, employee dashboards | 08 | `[x]` |
 | 9 Client briefing, meeting prep, follow-up assistant | 09 | `[ ]` |
 | 9 Conversation timeline | 03 | `[x]` |
 | 9 Win/loss analysis | 05, 09 | `[~]` won and lost recorded with reasons |
 | 10 Client relationship mapping | 07 | `[x]` |
-| 11 Daily or weekly briefing | 08 | `[ ]` |
+| 11 Daily or weekly briefing | 08 | `[x]` counted facts, in the app |
 | 12A Cross-client intelligence | 09 | `[ ]` |
 | 12B Historical relationship intelligence | 02, 03 | `[~]` history of analyses |
 | 12C Evidence-based insights | 01 | `[x]` per email; `[ ]` for combined insights |
 | 12D Confidence and explainability | 01 | `[~]` |
 | 13 Eight modules | all | see Status |
 | 14 "What are we missing?" | 06 | `[x]` |
-| 15 KPIs | 08 | `[ ]` |
+| 15 KPIs | 08 | `[x]` |
 | Predictive: attrition signals, engagement decay | 03, 06 | `[~]` |
 | Predictive: opportunity forecasting | 05 | `[x]` counts by stage and quarter |
 | Ask Your Business Intelligence | 10 | `[ ]` |

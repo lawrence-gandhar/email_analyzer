@@ -34,8 +34,9 @@ from app.prompts.repository import PromptRepository
 from app.settings.repository import SettingsRepository
 from app.settings.service import SettingsService
 from app.mailboxes.models import Mailbox
-from app.wiring import (PipelineSources, action_refresher, analyzed_threads, notifier, pipeline_categories, run_tracker,
-                        settings_defaults)
+from app import schedule
+from app.wiring import (PipelineSources, action_refresher, analyzed_threads, briefing_builder, notifier,
+                        pipeline_categories, run_tracker, settings_defaults)
 
 settings = load_settings()
 celery_app = create_celery_app(settings)
@@ -108,6 +109,19 @@ async def _refresh_actions() -> int:
         await resources.close()
 
 
+async def _build_briefings() -> int:
+    resources = build_resources(settings)
+    try:
+        key_id = settings.encryption_key_id
+        cipher = AesGcmCipher({key_id: base64.b64decode(settings.encryption_key.get_secret_value())}, key_id)
+        settings_service = SettingsService(SettingsRepository(resources.sessions), cipher, resources.audit,
+                                           settings_defaults(settings))
+        return await briefing_builder(resources.sessions, settings_service,
+                                      notifier(NotificationRepository(resources.sessions)))()
+    finally:
+        await resources.close()
+
+
 @celery_app.task(name=TASK_NAME)
 def deliver(kind: str, item_id: str) -> None:
     asyncio.run(_run(kind, item_id))
@@ -121,3 +135,8 @@ def schedule_due() -> int:
 @celery_app.task(name=jobs.ACTIONS_TASK)
 def refresh_actions() -> int:
     return asyncio.run(_refresh_actions())
+
+
+@celery_app.task(name=schedule.TASK)
+def build_briefings() -> int:
+    return asyncio.run(_build_briefings())

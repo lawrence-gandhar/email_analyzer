@@ -1,0 +1,23 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header("KPIs", "Whether things are getting better, against the period before. Counted from email only.") }}
+{% call page_stack() %}
+  <div class="alert alert-info mb-0">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log. Deleting results changes past figures.</div>
+  <ul class="nav nav-pills">
+    {% for days in periods %}<li class="nav-item"><a class="nav-link{% if days == period %} active{% endif %}" href="{{ path }}?days={{ days }}">{{ days }} days</a></li>{% endfor %}
+  </ul>
+  {% call card() %}
+  <div class="table-responsive"><table class="table mb-0">
+    <thead><tr><th>KPI</th><th>Last {{ period }} days</th><th>Previous {{ period }} days</th></tr></thead>
+    <tbody>
+      {% for kpi in rows %}
+      <tr><td><div class="fw-semibold">{{ kpi.name }}</div><div class="text-muted small">{{ kpi.definition }}</div></td><td>{{ kpi.value }}</td><td>{{ kpi.previous }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

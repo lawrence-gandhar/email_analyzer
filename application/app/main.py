@@ -31,6 +31,10 @@ from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
+from app.dashboards.controller import (BriefingController, BriefingInsightController, DashboardInsightController,
+                                       KpiController)
+from app.dashboards.repository import BriefingRepository
+from app.dashboards.service import BriefingService
 from app.delivery.controller import DeliveryController, DeliveryInsightController
 from app.filters.controller import FilterController
 from app.filters.repository import FilterRepository
@@ -55,7 +59,8 @@ from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
 from app.wiring import (client_growth, communication_reader, contact_reader, delivery_report, evidence_reader,
-                        health_service, leak_days, missing_reader, opportunity_reader, people_reader,
+                        health_service, kpi_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
+                        people_reader,
                         settings_defaults, usage_reader)
 from app.notifications.controller import NotificationController
 from app.notifications.repository import NotificationRepository
@@ -102,6 +107,9 @@ def create_app(
     actions = ActionService(ActionRepository(resources.sessions))
     contact_service = ContactService(ContactRepository(resources.sessions))
     state = {
+        "overview": overview_reader(resources.sessions, settings_service),
+        "kpi_facts": kpi_reader(resources.sessions, settings_service),
+        "briefing_service": BriefingService(BriefingRepository(resources.sessions)),
         "contact_service": contact_service,
         "contact_lines": contact_reader(resources.sessions),
         "people": people_reader(resources.sessions, contact_service, opportunities),
@@ -147,7 +155,8 @@ def create_app(
                   EvidenceController, ClientPageController, ClientInsightController, DeliveryController,
                   DeliveryInsightController, OpportunityController, OpportunityInsightController,
                   ActionController, ActionInsightController,
-                  ContactController, TeamController, TeamInsightController],
+                  ContactController, TeamController, TeamInsightController, BriefingController,
+                  BriefingInsightController, DashboardInsightController, KpiController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

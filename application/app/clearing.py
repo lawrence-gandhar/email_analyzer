@@ -2,7 +2,7 @@
 
 The mailbox's bookmarks go back to before what was deleted, so the next run reads those emails again.
 
-An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, roles of contacts no message names any more, decisions about opportunities and
+An email is (mailbox, Message-ID). Its analyses, open loops, observations and ledger line go, its words in next best actions, roles of contacts no message names any more, the briefing lines from its mailbox, decisions about opportunities and
 actions left with no evidence, with the saved run logs naming it and
 the batch progress of its mailbox. Only the cost of each analysis is kept, in `cleared_usage`."""
 
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.actions.models import Action
 from app.contacts.models import Contact
+from app.dashboards.models import Briefing
 from app.ledger.models import MailMessage
 from app.loops.models import OpenLoop
 from app.mailboxes.models import Mailbox
@@ -46,6 +47,7 @@ class Clearing:
                 wanted = None if emails is None else {message for box, message in emails if box == mailbox_id}
                 cleared[mailbox_id] = await self._database(session, mailbox_id, wanted)
             await self._contacts(session)
+            await self._briefings(session, {box for box, ids in cleared.items() if ids or emails is None})
         # After the commit: a failure above leaves the logs of emails that are still there.
         for mailbox_id, message_ids in cleared.items():
             await self._runs.purge(mailbox_id, None if emails is None else message_ids)
@@ -124,6 +126,15 @@ class Clearing:
                     else row.client in asked or any(client == row.client for client, _ in named))
             if not kept:
                 await session.delete(row)
+
+    @staticmethod
+    async def _briefings(session: AsyncSession, mailbox_ids: set[str]) -> None:
+        """A stored line does not say which email it came from, so all of a cleared mailbox's lines go."""
+        for row in await session.scalars(select(Briefing)):
+            sections = json.loads(row.sections or "[]")
+            for section in sections:
+                section["lines"] = [line for line in section["lines"] if not mailbox_ids & set(line["mailboxes"])]
+            row.sections = json.dumps(sections)
 
     @staticmethod
     async def _contacts(session: AsyncSession) -> None:

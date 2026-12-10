@@ -11,12 +11,14 @@ from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
 from service_kit.crypto import DecryptionError, Sealed, SecretCipher
 
+from app.schedule import DAILY, FREQUENCIES, HOUR, ZONE, known_zone
 from app.settings.models import AppSetting
 from app.settings.repository import SettingsRepository
 
 PRICES = ("price_input", "price_output")  # USD per 1 million tokens; empty means not set
 FIELDS = ("llm_url", "llm_key", "llm_model", "max_concurrency", "categories", "services", "own_domains",
-          "reply_hours", "healthy_at", "attention_at", "leak_days", *PRICES)
+          "reply_hours", "healthy_at", "attention_at", "leak_days", "briefing_frequency", "briefing_hour",
+          "briefing_timezone", *PRICES)
 MAX_PRICE = Decimal(1_000_000)
 # Whole numbers for client health: field -> (default, lowest, highest, what to say when it is wrong)
 NUMBERS = {"reply_hours": (24, 1, 720, "Enter a number of hours from 1 to 720."),
@@ -48,6 +50,9 @@ class Live:
     healthy_at: int = 80
     attention_at: int = 60
     leak_days: int = 14
+    briefing_frequency: str = DAILY
+    briefing_hour: int = HOUR
+    briefing_timezone: str = ZONE
 
 
 def price(raw: str) -> Decimal | None:
@@ -69,6 +74,13 @@ def whole(name: str, raw: str) -> int | None:
     except ValueError:
         return None
     return found if low <= found <= high else None
+
+
+def hour_of(raw: str) -> int | None:
+    """0 to 23, the usual hour when empty, None when it holds something else."""
+    if not raw.strip():
+        return HOUR
+    return int(raw.strip()) if raw.strip().isdecimal() and int(raw.strip()) < 24 else None
 
 
 def context(name: str) -> str:
@@ -122,6 +134,16 @@ def validate(form: dict[str, str]) -> dict[str, str]:
             errors[name] = NUMBERS[name][3]
     if None not in numbers.values() and numbers["attention_at"] >= numbers["healthy_at"]:
         errors["attention_at"] = "Enter a score below the Healthy one."
+    clean["briefing_frequency"] = form.get("briefing_frequency", "").strip() or DAILY
+    if clean["briefing_frequency"] not in FREQUENCIES:
+        errors["briefing_frequency"] = "Choose daily or weekly."
+    hour = hour_of(form.get("briefing_hour", ""))
+    if hour is None:
+        errors["briefing_hour"] = "Enter an hour from 0 to 23."
+    clean["briefing_hour"] = str(hour)
+    clean["briefing_timezone"] = form.get("briefing_timezone", "").strip() or ZONE
+    if not known_zone(clean["briefing_timezone"]):
+        errors["briefing_timezone"] = "Enter a time zone such as UTC, Europe/London or Asia/Kolkata."
     for name in PRICES:
         clean[name] = form.get(name, "").strip()
         if clean[name] and price(clean[name]) is None:
@@ -160,6 +182,9 @@ class SettingsService:
                     price(self._value(rows, "price_input")), price(self._value(rows, "price_output")),
                     tuple(normalise_domains(self._value(rows, "own_domains"))),
                     tuple(normalise_services(self._value(rows, "services"))),
+                    briefing_frequency=self._value(rows, "briefing_frequency") or DAILY,
+                    briefing_hour=HOUR if (hour := hour_of(self._value(rows, "briefing_hour"))) is None else hour,
+                    briefing_timezone=self._value(rows, "briefing_timezone") or ZONE,
                     **{name: whole(name, self._value(rows, name)) or NUMBERS[name][0] for name in NUMBERS})
 
     async def client_hours(self) -> dict[str, int]:
@@ -182,6 +207,8 @@ class SettingsService:
         return ({"llm_url": live.url, "llm_key": shown, "llm_model": live.model,
                  "max_concurrency": str(live.max_concurrency), "categories": ",".join(live.categories),
                  "own_domains": ",".join(live.own_domains), "services": ",".join(live.services),
+                 "briefing_frequency": live.briefing_frequency, "briefing_hour": str(live.briefing_hour),
+                 "briefing_timezone": live.briefing_timezone,
                  **{name: str(getattr(live, name)) for name in NUMBERS},
                  **{name: "" if (found := getattr(live, name)) is None else f"{found:f}" for name in PRICES}},
                 live.keys_unreadable)

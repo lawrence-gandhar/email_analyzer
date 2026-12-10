@@ -1,5 +1,6 @@
 """The Admin's Settings page: the AI gateway, concurrency and categories."""
 
+import pytest
 import asyncio
 import re
 
@@ -119,3 +120,20 @@ def test_the_reply_target_and_score_thresholds_have_defaults_and_are_checked(web
     assert live() == (8, 75, 50)
     post(web, "/settings", {**FORM, "reply_hours": "", "healthy_at": "", "attention_at": ""})
     assert live() == (24, 80, 60)
+
+
+def test_the_briefing_schedule_is_checked_and_empty_means_daily_at_seven_utc():
+    from ai_kit.errors import Rejected
+
+    from app.settings.service import validate
+
+    form = {"llm_url": "", "llm_model": "m", "max_concurrency": "1", "categories": "a"}
+    clean = validate(form)
+    assert (clean["briefing_frequency"], clean["briefing_hour"], clean["briefing_timezone"]) == ("daily", "7", "UTC")
+    kept = validate({**form, "briefing_frequency": "weekly", "briefing_hour": "0", "briefing_timezone": "Asia/Kolkata"})
+    assert (kept["briefing_frequency"], kept["briefing_hour"], kept["briefing_timezone"]) == (
+        "weekly", "0", "Asia/Kolkata")
+    for field, wrong in (("briefing_frequency", "hourly"), ("briefing_hour", "24"), ("briefing_timezone", "Mars/Base")):
+        with pytest.raises(Rejected) as refused:
+            validate({**form, field: wrong})
+        assert field in refused.value.errors, field

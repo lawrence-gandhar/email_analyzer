@@ -1,0 +1,34 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header("Briefing", "What needed attention when it was built. Counted from email, with no AI summary.") }}
+{% call page_stack() %}
+  {% if logged %}
+  <div class="alert alert-info mb-0">Across the mailboxes not marked private.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</div>
+  {% endif %}
+  {% if not briefing %}
+  {% call card() %}<p class="p-3 mb-0 text-muted">No briefing yet. One is built at the time set on Settings, when there is a tracked mailbox.</p>{% endcall %}
+  {% else %}
+  <ul class="nav nav-pills">
+    {% for slot in slots[:7] %}<li class="nav-item"><a class="nav-link{% if slot == briefing.slot %} active{% endif %}" href="{{ path }}?date={{ slot }}">{{ slot }}</a></li>{% endfor %}
+  </ul>
+  {% for section in sections %}
+  {% call card(section.title) %}
+  <ul class="list-group list-group-flush">
+    {% for line in section.lines %}
+    <li class="list-group-item">
+      <strong>{{ line.client }}</strong>: {{ line.text }}
+      {% if line.quote %}<span class="text-muted">“{{ line.quote }}”</span>{% endif %}
+      {% if line.result_id %}<a href="{{ email_base }}/{{ line.result_id }}">Open the email</a>{% endif %}
+    </li>
+    {% else %}
+    <li class="list-group-item text-muted">Nothing.</li>
+    {% endfor %}
+  </ul>
+  {% endcall %}
+  {% endfor %}
+  {% endif %}
+{% endcall %}
+{% endblock %}
