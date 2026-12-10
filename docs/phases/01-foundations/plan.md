@@ -13,7 +13,7 @@ Branch `feature/management-role`. Use the database-migrations and git-workflow s
   `ledger/controller.py`, `dashboard.py`, `prompts/controller.py`.
   Test first: Staff see only their own. Done when all tests pass. Commit `refactor: one lookup for own mailboxes`.
 
-- `[ ]` **2. Move evidence highlighting** to `app/evidence.py`; update imports and `tests/pipeline/test_evidence.py`.
+- `[x]` **2. Move evidence highlighting** to `app/evidence.py`; update imports and `tests/pipeline/test_evidence.py`.
   Commit `refactor: share email highlighting`.
 
 - `[ ]` **3. Role.** Migration (next revision, `0017` today) adding `staff.role` default `staff`; `Staff.role`;

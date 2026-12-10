@@ -1,6 +1,6 @@
 """Finding the AI's quotes in the email so the page can highlight them."""
 
-from app.pipeline.evidence import highlights
+from app.evidence import highlights
 
 BODY = "Hello Team,\n  I am   FURIOUS about the invoice.\nPlease refund me."
 

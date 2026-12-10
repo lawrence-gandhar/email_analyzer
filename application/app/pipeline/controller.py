@@ -13,7 +13,7 @@ from service_kit.web import app_page, page, redirect, refused, when
 from ui_kit import Action, Actions, Badge, Check, Column, Stacked, Table
 
 from app.auth import current_actor
-from app.pipeline.evidence import highlights
+from app.evidence import highlights
 from app.pipeline.jobs import KIND_TRACK
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository

@@ -10,7 +10,7 @@ from typing import Literal
 from ai_kit.llm.base import LanguageModel, ModelError
 from pydantic import BaseModel, Field
 
-from app.pipeline.evidence import appears
+from app.evidence import appears
 from app.pipeline.progress import report
 from app.promptspec import DEFAULTS, compose, compose_join
 from app.pipeline.quotes import fingerprint, split_html, split_reply
