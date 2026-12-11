@@ -1,7 +1,7 @@
 # 11 Local mail companion: design
 
-Status: `[~]` all four parts built. Still to be proven: the Windows build, which first runs on a pull request, and
-signed releases, which need the owner's signing key.
+Status: `[~]` all four parts built. The Windows installer builds and its tests pass in GitHub Actions; it has not been
+installed or tried. Signed releases need the owner's signing key.
 
 Releases: `app_downloads/` holds the installers and `manifest.json`; the web app offers them at `/companion-download`,
 the app reads `/api/companion/v1/version`.

@@ -32,4 +32,5 @@ Detailed steps: [sent mail plan](../../superpowers/plans/2026-12-11-local-mail-c
 Detailed steps: [downloads plan](../../superpowers/plans/2026-12-11-local-mail-companion-downloads.md).
 
 - `[x]` `app_downloads/`, download by operating system, version check, signed updates, installer workflow
-- `[ ]` Windows installer built and tried; signing key added by the owner
+- `[x]` Windows installer built in GitHub Actions
+- `[ ]` Windows app installed and tried; signing key added by the owner

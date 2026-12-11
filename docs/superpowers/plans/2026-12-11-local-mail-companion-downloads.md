@@ -98,7 +98,7 @@
 
 - [x] Failing test `test_the_app_has_one_version` (`tauri.conf.json`, both `Cargo.toml` files)
 - [x] Add the workflow; commit `chore: build the companion installers in GitHub Actions`
-- [ ] The Windows build is first run when the branch is pushed with a pull request. That needs the owner's word. If Windows fails to build or test, stop and report.
+- [x] The Windows build is first run when the branch is pushed with a pull request. That needs the owner's word. If Windows fails to build or test, stop and report.
 
 ### Task 6: Signing key, documents, end to end
 

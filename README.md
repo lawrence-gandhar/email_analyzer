@@ -36,7 +36,7 @@ cd companion_app
 
 They appear under `companion_app/target/release/bundle/`. GitHub Actions
 ([companion.yml](.github/workflows/companion.yml)) builds the Windows `.exe` as well as the Linux packages, on pull
-requests that touch the app, on `companion-v*` tags and from **Run workflow**. On Ubuntu or Debian install the `.deb` with
+requests that touch the app, on `companion-v*` tags and from **Run workflow**. The Windows app has been built and unit-tested there, not yet installed and tried. On Ubuntu or Debian install the `.deb` with
 `sudo apt install "./companion_app/target/release/bundle/deb/Email Analyzer Companion_0.1.0_amd64.deb"`; elsewhere
 make the AppImage executable and run it. Then sign in with your server address and Staff account, pick the Local
 mailbox and your Thunderbird account, and tick the folders it may read, each as Inbox or Sent. It sends mail only
