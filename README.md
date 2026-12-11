@@ -57,6 +57,36 @@ A Local mailbox then offers the installer for the browser's system, on its form 
 read-only into the web container and the built files are not committed. The app asks the server
 which version is current (`/api/companion/v1/version`) and fetches the files with its own sign-in.
 
+**Signing updates (once).** The app installs an update only if it is signed with your key. Create it with a password,
+outside the repository, and keep both safe: without them installed copies can no longer update themselves.
+
+```bash
+mkdir -p ~/.tauri
+docker run --rm -it --user "$(id -u):$(id -g)" -v ~/.tauri:/keys email-analyzer/companion-build \
+  cargo tauri signer generate -w /keys/email-analyzer.key
+```
+
+Put the contents of `~/.tauri/email-analyzer.key.pub` in `plugins.updater.pubkey` of
+[tauri.conf.json](companion_app/src-tauri/tauri.conf.json) and commit it. Give GitHub Actions the private half:
+
+```bash
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/email-analyzer.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # asks for the password
+```
+
+**Releasing.** Set the new version in `tauri.conf.json` and both `Cargo.toml` files, merge, push a tag
+`companion-v<version>`, then:
+
+```bash
+rm -f app_downloads/*
+gh run download <run id> --dir /tmp/companion
+find /tmp/companion -type f -exec cp {} app_downloads/ \;
+python3 scripts/companion_manifest.py app_downloads --version <version>
+```
+
+(`.gitkeep` is not matched by `app_downloads/*`.) Without a code-signing certificate Windows warns that the publisher
+is unknown.
+
 Tests: `companion_app/dev.sh cargo test`. To try it with made-up mail, `python scripts/e2e/make_profile.py <folder>`
 writes a Thunderbird profile; run the app with `HOME=<folder>`.
 

@@ -12,7 +12,6 @@ from service_kit.web import FormData, app_page, page, redirect, refused
 from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 
 from app.auth import current_actor
-from app.companion.page import download_offer
 from app.mailboxes.models import Mailbox
 from app.mailboxes.service import CONNECTION_WORKS, LOCAL, MailboxService
 from app.runstate import in_progress
@@ -145,7 +144,9 @@ def table(rows: list[Mailbox]) -> Table:
 
 def download_for(request: Request, provider_kind: str) -> dict | None:
     """The companion app's installers, only beside a Local mailbox."""
-    return download_offer(request) if provider_kind == LOCAL else None
+    if provider_kind != LOCAL:
+        return None
+    return request.app.state.download_offer(request.headers.get("user-agent", ""))
 
 
 def redirect_to_list() -> Redirect:

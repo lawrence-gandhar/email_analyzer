@@ -29,6 +29,7 @@ Detailed steps: [sent mail plan](../../superpowers/plans/2026-12-11-local-mail-c
 
 ## Part 4: download and updates (`feature/companion-download`)
 
-- `[ ]` `app_downloads/`, download by operating system, version check, signed updates, installer builds
+Detailed steps: [downloads plan](../../superpowers/plans/2026-12-11-local-mail-companion-downloads.md).
 
-Parts 2 to 4 get their detailed steps when the part before them is merged.
+- `[x]` `app_downloads/`, download by operating system, version check, signed updates, installer workflow
+- `[ ]` Windows installer built and tried; signing key added by the owner

@@ -3,7 +3,9 @@
     python scripts/e2e/check.py            # uses ADMIN_USERNAME / ADMIN_PASSWORD from the environment or .env
 """
 
+import hashlib
 import imaplib
+import json
 import os
 import re
 import smtplib
@@ -119,12 +121,39 @@ def main() -> None:
         check_offboarding(admin, staff, name)  # last: it deletes every account
 
 
+def check_download(staff: httpx.Client, mailbox: str) -> None:
+    """The installer offered beside a Local mailbox is the file in app_downloads. A real release is used as it is;
+    without one a made-up installer is put there and removed again."""
+    folder = Path("app_downloads")
+    made = [] if (folder / "manifest.json").exists() else [folder / "e2e-companion_0.0.1.AppImage",
+                                                           folder / "manifest.json"]
+    try:
+        if made:
+            assert not list(folder.glob("*.AppImage")), "FAIL: app_downloads has installers but no manifest"
+            made[0].write_bytes(b"a made-up installer")
+            subprocess.run([sys.executable, "scripts/companion_manifest.py", str(folder), "--version", "0.0.1"],
+                           check=True, capture_output=True)
+        release = json.loads((folder / "manifest.json").read_text())
+        linux = next(file for file in release["files"] if file["platform"] == "linux")
+        panel = staff.get(f"/mailboxes/{mailbox}/companion", headers={"user-agent": "Mozilla/5.0 (X11; Linux x86_64)"})
+        assert linux["name"] in panel.text, "FAIL: the Linux installer is not offered"
+        got = staff.get(f"/companion-download/{linux['name']}")
+        assert hashlib.sha256(got.content).hexdigest() == linux["sha256"], "FAIL: the download is not the file"
+        said = httpx.get(f"{BASE}/api/companion/v1/version").json()
+        assert said["version"] == release["version"], "FAIL: the app is told another version"
+        print("OK: the installer is offered, downloaded intact and its version announced.")
+    finally:
+        for file in made:
+            file.unlink(missing_ok=True)
+
+
 def check_local(staff: httpx.Client, name: str) -> None:
     """A Local mailbox: the companion app's requests, with nothing pressed in the web application."""
     assert post(staff, "/mailboxes", {"provider_kind": "local", "name": "My computer",
                                       "username": "reader@example.com"}).status_code == 204, "FAIL: no local mailbox"
     row = next(r for r in staff.get("/mailboxes").text.split("<tr>") if "My computer" in r)
     mailbox = re.search(r"/mailboxes/([0-9a-f]{32})", row).group(1)
+    check_download(staff, mailbox)
     post(staff, f"/mailboxes/{mailbox}/filters", {"field": "subject", "match": "contains", "value": "refund"})
     received = {"folder": "inbox", "message_id": "<local-1@home.test>", "subject": "Refund from my computer",
                 "sender": "ann@home.test", "to": ["reader@example.com"], "date": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),

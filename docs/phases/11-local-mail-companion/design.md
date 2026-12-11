@@ -1,6 +1,10 @@
 # 11 Local mail companion: design
 
-Status: `[~]` server, companion app and sent mail analysis built (parts 1 to 3); downloads and updates are to do.
+Status: `[~]` all four parts built. Still to be proven: the Windows build, which first runs on a pull request, and
+signed releases, which need the owner's signing key.
+
+Releases: `app_downloads/` holds the installers and `manifest.json`; the web app offers them at `/companion-download`,
+the app reads `/api/companion/v1/version`.
 
 ## Why
 

@@ -10,7 +10,6 @@ from ui_kit import Action, Actions, Badge, Column, Stacked, Table
 
 from app.auth import current_actor
 from app.companion.models import CompanionDevice, CompanionLog
-from app.companion.releases import offer
 
 TONES = {"info": "neutral", "warning": "warning", "error": "danger"}
 LOG_PATH = "/companion-log"
@@ -41,7 +40,7 @@ def computers(mailbox_id: str, devices: list[CompanionDevice]) -> Table:
 
 
 def download_offer(request: Request) -> dict:
-    return offer(request.app.state.releases, request.headers.get("user-agent", ""))
+    return request.app.state.download_offer(request.headers.get("user-agent", ""))
 
 
 async def _panel(request: Request, mailbox_id: str) -> Template:
