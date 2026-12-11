@@ -29,6 +29,8 @@ AUDIT_ACTIONS = {
     "insight.client_viewed": "Viewed a client's page",
     "loop.assigned": "Named the owner of a waiting item",
     "client.target_set": "Changed a client's reply target",
+    "ignore.added": "Added to the ignore list",
+    "ignore.removed": "Removed from the ignore list",
     "insight.delivery_viewed": "Viewed the delivery lists",
     "opportunity.changed": "Changed an opportunity",
     "opportunity.closed": "Marked an opportunity won or lost",
