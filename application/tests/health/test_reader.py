@@ -93,3 +93,11 @@ def test_each_promise_and_ask_says_how_it_stands(read):
     found = read([message("m1", "<1>"), promise, ask], ["m1"])
     states = {loop.kind: (loop.state, loop.message_id) for loop in found["acme.com"].loops}
     assert states == {"promise": ("unconfirmed", "<2>"), "escalation": ("waiting", "<1>")}
+
+
+def test_our_own_sent_mail_is_never_counted_as_the_clients_feeling(read):
+    ours = PipelineResult(mailbox_id="m1", message_id="<2>", status="done", direction="out", subject="our reply",
+                          sentiment_label="negative", sentiment_score=-1.0)
+    acme = read([message("m1", "<1>"), message("m1", "<2>", direction="out"), result("m1", "<1>", 0.5), ours],
+                ["m1"])["acme.com"]
+    assert [e.score for e in acme.emails] == [0.5] and len(acme.messages) == 2

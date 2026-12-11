@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 INBOUND_TASKS = ("sentiment", "category", "summary", "signals")  # run on an email that arrived
 SENT_TASKS = ("promises",)  # run on a reply we sent, in a conversation with a client
+SENT_FULL = ("sentiment", "category", "summary")  # run on sent mail that matches the rules
 TASKS = INBOUND_TASKS + SENT_TASKS
 # Written on request from stored facts, never in the email pipeline, and edited by the Admin only.
 NARRATIVE_TASKS = ("client_briefing", "follow_up")

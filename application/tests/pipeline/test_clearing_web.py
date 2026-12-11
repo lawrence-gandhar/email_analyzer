@@ -286,3 +286,19 @@ def test_clearing_with_nothing_stored_still_starts_the_mailbox_over(web):
     sign_in(web, "alice", STAFF_PASSWORD)
     post(web, "/results/clear", {})
     assert bookmarks(web, mailbox)[0] is None
+
+
+def test_a_deleted_sent_result_is_read_again(web):
+    mailbox, first, second = two_emails(web)
+    with db(web) as session:
+        session.scalar(select(PipelineResult).where(PipelineResult.uuid == second)).direction = "out"
+        session.scalar(select(Mailbox).where(Mailbox.uuid == mailbox)).last_sent_uid = 40
+        session.commit()
+    read_up_to(web, mailbox, **{first: 12, second: 8})
+    sign_in(web, "alice", STAFF_PASSWORD)
+    post(web, f"/results/{second}/delete", {})
+    box = next(row for row in all_of(web, Mailbox) if row.uuid == mailbox)
+    assert (box.last_uid, box.last_sent_uid) == (40, 7)
+    post(web, "/results/clear", {})
+    box = next(row for row in all_of(web, Mailbox) if row.uuid == mailbox)
+    assert box.last_sent_uid is None

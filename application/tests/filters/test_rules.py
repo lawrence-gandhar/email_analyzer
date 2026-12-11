@@ -58,3 +58,19 @@ def test_any_enabled_rule_is_enough():
     assert matches(email("Refund", "x@acme.com"), rules) is True
     assert matches(email("Refund", "x@other.com"), rules) is False
     assert matches(email("Your invoice", "x@other.com"), rules) is True
+
+
+@pytest.mark.parametrize(("match", "value"), [("equals", "ann@client.com"), ("contains", "client"),
+                                              ("domain", "client.com")])
+def test_from_rule_matches_recipients_on_sent_mail(match, value):
+    ours = RawEmail(uid=1, message_id="<1@x>", subject="Hello", sender="Me <me@agency.com>", date=None, text="t",
+                    html=None, to=("bob@other.com",), cc=("ann@client.com",))
+    assert matches(ours, [rule("from", match, value)], sent=True) is True
+    assert matches(ours, [rule("from", match, value)]) is False
+
+
+def test_from_rule_on_sent_mail_ignores_the_sender_and_subject_rules_are_unchanged():
+    ours = RawEmail(uid=1, message_id="<1@x>", subject="Your invoice", sender="me@agency.com", date=None, text="t",
+                    html=None, to=("bob@other.com",))
+    assert matches(ours, [rule("from", "domain", "agency.com")], sent=True) is False
+    assert matches(ours, [rule()], sent=True) is True

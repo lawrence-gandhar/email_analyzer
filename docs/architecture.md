@@ -96,6 +96,10 @@ parent graph (one run of one mailbox)
 
 ## Local mailboxes
 
+Sent mail that matches the rules (a `from` rule is checked against its recipients) is analyzed after the inbox,
+from its own bookmark `mailbox.last_sent_uid`, with sentiment, category and summary only; those results have
+`direction = "out"`, and everything that measures clients keeps to `"in"`.
+
 A Local mailbox has no server. The desktop app in `companion_app/` (a Rust `core` library, a thin Tauri shell in
 `src-tauri` and plain `ui` files) reads the Thunderbird folders the person allows. The companion app posts mail to `/api/companion/v1`; `companion/intake.py` applies the
 rules and stores it in `companion_message`, whose `id` is the message's UID. `companion/provider.py` reads that table

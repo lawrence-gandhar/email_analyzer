@@ -1,6 +1,6 @@
 # 11 Local mail companion: design
 
-Status: `[~]` server built (part 1); the companion app, sent mail analysis and downloads are to do.
+Status: `[~]` server, companion app and sent mail analysis built (parts 1 to 3); downloads and updates are to do.
 
 ## Why
 
@@ -78,6 +78,9 @@ role change take effect at once. Signed with a key derived from `SECRET_KEY`.
 
 Client sentiment, health score, escalations and dashboards measure the client. Every reader of `pipeline_result` that
 does so must keep to `direction == "in"`, with a test for each.
+
+The sentiment and category charts count received mail only. The Usage page's spend includes sent mail, and its
+"emails processed" does not. Results lists both, filtered by Received or Sent.
 
 ## Open questions
 

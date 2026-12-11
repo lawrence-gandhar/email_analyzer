@@ -131,14 +131,15 @@ def check_local(staff: httpx.Client, name: str) -> None:
                 "text": "I want my money back."}
     sent = received | {"folder": "sent", "message_id": "<local-2@home.test>", "subject": "Lunch",
                        "sender": "reader@example.com", "to": ["ann@home.test"], "text": "Unmatched words."}
+    offer = sent | {"message_id": "<local-3@home.test>", "subject": "Refund offer to Ann", "text": "Here is your refund."}
     with httpx.Client(base_url=f"{BASE}/api/companion/v1", timeout=30) as app:
         tokens = app.post("/login", json={"username": name, "password": "e2e-password-long",
                                           "device_name": "E2E laptop", "platform": "linux"}).json()
         app.headers["Authorization"] = f"Bearer {tokens['access_token']}"
         assert "My computer" in app.get("/mailboxes").text, "FAIL: the app does not see the mailbox"
-        reply = app.post(f"/mailboxes/{mailbox}/messages", json={"messages": [received, sent]})
-        assert reply.json() == {"accepted": 2, "matched": 1, "duplicates": 0}, f"FAIL: {reply.text}"
-        assert app.post(f"/mailboxes/{mailbox}/sync/finish", json={"sent": 2, "matched": 1}).status_code == 204
+        reply = app.post(f"/mailboxes/{mailbox}/messages", json={"messages": [received, sent, offer]})
+        assert reply.json() == {"accepted": 3, "matched": 2, "duplicates": 0}, f"FAIL: {reply.text}"
+        assert app.post(f"/mailboxes/{mailbox}/sync/finish", json={"sent": 3, "matched": 2}).status_code == 204
         for _ in range(60):
             page = staff.get("/results").text
             if "Refund from my computer" in page:
@@ -146,6 +147,12 @@ def check_local(staff: httpx.Client, name: str) -> None:
             time.sleep(2)
         else:
             sys.exit("FAIL: the uploaded email was not analyzed")
+        for _ in range(60):
+            if "Refund offer to Ann" in staff.get("/results?show=out").text:
+                break
+            time.sleep(2)
+        else:
+            sys.exit("FAIL: the uploaded sent email was not analyzed")
         panel = staff.get(f"/mailboxes/{mailbox}/companion").text
         assert "E2E laptop" in panel and "batch" in panel, "FAIL: the computer or its log is missing"
         revoke = re.search(rf"/mailboxes/{mailbox}/companion/[0-9a-f]{{32}}/revoke", panel).group(0)
@@ -239,6 +246,8 @@ def check_loops(staff: httpx.Client, mailbox: str, threat: str) -> None:
     else:
         sys.exit("FAIL: the reply did not close the escalation and open the promise")
     assert "You replied" in staff.get("/loops?view=closed").text, "FAIL: the closed loop is not listed"
+    ours = staff.get("/results?show=out").text
+    assert "Re: Cancelling our refund plan" in ours and "BOOM refund please" not in ours, "FAIL: sent mail not listed"
     clients = staff.get("/clients").text
     assert "customer.test" in clients and "Not enough mail to judge" in clients, "FAIL: no client listed"
     assert "Clients gone quiet" in staff.get("/").text, "FAIL: no dashboard tiles"

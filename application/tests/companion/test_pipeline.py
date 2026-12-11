@@ -15,6 +15,7 @@ from app.ledger.repository import LedgerRepository
 from app.ledger.service import LedgerService
 from app.loops.repository import LoopRepository
 from app.loops.service import LoopService
+from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.observations.repository import ObservationRepository
@@ -22,7 +23,7 @@ from app.observations.service import ObservationService
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
 from app.prompts.repository import PromptRepository
-from app.wiring import PipelineSources, analyzed_threads, local_follow_up
+from app.wiring import PipelineSources, analyzed_threads, local_follow_up, local_pending
 from tests.companion.test_api_auth import API, bearer
 from tests.companion.test_intake import App, mail
 from tests.conftest import ADMIN_PASSWORD, ADMIN_USERNAME, STAFF_PASSWORD, get, post, sign_in
@@ -214,3 +215,42 @@ def test_deleting_the_account_removes_its_sessions_and_uploaded_mail(app):
     reply = post(app.web, f"/staff/{ident}/delete", {})
     assert reply.status_code in (200, 204, 303), reply.text
     assert app.rows() == [] and worker.read("SELECT * FROM companion_device") == []
+
+
+def test_the_provider_gives_matched_sent_mail_only(app):
+    ours = {"folder": "sent", "sender": "me@company.com"}
+    app.send(mail(1, **ours, to=["ann@client.com"]), mail(2, **ours, to=["zed@elsewhere.com"]),
+             mail(3, **ours, to=["x@y.com"], cc=["ann@client.com"]), mail(4))
+    worker = Worker(app)
+
+    async def read():
+        provider = LocalProvider(CompanionRepository(worker.sessions), app.mailbox, asyncio.get_running_loop())
+        first = await asyncio.to_thread(provider.fetch_sent, None, 50)
+        rest = await asyncio.to_thread(provider.fetch_sent, first[0].uid, 50)
+        return first, rest
+
+    first, rest = asyncio.run(read())
+    assert [m.message_id for m in first] == ["<1@client.com>", "<3@client.com>"]
+    assert [m.message_id for m in rest] == ["<3@client.com>"] and first[0].text
+
+
+def test_matched_sent_mail_is_pending_until_read(app):
+    app.send(mail(1, folder="sent", sender="me@company.com", to=["ann@client.com"]))
+    worker = Worker(app)
+    pending = local_pending(worker.sessions)
+
+    async def check(bookmark):
+        await MailboxRepository(worker.sessions).change(Mailbox, app.mailbox, last_sent_uid=bookmark, track_loops=False)
+        return await pending(app.mailbox)
+
+    assert asyncio.run(check(None)) is True
+    assert asyncio.run(check(10)) is False
+
+
+def test_an_uploaded_sent_email_is_analyzed_end_to_end(app):
+    app.send(mail(1, folder="sent", sender="me@company.com", to=["ann@client.com"]))
+    worker = Worker(app)
+    worker.run()
+    row, = worker.read("SELECT direction, status, summary FROM pipeline_result")
+    assert (row["direction"], row["status"]) == ("out", "done") and row["summary"]
+    assert worker.read("SELECT last_sent_uid FROM mailbox")[0]["last_sent_uid"] == 1

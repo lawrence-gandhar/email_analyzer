@@ -26,6 +26,9 @@ class FakeProviders:
             def fetch(self, since_uid, limit):
                 return []
 
+            def fetch_sent(self, since_uid, limit):
+                return []
+
         return Provider()
 
 

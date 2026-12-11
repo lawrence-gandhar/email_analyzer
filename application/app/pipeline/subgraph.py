@@ -12,7 +12,7 @@ from app.pipeline.nodes import (Lookup, chunks, make_analyze_sentiment, make_cla
                                 make_detect_signals, make_read_email, make_summarize_email, paragraph_count)
 from app.pipeline.progress import reporter
 from app.pipeline.state import EmailState
-from app.promptspec import Prompt, built_in
+from app.promptspec import INBOUND_TASKS, SENT_TASKS, Prompt, built_in
 
 
 BOXES = {"read_email": "read", "analyze_sentiment": "sentiment", "classify_email": "classify", "summarize_email": "summary",
@@ -86,17 +86,18 @@ def metered(task: str, step):
 
 def build_email_subgraph(llm: LanguageModel, categories: list[str], trace: Trace | None = None,
                          lookup: Lookup | None = None, prompts: dict[str, Prompt] | None = None, sent: bool = False,
-                         services: tuple[str, ...] = ()):
-    """Read one email, then every task for it side by side. A reply we `sent` is only read for promises."""
+                         services: tuple[str, ...] = (), tasks: tuple[str, ...] | None = None):
+    """Read one email, then every task for it side by side: by default all that suit mail which arrived, or for
+    mail we `sent` the promises in it."""
     graph = StateGraph(EmailState)
     use = {task: prompt.instructions for task, prompt in (built_in() | (prompts or {})).items()}
-    if sent:
-        steps = {"detect_promises": ("promises", make_detect_promises(llm, use["promises"]))}
-    else:
-        steps = {"analyze_sentiment": ("sentiment", make_analyze_sentiment(llm, use["sentiment"])),
-                 "classify_email": ("category", make_classify_email(llm, categories, use["category"])),
-                 "summarize_email": ("summary", make_summarize_email(llm, use["summary"])),
-                 "detect_signals": ("signals", make_detect_signals(llm, use["signals"], services))}
+    every = {"sentiment": ("analyze_sentiment", lambda: make_analyze_sentiment(llm, use["sentiment"])),
+             "category": ("classify_email", lambda: make_classify_email(llm, categories, use["category"])),
+             "summary": ("summarize_email", lambda: make_summarize_email(llm, use["summary"])),
+             "signals": ("detect_signals", lambda: make_detect_signals(llm, use["signals"], services)),
+             "promises": ("detect_promises", lambda: make_detect_promises(llm, use["promises"]))}
+    wanted = tasks or (SENT_TASKS if sent else INBOUND_TASKS)
+    steps = {every[task][0]: (task, every[task][1]()) for task in wanted}
     read = isolated(make_read_email(None if sent else lookup), item_key="item_id")
     graph.add_node("read_email", traced(BOXES["read_email"], read, trace))
     graph.add_edge(START, "read_email")

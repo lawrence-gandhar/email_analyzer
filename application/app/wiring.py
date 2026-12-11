@@ -88,8 +88,8 @@ class CompanionMailboxes:
     async def rules(self, mailbox_id: str) -> list:
         return await self._filters.enabled_rules(mailbox_id)
 
-    def matches(self, email, rules) -> bool:
-        return matches(email, rules)
+    def matches(self, email, rules, sent: bool = False) -> bool:
+        return matches(email, rules, sent)
 
 
 def local_pending(sessions):
@@ -100,7 +100,8 @@ def local_pending(sessions):
         row = await mailboxes.get(Mailbox, mailbox_id)
         if row is None or row.provider_kind != LOCAL or not row.is_active:
             return False
-        if await uploads.matched_after(row.uuid, row.last_uid or 0, 1):
+        if await uploads.matched_after(row.uuid, row.last_uid or 0, 1) \
+                or await uploads.matched_after(row.uuid, row.last_sent_uid or 0, 1, "sent"):
             return True
         if not row.track_loops:
             return False
@@ -124,7 +125,8 @@ def local_follow_up(sessions, enqueue):
         if before.provider_kind != LOCAL:
             return
         now_ = await mailboxes.get(Mailbox, before.uuid)
-        if now_ is None or (now_.last_uid, now_.ledger_state) == (before.last_uid, before.ledger_state):
+        reached = lambda row: (row.last_uid, row.last_sent_uid, row.ledger_state)  # noqa: E731
+        if now_ is None or reached(now_) == reached(before):
             return
         if await pending(before.uuid):
             await enqueue(jobs.KIND, before.uuid)
@@ -242,8 +244,8 @@ class PipelineSources:
     async def prompts(self, mailbox_id: str) -> dict[str, Prompt]:
         return await in_force(self._prompts, mailbox_id)
 
-    def matches(self, email, rules) -> bool:
-        return matches(email, rules)
+    def matches(self, email, rules, sent: bool = False) -> bool:
+        return matches(email, rules, sent)
 
 
 def analyzed_threads(sessions):
