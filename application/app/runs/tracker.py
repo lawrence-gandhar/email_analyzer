@@ -19,8 +19,12 @@ class Counts:
 
     def __init__(self) -> None:
         self.running = self.done = self.failed = 0
-        self.total = 0
+        self.totals: dict[str, int] = {}  # batch of emails -> how many it holds; received and sent mail are batches
         self.paragraphs: dict[str, tuple[int, int]] = {}  # email -> (paragraphs processed, paragraphs in all)
+
+    @property
+    def total(self) -> int:
+        return sum(self.totals.values())
 
     def caption(self) -> str:
         text = f"{self.done} of {self.total} done" if self.total else f"{self.done} done"
@@ -56,12 +60,13 @@ class RunTracker:
         await self._write(run_id, RUN, "running", "Run started.")
 
     async def event(self, run_id: str, node: str, state: str, text: str = "", item: str = "",
-                    total: int | None = None, progress: tuple[str, int, int] | None = None) -> None:
+                    total: int | None = None, progress: tuple[str, int, int] | None = None,
+                    batch: str = "") -> None:
         node_state, caption = state, text
         counts = self._counts.get(run_id, {}).get(node)
         if counts is not None:
             if total is not None:
-                counts.total = total
+                counts.totals[batch] = total
             if progress is not None:
                 counts.paragraphs[progress[0]] = (progress[1], progress[2])
             if state == "progress":
@@ -79,6 +84,10 @@ class RunTracker:
         for node, entry in list(self._graph.get(run_id, {}).items()):
             if entry["state"] == "pending":  # never reached: say so instead of leaving it waiting
                 await self._write(run_id, node, "skipped", "", "", "skipped", "Not needed in this run.")
+            elif entry["state"] == "running":  # some email never got this far: the box is over all the same
+                counts = self._counts[run_id].get(node)
+                settled = "failed" if counts and counts.failed else "done"
+                await self._write(run_id, node, settled, "", "", settled, entry["caption"])
         await self._write(run_id, RUN, status, summary)
         meta = await self._store.meta(run_id)
         if meta:  # None: its email was deleted while it ran, so there is nothing to keep

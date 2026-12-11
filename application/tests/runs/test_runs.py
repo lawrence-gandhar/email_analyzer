@@ -277,3 +277,26 @@ def test_a_long_email_shows_its_paragraphs_in_the_log_and_the_boxes(sessions):
     assert lines[0] == "0 of 9 paragraphs processed." and lines[-1] == "9 of 9 paragraphs processed."
     final = next(e for e in log if e["node"] == "sentiment" and e["state"] == "done")
     assert final["caption"] == "1 of 1 done · 9 of 9 paragraphs"
+
+
+def test_received_and_sent_mail_are_counted_together(sessions):
+    inbox, sent = [mail(1), mail(2), mail(3)], [mail(9, "Refund sent", "support@example.com")]
+    service, _ = tracked(sessions, FakeSources(), FetchingProvider(inbox, sent))
+    run(service.run_mailbox("m1"))
+    [stored] = stored_runs(sessions)
+    graph = json.loads(stored.graph)
+    assert graph["classify"]["caption"].startswith("4 of 4 done")
+    assert graph["read"]["caption"].startswith("4 of 4 done")
+
+
+def test_a_box_an_email_never_reached_does_not_stay_running(sessions):
+    redis = FakeRedis()
+    tracker = RunTracker(RunStore(redis), RunRepository(sessions))
+
+    async def go():
+        await tracker.begin("r1", owner="alice", mailbox_id="m1", mailbox_name="Support", kind="mailbox")
+        await tracker.event("r1", "sentiment", "running", total=2)
+        await tracker.event("r1", "sentiment", "done", total=2)  # the other email failed at Read
+        await tracker.finish("r1", "done", "ok")
+    run(go())
+    assert json.loads(stored_runs(sessions)[0].graph)["sentiment"]["state"] == "done"

@@ -121,9 +121,9 @@ class _Log:
         self._tracker, self._run_id = tracker, run_id
 
     async def __call__(self, node: str, state: str, text: str = "", item: str = "", total: int | None = None,
-                       progress: tuple[str, int, int] | None = None) -> None:
+                       progress: tuple[str, int, int] | None = None, batch: str = "") -> None:
         if self._tracker and self._run_id:
-            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress))
+            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress, batch))
 
     async def guard(self, call) -> None:
         try:
@@ -398,10 +398,13 @@ class PipelineService:
         full = [r for r in sent if r["sentiment"] is not None or r["status"] != "done"]
         if full:
             status += f" {len(full)} sent email{'s' if len(full) != 1 else ''} analyzed."
+        sent_failed = sum(r["status"] != "done" for r in sent)
+        if sent_failed:
+            status += f" {sent_failed} of your sent emails failed."
         checked = sum(r["promised"] for r in sent)
         if checked:
             status += f" {checked} of your replies checked for promises."
-        summary.failed += sum(r["status"] != "done" for r in sent)  # so that the owner is told
+        summary.failed += sent_failed  # so that the owner is told
         return status
 
     async def _track(self, row, provider, log: "_Log") -> list:
@@ -458,11 +461,12 @@ class PipelineService:
                        total: int = 0, reuse: bool = True, sent: bool = False,
                        tasks: tuple[str, ...] | None = None) -> list[dict]:
         async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
-            await log(box, state, text, subject, total=total, progress=progress)
+            await log(box, state, text, subject, total=total, progress=progress, batch=batch)
 
         # Read once, so every email of the run is analyzed with the same versions.
         analysis = _Analysis(self._model, self._categories, await self._sources.prompts(mailbox_id), self._prices,
                              tasks or (SENT_TASKS if sent else INBOUND_TASKS), self._services)
+        batch = ":".join(("out", *analysis.tasks) if sent else ("in",))
 
         async def lookup(body_hash: str) -> dict | None:
             found = await self._results.find_by_hash(mailbox_id, body_hash, analysis.key)
