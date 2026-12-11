@@ -173,3 +173,24 @@ def test_other_failures_are_not_asked_again():
     with pytest.raises(ModelError) as error:
         asyncio.run(client(handler).generate("s", "u", Answer))
     assert error.value.code == "model_unauthorized" and len(sent) == 1
+
+
+@pytest.mark.parametrize("handler, detail", [
+    (lambda r: httpx.Response(500, text="your email says hello"), "the model server answered HTTP 500"),
+    (lambda r: httpx.Response(401), "the model server answered HTTP 401: check the key on Settings"),
+    (lambda r: httpx.Response(404), "the model server answered HTTP 404: check the address and model on Settings"),
+    (raising(httpx.ReadTimeout("slow")), "no answer after 5 seconds"),
+    (raising(httpx.ConnectError("no")), "the model server could not be reached"),
+])
+def test_failures_say_what_happened(handler, detail):
+    with pytest.raises(ModelError) as error:
+        asyncio.run(client(handler).generate("s", "u", Answer))
+    assert error.value.detail == detail
+
+
+def test_a_reply_in_the_wrong_shape_names_the_fields_only():
+    handler = replying('{"label": "secret words"}', '{"label": "secret words"}')[0]
+    with pytest.raises(ModelError) as error:
+        asyncio.run(client(handler).generate("s", "u", Answer))
+    assert error.value.detail.startswith("the reply did not match the expected shape (")
+    assert "secret" not in error.value.detail

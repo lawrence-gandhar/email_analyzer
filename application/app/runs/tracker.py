@@ -61,7 +61,7 @@ class RunTracker:
 
     async def event(self, run_id: str, node: str, state: str, text: str = "", item: str = "",
                     total: int | None = None, progress: tuple[str, int, int] | None = None,
-                    batch: str = "") -> None:
+                    batch: str = "", failure: dict | None = None, key: str = "") -> None:
         node_state, caption = state, text
         counts = self._counts.get(run_id, {}).get(node)
         if counts is not None:
@@ -78,7 +78,7 @@ class RunTracker:
                 counts.done += state == "done"
                 counts.failed += state == "failed"
             node_state, caption = counts.state(), counts.caption()
-        await self._write(run_id, node, state, text, item, node_state, caption)
+        await self._write(run_id, node, state, text, item, node_state, caption, failure)
 
     async def finish(self, run_id: str, status: str, summary: str) -> None:
         for node, entry in list(self._graph.get(run_id, {}).items()):
@@ -104,10 +104,11 @@ class RunTracker:
             table.pop(run_id, None)
 
     async def _write(self, run_id: str, node: str, state: str, text: str, item: str = "",
-                     node_state: str = "", caption: str = "") -> None:
+                     node_state: str = "", caption: str = "", failure: dict | None = None) -> None:
         async with self._lock:
             seq = self._seq[run_id] = self._seq.get(run_id, 0) + 1
             if node_state and run_id in self._graph:
                 self._graph[run_id][node] = {"state": node_state, "caption": caption}
             await self._store.add(run_id, {"seq": seq, "ts": _now().isoformat(), "node": node, "item": item,
-                                           "state": state, "text": text, "node_state": node_state, "caption": caption})
+                                           "state": state, "text": text, "node_state": node_state, "caption": caption}
+                                          | ({"failure": failure} if failure else {}))

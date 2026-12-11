@@ -8,9 +8,11 @@ Reply = TypeVar("Reply", bound=BaseModel)
 
 
 class ModelError(Exception):
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, detail: str = "") -> None:
+        """`detail` says what happened in plain words. It is shown to people and logged, so it never holds email text
+        or a server's reply."""
         super().__init__(code)
-        self.code = code
+        self.code, self.detail = code, detail
 
 
 class LanguageModel(Protocol):

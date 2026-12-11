@@ -121,9 +121,11 @@ class _Log:
         self._tracker, self._run_id = tracker, run_id
 
     async def __call__(self, node: str, state: str, text: str = "", item: str = "", total: int | None = None,
-                       progress: tuple[str, int, int] | None = None, batch: str = "") -> None:
+                       progress: tuple[str, int, int] | None = None, batch: str = "",
+                       failure: dict | None = None, key: str = "") -> None:
         if self._tracker and self._run_id:
-            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress, batch))
+            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress, batch,
+                                                 failure, key))
 
     async def guard(self, call) -> None:
         try:
@@ -460,8 +462,12 @@ class PipelineService:
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
                        total: int = 0, reuse: bool = True, sent: bool = False,
                        tasks: tuple[str, ...] | None = None) -> list[dict]:
-        async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
-            await log(box, state, text, subject, total=total, progress=progress, batch=batch)
+        ids = {mail.message_id: new_id() for mail in emails}  # known early, so a failure can point at its result
+
+        async def trace(box: str, state: str, text: str, subject: str, progress=None, failure=None, key="") -> None:
+            if failure is not None:
+                failure = failure | {"result": ids.get(failure["key"], "")}
+            await log(box, state, text, subject, total=total, progress=progress, batch=batch, failure=failure, key=key)
 
         # Read once, so every email of the run is analyzed with the same versions.
         analysis = _Analysis(self._model, self._categories, await self._sources.prompts(mailbox_id), self._prices,
@@ -483,8 +489,8 @@ class PipelineService:
             finally:  # the progress holds whole bodies and nothing resumes it
                 if saver is not None:
                     await saver.adelete_thread(thread)
-        # Each result is given its id here, so what was found in it can point back to it.
-        return [record | {"provenance": analysis.provenance(record), "id": new_id(),
+        # Each result carries its id, so what was found in it can point back to it.
+        return [record | {"provenance": analysis.provenance(record), "id": ids[record["message_id"]],
                           "direction": "out" if sent else "in"} for record in final.get("results", [])]
 
     async def _begin(self, row, run_id: str, kind: str, target: str = "") -> "_Log":

@@ -219,7 +219,12 @@ async def _ask_each(llm: LanguageModel, system: str, state: dict, schema,
     total, done, replies = sum(part.paragraphs for part in parts), 0, []
     await report(0, total)
     for n, part in enumerate(parts, 1):
-        replies.append(await llm.generate(system, header + _part_text(state, part.text, n, len(parts)), schema))
+        try:
+            replies.append(await llm.generate(system, header + _part_text(state, part.text, n, len(parts)), schema))
+        except ModelError as error:
+            if len(parts) > 1 and error.detail:
+                raise ModelError(error.code, f"{error.detail} (part {n} of {len(parts)})") from None
+            raise
         done += part.paragraphs
         await report(done, total)
     return replies, [max(len(part.text), 1) for part in parts]
@@ -271,8 +276,12 @@ def make_classify_email(llm: LanguageModel, categories: list[str], instructions:
             return {"category": state["reused"]["category"]}
         replies, sizes = await _ask_each(llm, system, state, CategoryReply)
         names = [reply.category.strip().lower() for reply in replies]
-        if any(name not in allowed for name in names):
-            raise ModelError("model_bad_reply")
+        for number, name in enumerate(names, 1):
+            if name not in allowed:
+                where = f" (part {number} of {len(names)})" if len(names) > 1 else ""
+                said = " ".join(name.split())[:40]
+                raise ModelError("model_bad_reply", f'the model answered "{said}", which is not one of: '
+                                                    f'{", ".join(allowed)}{where}')
         weight: dict[str, float] = {}
         for name, reply, size in zip(names, replies, sizes, strict=True):
             weight[name] = weight.get(name, 0) + reply.confidence * size
