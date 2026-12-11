@@ -16,6 +16,9 @@ from app.analytics.service import UsageRow
 from app.contacts.page import contact_table
 from app.contacts.pipeline import Line, contacts, dependency
 from app.contacts.service import ContactService
+from app.clientbook import Book
+from app.clients.repository import ClientRepository
+from app.clients.service import ClientService
 from app.accounts.models import MANAGEMENT_ROLE, Staff
 from app.actions.repository import ActionRepository
 from app.companion.provider import LocalProvider
@@ -47,7 +50,7 @@ from app.mailboxes.service import LOCAL, MailboxService
 from app.narratives import facts as narrative_facts
 from app.narratives.cite import Fact
 from app.narratives.models import NarrativeUsage
-from app.mailrules import address_of, client_of, is_automated, our_domains
+from app.mailrules import address_of, is_automated, our_domains
 from app.notifications.models import Notification
 from app.notifications.repository import NotificationRepository
 from app.observations.models import Observation
@@ -72,11 +75,20 @@ def _sales(item: dict) -> dict[str, str]:
     return {name: item.get(name, "") for name in ("sale_type", "interest", "expected")}
 
 
+def client_books(sessions) -> Callable:
+    """One person's client addresses. Only reading: nothing here changes the list."""
+    return ClientService(ClientRepository(sessions), None, None).book
+
+
 class CompanionMailboxes:
     """The Local mailboxes and their rules, as the companion package sees them."""
 
     def __init__(self, sessions) -> None:
         self._mailboxes, self._filters = MailboxRepository(sessions), FilterRepository(sessions)
+        self._book = client_books(sessions)
+
+    async def book(self, owner: str) -> Book:
+        return await self._book(owner)
 
     async def all(self, owner: str) -> list:
         return [row for row in await self._mailboxes.all_owned(owner) if row.provider_kind == LOCAL]
@@ -138,11 +150,15 @@ class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
                  prompts: PromptRepository, ledger: LedgerService, mail: LedgerRepository, loops: LoopService,
                  observations: ObservationService, analyzed: Callable, own_domains: tuple[str, ...] = (),
-                 uploads: CompanionRepository | None = None) -> None:  # None: no Local mailboxes
+                 uploads: CompanionRepository | None = None,  # None: no Local mailboxes
+                 books: Callable | None = None) -> None:  # None: nobody has a client list
         self._mailboxes, self._service, self._filters, self._prompts = mailboxes, service, filters, prompts
         self._ledger, self._mail, self._loops, self._own_domains = ledger, mail, loops, own_domains
         self._observations, self._analyzed = observations, analyzed
-        self._uploads = uploads
+        self._uploads, self._books = uploads, books
+
+    async def book(self, row) -> Book:
+        return await self._books(row.owner_username) if self._books else Book()
 
     async def uploaded(self, row):
         return LocalProvider(self._uploads, row.uuid, asyncio.get_running_loop())
@@ -153,7 +169,8 @@ class PipelineSources:
         Mail we sent in any other conversation is never given to the model."""
         if not row.track_loops:
             return []
-        synced = await self._ledger.sync(row, provider, our_domains(row.username, self._own_domains))
+        synced = await self._ledger.sync(row, provider, our_domains(row.username, self._own_domains),
+                                         book=await self.book(row))
         await self._mailboxes.change(Mailbox, row.uuid, ledger_state=synced.state)
         if not synced.new_sent:
             return []
@@ -186,7 +203,7 @@ class PipelineSources:
             return []
         known = await self._mail.messages(row.uuid, [record["message_id"] for record in records])
         ours = our_domains(row.username, self._own_domains)
-        placed = []
+        placed, book = [], await self.book(row)
         for record in records:
             mail = known.get(record["message_id"])
             if mail:
@@ -195,7 +212,7 @@ class PipelineSources:
                 sender = address_of(record.get("sender", ""))
                 if not sender or is_automated(sender, False) or sender.rsplit("@", 1)[-1] in ours:
                     continue
-                client, thread = client_of(sender), record["message_id"]
+                client, thread = book.client_of(sender), record["message_id"]
                 moment = record.get("date") or datetime.now(UTC)
                 if isinstance(moment, str):
                     moment = datetime.fromisoformat(moment)

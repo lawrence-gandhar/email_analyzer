@@ -36,7 +36,8 @@ from app.settings.service import SettingsService
 from app.companion.repository import CompanionRepository
 from app.mailboxes.models import Mailbox
 from app import schedule
-from app.wiring import (PipelineSources, action_refresher, analyzed_threads, briefing_builder, local_follow_up, notifier,
+from app.wiring import (PipelineSources, action_refresher, analyzed_threads, briefing_builder, client_books,
+                        local_follow_up, notifier,
                         pipeline_categories, run_tracker, settings_defaults)
 
 settings = load_settings()
@@ -76,7 +77,8 @@ async def _service() -> AsyncIterator[PipelineService]:
                                   LoopService(LoopRepository(resources.sessions)),
                                   ObservationService(ObservationRepository(resources.sessions)),
                                   analyzed_threads(resources.sessions), live.own_domains,
-                                  uploads=CompanionRepository(resources.sessions))
+                                  uploads=CompanionRepository(resources.sessions),
+                                  books=client_books(resources.sessions))
         database_url = settings.database_url.get_secret_value()
         yield PipelineService(
             sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(lambda: _gateway(live)),
