@@ -1,0 +1,13 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% block content %}
+{% call page_header("Ignore list", "Senders that are never read, in any of your mailboxes, Inbox or Sent.") %}{% endcall %}
+{% call page_stack() %}
+  <div class="alert alert-info mb-0">A client you added on the Clients page is still read. A sent email is ignored only when everyone it went to is on this list. Removing a rule does not bring deleted mail back.</div>
+  {% call card("Add to the list") %}{% include "ignore_form.html" %}{% endcall %}
+  {% call card("Ignored") %}{{ table(rules) }}{% endcall %}
+{% endcall %}
+{% endblock %}

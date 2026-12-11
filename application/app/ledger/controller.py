@@ -1,8 +1,9 @@
 """The Staff page about clients: silence and reply times, from the person's own mailboxes only."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from litestar import Controller, Request, get
 from litestar.params import Parameter
@@ -10,7 +11,7 @@ from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import paged
 from service_kit.web import app_page, when
-from ui_kit import Badge, Badges, Column, Stacked, Table
+from ui_kit import Action, Actions, Badge, Badges, Column, Stacked, Table
 
 from app.ledger.service import HISTORY
 from app.ledger.silence import Client, clients
@@ -49,6 +50,16 @@ def health(client: Client, standing) -> Badge:
     return Badge(f"{standing.health.score} · {band}", BAND_TONES[band], href=href)
 
 
+# A name that is still the sender's own domain or address; a client Staff named is not offered.
+A_SENDER = re.compile(r"[^\s/]+\.[a-z]{2,}")
+
+
+def ignore(name: str):
+    if not A_SENDER.fullmatch(name):
+        return ""
+    return Actions([Action("Ignore", "la-ban", href=f"/ignored?{urlencode({'entry': name})}")])
+
+
 def client_table(found: list[Client], standings: dict) -> Table:
     rows = []
     for client in found:
@@ -58,10 +69,10 @@ def client_table(found: list[Client], standings: dict) -> Table:
                      "heard": Stacked(quiet, gap or when(client.last_heard)),
                      "ours": times(client.our_reply, client.our_reply_before),
                      "theirs": times(client.their_reply, client.their_reply_before),
-                     "health": health(client, standings.get(client.name))})
+                     "health": health(client, standings.get(client.name)), "actions": ignore(client.name)})
     return Table("clients", [Column("client", "Client"), Column("flags", "Signals"), Column("heard", "Last heard from"),
                              Column("ours", "Our reply time"), Column("theirs", "Their reply time"),
-                             Column("health", "Health")], rows,
+                             Column("health", "Health"), Column("actions", "")], rows,
                  "No mail recorded yet. It appears after a mailbox that tracks clients has run.")
 
 

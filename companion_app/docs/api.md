@@ -12,7 +12,7 @@ Errors are `{"code": "...", "message": "...", "request_id": "..."}`, as elsewher
 | `POST /refresh` | `refresh_token` | the same three, with a new refresh token |
 | `POST /logout` | | 204 |
 | `GET /mailboxes` | | `[{id, name, address}]`, Local mailboxes of this person |
-| `GET /mailboxes/{id}/config` | | `rules: [{field, match, value}]`, `rules_version`, `accepting`, `history_days` (365), `batch_limit` (10) |
+| `GET /mailboxes/{id}/config` | | `rules: [{field, match, value}]`, `ignored: [{kind, value}]` (kind: address, domain, pattern; the server drops this mail), `rules_version`, `accepting`, `history_days` (365), `batch_limit` (10) |
 | `POST /mailboxes/{id}/messages` | `messages` (1 to 10) | `accepted`, `matched`, `duplicates` |
 | `POST /mailboxes/{id}/sync/finish` | `sent`, `matched`, `failed`, `duration_ms` | 204 |
 | `POST /logs` | `entries` (1 to 100): `level`, `event`, `detail`, `at` | 204 |

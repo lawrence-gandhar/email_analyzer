@@ -48,6 +48,11 @@ searched in the From address, ignoring case (`no-?reply`). Ignored mail is not a
 the mailbox rules say. A client added by hand is still read, and a sent email is ignored only when everyone it went to
 is. (Migration 0035.)
 
+Add them on **Ignore list**, or press **Ignore** on a row of the **Clients** page. When stored mail already matches, a
+warning shows how many emails and which senders will go; confirming deletes them and what was analyzed from them
+(costs stay counted, mail servers are not touched). Removing a rule does not restore anything, though a Local mailbox
+sends its last 12 months again. The companion app shows the list on its **Rules** tab.
+
 ## Local mailboxes
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
