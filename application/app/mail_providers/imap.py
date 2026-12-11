@@ -3,13 +3,14 @@
 import hashlib
 import logging
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from imap_tools import A, H, MailBox, MailBoxStartTls, MailBoxUnencrypted, MailboxLoginError
 
 from app.mail_providers.base import Connection, Folder, ProviderError, RawEmail, thread_headers
 
 TIMEOUT_SECONDS = 10
+SENT_HISTORY = timedelta(days=365)  # how far back a Sent folder is looked at
 INBOX = "INBOX"
 SENT_FLAG = "\\sent"
 SENT_NAMES = ("sent", "sent items", "sent mail", "sent messages", "inbox.sent", "inbox/sent", "[gmail]/sent mail")
@@ -79,6 +80,17 @@ class ImapProvider:
         # "n:*" always includes the newest message even when its UID is below n.
         wanted = [m for m in found if since_uid is None or int(m.uid) > since_uid]
         return [_raw(m) for m in sorted(wanted, key=lambda m: int(m.uid))[:limit]]
+
+    def fetch_sent(self, since_uid: int | None, limit: int) -> list[RawEmail]:
+        listing = self.list_uids("sent", (datetime.now(UTC) - SENT_HISTORY).date())
+        if not listing or not listing[1]:
+            return []
+        uids = listing[1]
+        if since_uid is None or since_uid > uids[-1]:  # a first run, or the folder was renumbered
+            wanted = uids[-limit:]
+        else:
+            wanted = [uid for uid in uids if uid > since_uid][:limit]
+        return sorted(self.fetch_uids("sent", wanted, True), key=lambda mail: mail.uid)
 
     def find(self, message_id: str) -> RawEmail | None:
         if message_id.startswith("hash:"):

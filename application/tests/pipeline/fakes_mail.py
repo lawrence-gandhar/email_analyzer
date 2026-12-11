@@ -18,7 +18,7 @@ class FakeSources:
     """The few things the run service needs from mailboxes and filters, kept in memory."""
 
     def __init__(self, rules=None, **mailbox) -> None:
-        self.mailbox = SimpleNamespace(uuid="m1", owner_username="alice", name="Support", host="imap.example.com", port=993, username="support@example.com", provider_kind="imap", last_uid=None,
+        self.mailbox = SimpleNamespace(uuid="m1", owner_username="alice", name="Support", host="imap.example.com", port=993, username="support@example.com", provider_kind="imap", last_uid=None, last_sent_uid=None,
                                        last_status="", last_run_at=None, is_active=True, interval_minutes=15,
                                        **mailbox)
         self.rule_rows = [SimpleNamespace(field="subject", match="contains", value="refund", is_enabled=True)] \
@@ -55,15 +55,16 @@ class FakeSources:
     async def prompts(self, mailbox_id):
         return self.prompt_set
 
-    def matches(self, email, rules) -> bool:
-        return matches(email, rules)
+    def matches(self, email, rules, sent: bool = False) -> bool:
+        return matches(email, rules, sent)
 
 
 class FetchingProvider:
     """A provider factory over a fixed inbox; remembers what it was asked."""
 
-    def __init__(self, inbox: list[RawEmail]) -> None:
+    def __init__(self, inbox: list[RawEmail], sent: list[RawEmail] = ()) -> None:
         self.inbox, self.asked, self.error = inbox, [], None
+        self.sent, self.sent_error = list(sent), None
 
     def __call__(self, kind, connection):
         outer = self
@@ -74,6 +75,11 @@ class FetchingProvider:
                 if outer.error:
                     raise ProviderError(outer.error)
                 return [m for m in outer.inbox if since_uid is None or m.uid > since_uid][:limit]
+
+            def fetch_sent(self, since_uid, limit):
+                if outer.sent_error:
+                    raise ProviderError(outer.sent_error)
+                return [m for m in outer.sent if since_uid is None or m.uid > since_uid][:limit]
 
             def find(self, message_id):
                 return next((m for m in outer.inbox if m.message_id == message_id), None)

@@ -31,6 +31,10 @@ class LocalProvider:
         rows = self._ask(self._repository.matched_after(self._mailbox_id, since_uid or 0, limit))
         return [as_email(row) for row in rows]
 
+    def fetch_sent(self, since_uid: int | None, limit: int) -> list[RawEmail]:
+        rows = self._ask(self._repository.matched_after(self._mailbox_id, since_uid or 0, limit, "sent"))
+        return [as_email(row) for row in rows]
+
     def find(self, message_id: str) -> RawEmail | None:
         row = self._ask(self._repository.with_text(self._mailbox_id, message_id))
         return as_email(row) if row else None

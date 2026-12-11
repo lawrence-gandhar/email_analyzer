@@ -17,7 +17,7 @@ from app.mailrules import carries_quote
 HISTORY_DAYS = 365  # how far back the app's first sync goes: the ledger's history
 Notify = Callable[[str, str, str, str], Awaitable[None]]  # (username, title, text, tone)
 # Raise this when the way rules are matched changes, so apps send their mail again.
-MATCHING = "1"
+MATCHING = "2"
 
 
 class Mailboxes(Protocol):
@@ -26,7 +26,7 @@ class Mailboxes(Protocol):
     async def all(self, owner: str) -> list[Any]: ...
     async def get(self, owner: str, mailbox_id: str) -> Any | None: ...
     async def rules(self, mailbox_id: str) -> list[Any]: ...
-    def matches(self, email: RawEmail, rules: list[Any]) -> bool: ...
+    def matches(self, email: RawEmail, rules: list[Any], sent: bool = False) -> bool: ...
 
 
 def rules_version(rules: list[Any]) -> str:
@@ -96,12 +96,14 @@ class Intake:
         analyze = False
         for mail in messages:  # in order: a reply may follow its question in the same batch
             row = _row(mailbox.uuid, mail)
-            row.matched = self._mailboxes.matches(as_email(row), rules)
+            row.matched = self._mailboxes.matches(as_email(row), rules, row.folder == "sent")
             keep = row.matched or (mailbox.track_loops and await self._answers_analyzed(row))
             if not keep:
                 _forget_words(row)
             known = await self._repository.message(mailbox.uuid, row.folder, row.message_id)
-            if known is not None and (known.matched or known.body_text or known.body_html or not keep):
+            newly_matched = row.matched and known is not None and not known.matched
+            if known is not None and not newly_matched and (known.matched or known.body_text or known.body_html
+                                                            or not keep):
                 duplicates += 1
                 continue
             accepted += 1

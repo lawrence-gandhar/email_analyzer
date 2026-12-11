@@ -86,3 +86,27 @@ def test_pop3_reads_inbox_headers_only_and_has_no_sent_folder():
     [found] = pop.fetch_uids("inbox", [1], full=False)
     assert found.to == ("me@example.com",) and found.date == datetime.fromisoformat("2026-01-05T10:00:00+00:00")
     assert ("retr", 1) not in box.calls
+
+
+def sent_box(*uids):
+    return box_with([FakeEmail(uid, message_id=f"<{uid}@x>") for uid in uids])
+
+
+def test_the_first_sent_fetch_takes_the_newest_in_order():
+    assert [m.uid for m in provider(sent_box(1, 2, 3, 4, 5)).fetch_sent(None, 3)] == [3, 4, 5]
+
+
+def test_later_sent_fetches_resume_after_the_bookmark_oldest_first():
+    found = provider(sent_box(1, 2, 3, 4, 5)).fetch_sent(2, 2)
+    assert [(m.uid, m.text) for m in found] == [(3, "plain body"), (4, "plain body")]
+    assert provider(sent_box(1, 2)).fetch_sent(2, 10) == []
+
+
+def test_a_renumbered_sent_folder_is_read_as_new():
+    assert [m.uid for m in provider(sent_box(1, 2, 3)).fetch_sent(90, 2)] == [2, 3]
+
+
+def test_no_sent_folder_or_pop3_gives_no_sent_mail():
+    box = box_with([FakeEmail(1)], folders=(("INBOX", ()),))
+    assert provider(box).fetch_sent(None, 10) == []
+    assert Pop3Provider(CONN, connect=lambda conn: FakePop([])).fetch_sent(None, 10) == []

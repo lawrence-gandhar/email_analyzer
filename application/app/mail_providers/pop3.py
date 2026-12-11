@@ -122,6 +122,9 @@ class Pop3Provider:
         finally:
             self._close(box)
 
+    def fetch_sent(self, since_uid: int | None, limit: int) -> list[RawEmail]:
+        return []  # POP3 has no Sent folder
+
     def list_uids(self, folder: Folder, since: date) -> tuple[str, list[int]] | None:
         """POP3 has one folder and cannot search, so every message number is listed; dates are checked later."""
         if folder != "inbox":

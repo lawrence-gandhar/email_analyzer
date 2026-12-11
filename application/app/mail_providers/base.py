@@ -66,6 +66,9 @@ class MailProvider(Protocol):
 
         With no `since_uid` (a first run) the newest `limit` emails, still oldest first."""
 
+    def fetch_sent(self, since_uid: int | None, limit: int) -> list[RawEmail]:
+        """Sent mail as `fetch` gives received mail; empty when there is no Sent folder."""
+
     def find(self, message_id: str) -> RawEmail | None:
         """The email with this Message-ID, or None when it is no longer in the mailbox."""
 

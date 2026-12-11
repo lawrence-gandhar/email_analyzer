@@ -47,6 +47,9 @@ writes a Thunderbird profile; run the app with `HOME=<folder>`.
 
 ### What the server does
 
+Sent mail is matched against the rules too: a **From** rule is checked against who it was sent to (To and Cc), as
+the sender is always you.
+
 It signs in with a Staff account (the API is in
 [companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling
 the account or changing its role ends it at once. Mail arrives at most 10 at a time. The

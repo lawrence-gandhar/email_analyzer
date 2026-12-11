@@ -37,9 +37,10 @@ class CompanionRepository(Repository):
         async with self._sessions() as session:
             return await session.scalar(query) is not None
 
-    async def matched_after(self, mailbox_id: str, number: int, limit: int) -> list[CompanionMessage]:
+    async def matched_after(self, mailbox_id: str, number: int, limit: int,
+                            folder: str = "inbox") -> list[CompanionMessage]:
         query = select(CompanionMessage).where(
-            CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.folder == "inbox",
+            CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.folder == folder,
             CompanionMessage.matched.is_(True), CompanionMessage.id > number
         ).order_by(CompanionMessage.id).limit(limit)
         async with self._sessions() as session:

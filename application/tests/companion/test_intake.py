@@ -132,7 +132,7 @@ def test_a_new_rule_changes_the_version_and_the_resent_email_is_taken_again(app)
 
 def test_a_reply_in_a_conversation_that_is_analyzed_keeps_its_text(app):
     app.send(mail(1))
-    reply = mail(2, folder="sent", sender="me@company.com", to=["ann@client.com"], subject="Re: Quote please",
+    reply = mail(2, folder="sent", sender="me@company.com", to=["zed@elsewhere.com"], subject="Re: Quote please",
                  text="I'll send it by Friday.", in_reply_to="<1@client.com>")
     assert app.send(reply).json() == {"accepted": 1, "matched": 0, "duplicates": 0}
     assert app.rows()[1]["body_text"] == "I'll send it by Friday." and len(app.queue.sent) == 2
@@ -174,3 +174,29 @@ def test_a_disabled_mailbox_takes_nothing(app):
 def test_a_body_over_a_million_characters_is_cut(app):
     app.send(mail(text="x" * 1_200_000))
     assert len(app.rows()[0]["body_text"]) == 1_000_000
+
+
+OURS = {"folder": "sent", "sender": "me@company.com", "to": ["ann@client.com"], "subject": "Our offer"}
+
+
+def test_sent_mail_to_a_ruled_address_is_matched_and_keeps_its_text(app):
+    assert app.send(mail(**OURS)).json() == {"accepted": 1, "matched": 1, "duplicates": 0}
+    row, = app.rows()
+    assert (row["matched"], row["subject"], row["body_text"]) == (1, "Our offer", "Please send the quote.")
+
+
+def test_a_reply_stored_unmatched_becomes_matched_when_sent_again(app):
+    """A reply kept for its promises, then matched by a new rule: it must be taken for full analysis."""
+    reply = mail(2, folder="sent", sender="me@company.com", to=["zed@elsewhere.com"], subject="Re: Quote please",
+                 in_reply_to="<1@client.com>")
+    app.send(mail(), reply)
+    assert [r["matched"] for r in app.rows()] == [1, 0]
+    app.another_rule("subject", "contains", "quote")
+    assert app.send(reply).json()["matched"] == 1
+    assert [r["matched"] for r in app.rows()] == [1, 1]
+
+
+def test_the_matching_change_makes_apps_send_again():
+    from app.companion.intake import MATCHING
+
+    assert MATCHING == "2"
