@@ -24,6 +24,15 @@ class Check:
 
 
 @dataclass(frozen=True)
+class Status:
+    """Where something stands, as a coloured icon."""
+
+    state: str  # waiting, running, stuck, done or failed
+    label: str  # read aloud and shown on hover
+    kind: str = "status"
+
+
+@dataclass(frozen=True)
 class Table:
     id: str
     columns: Sequence[Column]

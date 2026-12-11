@@ -3,8 +3,9 @@
   {% if count %}<button type="button" class="btn btn-sm btn-link p-0" hx-post="{{ url }}/read" hx-target="#bell-list" hx-swap="innerHTML">Mark all read</button>{% endif %}
 </div>
 {% for row, at in items %}
-<div class="ui-bell__item{% if not row.is_read %} ui-bell__item--unread{% endif %}">
-  <span class="ui-bell__title{% if row.tone == 'danger' %} ui-bell__title--danger{% endif %}">{{ row.title }}</span>
+<div class="ui-bell__item{% if row.link %} position-relative{% endif %}{% if not row.is_read %} ui-bell__item--unread{% endif %}">
+  {% if row.link %}<a class="ui-bell__title stretched-link{% if row.tone == 'danger' %} ui-bell__title--danger{% endif %}" href="{{ row.link }}">{{ row.title }}</a>
+  {% else %}<span class="ui-bell__title{% if row.tone == 'danger' %} ui-bell__title--danger{% endif %}">{{ row.title }}</span>{% endif %}
   <span class="ui-bell__text">{{ row.body }}</span>
   <span class="ui-bell__time">{{ at }}</span>
 </div>

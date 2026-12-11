@@ -1,5 +1,6 @@
 {% macro pipeline_graph(graph) %}
 <div class="ui-run" id="{{ graph.id }}" data-stream="{{ graph.stream_url }}">
+  <div class="ui-run__alert" role="alert" hidden></div>
   <div class="ui-run__graph"><svg class="ui-run__svg" width="{{ graph.width }}" height="{{ graph.height }}" viewBox="0 0 {{ graph.width }} {{ graph.height }}" role="img" aria-label="Pipeline steps">
     <defs><marker id="{{ graph.id }}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ui-run__arrow-head"/></marker></defs>
     {% for key, path in graph.paths() %}<path class="ui-run__edge" d="{{ path }}" marker-end="url(#{{ graph.id }}-arrow)"/>{% endfor %}
@@ -12,6 +13,7 @@
     </g>
     {% endfor %}
   </svg></div>
+  <div class="ui-run__details" hidden></div>
   <div class="ui-run__head"><strong>Activity</strong><span><span class="ui-run__total"></span> <span class="ui-run__status">Connecting…</span></span></div>
   <ol class="ui-run__log" aria-live="polite"></ol>
 </div>

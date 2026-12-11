@@ -41,14 +41,17 @@ class Clearing:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], runs: RunStore, audit: AuditService) -> None:
         self._sessions, self._runs, self._audit = sessions, runs, audit
 
-    async def clear(self, actor: str, mailbox_ids: list[str], emails: set[tuple[str, str]] | None = None) -> int:
+    async def clear(self, actor: str, mailbox_ids: list[str], emails: set[tuple[str, str]] | None = None,
+                    rewind: bool = True) -> int:
         """These `(mailbox_id, message_id)` emails, or everything in the mailboxes. The caller has checked that the
-        mailboxes are this person's and that none is running. Gives back how many emails went."""
+        mailboxes are this person's and that none is running. Gives back how many emails went.
+
+        Without `rewind` the bookmarks stay, for mail that is not to be read again."""
         cleared: dict[str, set[str]] = {}
         async with self._sessions.begin() as session:
             for mailbox_id in mailbox_ids:
                 wanted = None if emails is None else {message for box, message in emails if box == mailbox_id}
-                cleared[mailbox_id] = await self._database(session, mailbox_id, wanted)
+                cleared[mailbox_id] = await self._database(session, mailbox_id, wanted, rewind)
             await self._contacts(session)
             if emails is None:  # what a removed client is holding of these mailboxes goes too
                 await session.execute(delete(ClientTrash).where(ClientTrash.mailbox_id.in_(mailbox_ids)))
@@ -61,7 +64,8 @@ class Clearing:
         await self._audit.record(actor, "results.cleared", "results", "success", {"emails": total})
         return total
 
-    async def _database(self, session: AsyncSession, mailbox_id: str, wanted: set[str] | None) -> set[str]:
+    async def _database(self, session: AsyncSession, mailbox_id: str, wanted: set[str] | None,
+                        rewind: bool = True) -> set[str]:
         stored = list(await session.scalars(select(PipelineResult).where(PipelineResult.mailbox_id == mailbox_id)))
         if wanted is None:
             ids = {row.message_id for row in stored}
@@ -84,7 +88,8 @@ class Clearing:
         await self._saved_runs(session, mailbox_id, rows, [r for r in stored if r.message_id not in ids],
                                None if wanted is None else ids)
         await self._checkpoints(session, mailbox_id)
-        await self._rewind(session, mailbox_id, rows, wanted is None)
+        if rewind:
+            await self._rewind(session, mailbox_id, rows, wanted is None)
         return ids
 
     @staticmethod

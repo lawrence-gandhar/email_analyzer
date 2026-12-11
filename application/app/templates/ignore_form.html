@@ -1,0 +1,17 @@
+{% from "form_field/form_field.html" import form_field %}
+<form id="ignore-form" class="p-3" hx-post="{{ action }}" hx-target="#ignore-form" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+  {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% if found %}
+  <div class="alert alert-warning" role="alert">
+    <p class="mb-1"><strong>This will permanently delete {{ found.emails | length }} stored email{{ "" if found.emails | length == 1 else "s" }}</strong> and what was analyzed from {{ "it" if found.emails | length == 1 else "them" }}{% if found.clients %}, and take {{ found.clients | length }} sender{{ "" if found.clients | length == 1 else "s" }} off your Clients list{% endif %}. Your mail server is not touched.</p>
+    {% if found.addresses %}<p class="mb-1">Matched, for example: {{ found.addresses[:10] | join(", ") }}</p>{% endif %}
+    {% if found.still_read %}<p class="mb-0">Clients you added are still read: {{ found.still_read | join(", ") }}.</p>{% endif %}
+  </div>
+  <input type="hidden" name="confirmed" value="{{ confirmed }}">
+  <a class="btn btn-light" href="/ignored">Cancel</a>
+  <button class="btn btn-danger" type="submit">Add and delete</button>
+  {% else %}
+  <button class="btn btn-primary" type="submit">Add to the list</button>
+  {% endif %}
+</form>

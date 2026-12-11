@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use companion_core::api::{Mailbox, Rule};
+use companion_core::api::{Config, Mailbox};
 use companion_core::applog::LogEntry;
 use companion_core::thunderbird::Account;
 use companion_core::update::{local_url, Method};
@@ -38,7 +38,7 @@ fn mailboxes(app: App) -> Result<Vec<Mailbox>, String> {
 }
 
 #[tauri::command(async)]
-fn rules(app: App) -> Result<Vec<Rule>, String> {
+fn rules(app: App) -> Result<Config, String> {
     app.rules()
 }
 

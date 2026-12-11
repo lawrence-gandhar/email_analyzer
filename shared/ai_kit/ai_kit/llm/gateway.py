@@ -4,7 +4,7 @@ import httpx
 from pydantic import ValidationError
 
 from ai_kit.llm.base import ModelError, Reply
-from ai_kit.llm.replies import correction, parse
+from ai_kit.llm.replies import correction, parse, problems
 from ai_kit.llm.usage import record
 from ai_kit.settings import AISettings
 
@@ -12,6 +12,8 @@ logger = logging.getLogger(__name__)
 _FAILURES = {401: "model_unauthorized", 403: "model_unauthorized", 404: "model_missing",
              429: "model_rate_limited", 502: "model_unavailable", 503: "model_unavailable",
              504: "model_unavailable"}
+_ADVICE = {"model_unauthorized": ": check the key on Settings",
+           "model_missing": ": check the address and model on Settings"}
 
 
 def _require_everything(node):
@@ -36,24 +38,25 @@ class GatewayClient:
 
     async def _call(self, body: dict, timeout: int | None = None) -> dict:
         if not self._url or not self._key:
-            raise ModelError("model_not_configured")
+            raise ModelError("model_not_configured", "the gateway address or key is missing on Settings")
         try:
             async with httpx.AsyncClient(transport=self._transport,
                                          headers={"Authorization": f"Bearer {self._key}"},
                                          timeout=httpx.Timeout(timeout or self._timeout, connect=10)) as client:
                 response = await client.post(self._url, json=body)
         except httpx.TimeoutException:
-            raise ModelError("model_timeout") from None
+            raise ModelError("model_timeout", f"no answer after {timeout or self._timeout} seconds") from None
         except (httpx.HTTPError, httpx.InvalidURL):
-            raise ModelError("model_unreachable") from None
+            raise ModelError("model_unreachable", "the model server could not be reached") from None
         if response.status_code >= 400:
             # The status only: replies can repeat the prompt, which holds email text.
             logger.warning("Model server error", extra={"context": {"status": response.status_code}})
-            raise ModelError(_FAILURES.get(response.status_code, "model_error"))
+            code = _FAILURES.get(response.status_code, "model_error")
+            raise ModelError(code, f"the model server answered HTTP {response.status_code}{_ADVICE.get(code, '')}")
         try:
             return response.json()
         except ValueError:
-            raise ModelError("model_bad_reply") from None
+            raise ModelError("model_bad_reply", "the model server's answer was not JSON") from None
 
     async def generate(self, system: str, user: str, schema: type[Reply]) -> Reply:
         """Ask for `schema`. A reply that cannot be used is asked for once more, told what was wrong and given
@@ -81,7 +84,8 @@ class GatewayClient:
                 return parse(schema, content)
             except ValidationError as error:
                 if attempt == 2:
-                    raise ModelError("model_bad_reply") from None
+                    raise ModelError("model_bad_reply",
+                                     f"the reply did not match the expected shape ({problems(error)})") from None
                 messages = [*messages, {"role": "user", "content": correction(error, strict)}]
         raise ModelError("model_bad_reply")  # unreachable: the loop returns or raises
 

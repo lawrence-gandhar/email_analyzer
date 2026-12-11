@@ -31,9 +31,12 @@ from app.team.controller import TeamController, TeamInsightController
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
 from app.clients.controller import ClientListController, panel as client_panel
+from app.clients.ignore import IgnoreService
+from app.clients.ignore_controller import IgnoreController
 from app.clients.repository import ClientRepository
 from app.clients.service import ClientService
 from app.rekey import Rekey
+from app.ignoring import Ignoring
 from app.retention import Retention
 from app.offboarding import Offboarding
 from app.companion.controller import CompanionController
@@ -149,10 +152,13 @@ def create_app(
 
     releases = Releases(settings.app_downloads_dir)
     clients = ClientService(ClientRepository(resources.sessions), resources.audit, Rekey(resources.sessions))
+    ignored = IgnoreService(ClientRepository(resources.sessions), resources.audit)
     state = {
         "client_service": clients,
         "client_panel": client_panel,
         "retention": Retention(resources.sessions, runs, resources.audit),
+        "ignore_service": ignored,
+        "ignoring": Ignoring(resources.sessions, ignored, clearing, resources.audit),
         "companion_mailboxes": companion_mailboxes,
         "releases": releases,
         # The mailbox pages never import the companion package: they are handed the installers to show.
@@ -212,7 +218,7 @@ def create_app(
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, StaffController, MailboxController, FilterController, ResultsController, NotificationController, RunController, SettingsController,
-                  SystemPromptController, PromptController, UsageController, LoopController, ClientController, ClientListController,
+                  SystemPromptController, PromptController, UsageController, LoopController, ClientController, ClientListController, IgnoreController,
                   ObservationController,
                   EvidenceController, ClientPageController, ClientInsightController, DeliveryController,
                   DeliveryInsightController, OpportunityController, OpportunityInsightController,

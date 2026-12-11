@@ -25,3 +25,15 @@
 .ui-run__log .is-failed .ui-run__text { color: var(--ui-danger); }
 .ui-run__log .is-done .ui-run__text { color: var(--ui-success); }
 .ui-run__item { opacity: 0.7; }
+.ui-run__alert { display: grid; gap: 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--ui-danger); border-radius: 0.5rem; background: var(--ui-danger-soft); }
+.ui-run__alert[hidden], .ui-run__details[hidden] { display: none; }
+.ui-run__alert-line { border: 0; background: none; padding: 0; text-align: left; color: var(--ui-danger); font-size: 0.85rem; cursor: pointer; }
+.ui-run__node[data-failures] { cursor: pointer; }
+.ui-run__node[data-failures]:focus-visible rect { stroke-width: 3; }
+.ui-run__details { border: 1px solid var(--ui-danger); border-radius: 0.5rem; padding: 0.5rem 0.75rem; max-height: 14rem; overflow-y: auto; font-size: 0.85rem; }
+.ui-run__details ul { list-style: none; margin: 0; padding: 0; }
+.ui-run__details li { display: grid; gap: 0.1rem; padding: 0.4rem 0; border-bottom: 1px solid var(--ui-border); }
+.ui-run__details li:last-child { border-bottom: 0; }
+.ui-run__meta { color: var(--ui-muted); font-size: 0.8rem; }
+.ui-run__cause { color: var(--ui-danger); }
+.ui-run__log li.is-picked { background: var(--ui-danger-soft); }

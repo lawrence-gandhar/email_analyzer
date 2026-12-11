@@ -1,5 +1,7 @@
 """The Staff pages for results and for running a mailbox now. Another Staff member's data is a 404."""
 
+import re
+from datetime import UTC, datetime
 from typing import Annotated
 
 from litestar import Controller, Request, Response, get, post
@@ -9,10 +11,11 @@ from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import link, paged
 from service_kit.web import app_page, page, redirect, refused, when
-from ui_kit import Action, Actions, Badge, Check, Column, Stacked, Table, ViewTab
+from ui_kit import Action, Actions, Badge, Check, Column, Stacked, Status, Table, ViewTab
 
 from app.auth import current_actor
 from app.evidence import highlights, quotes
+from app.failures import explain
 from app.pipeline.jobs import KIND_TRACK
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
@@ -21,7 +24,7 @@ from app.pipeline.findings import attention, observed, signal_quotes
 from app.money import money, tokens
 from app.promptspec import OBSERVATIONS
 from app.pipeline.service import BACKFILL_DAYS, backfill_since
-from app.runstate import KIND_BACKFILL, KIND_EMAIL, KIND_MAILBOX, in_progress
+from app.runstate import KIND_BACKFILL, KIND_EMAIL, KIND_MAILBOX, in_progress, live_state
 from app.runview import run_view, subtitle_for
 from app.scope import own_mailboxes
 from app.sentiment import TONES
@@ -86,12 +89,58 @@ def result_actions(row: PipelineResult, busy: bool = False) -> list[Action]:
     return [*actions, delete_action(row, busy)]
 
 
-def result_table(rows: list[PipelineResult], names: dict[str, str], busy: bool = False) -> Table:
-    out = [{"select": Check("ids", row.uuid, f"Select {row.subject or '(no subject)'}", disabled=busy), "subject": Stacked(row.subject or "(no subject)", f"Sent · {row.sender}" if row.direction == "out" else row.sender), "mailbox": names.get(row.mailbox_id, ""),
+# What each status icon says when pointed at.
+SAID = {"waiting": "Waiting its turn", "running": "Being analyzed", "stuck": "Stuck: no progress for 5 minutes",
+        "done": "Analyzed", "failed": "Failed"}
+
+
+def status_of(state: str, reason: str = "") -> Status:
+    return Status(state, f"{SAID[state]}: {reason}" if reason else SAID[state])
+
+
+def saved_status(row: PipelineResult) -> Status:
+    return status_of("failed", explain(row.failure_code)) if row.status == "failed" else status_of("done")
+
+
+async def live_emails(request: Request, mailbox_ids: set[str]) -> dict[tuple[str, str], dict]:
+    """The emails of runs in progress, by (mailbox, message id), each from the run that touched it last."""
+    now, found = datetime.now(UTC), {}
+    for run_id, meta, items in await request.app.state.run_store.live((await current_actor(request)).name):
+        if meta.get("mailbox_id") not in mailbox_ids:
+            continue
+        for message_id, item in items.items():
+            key = (meta["mailbox_id"], message_id)
+            if key not in found or item["at"] > found[key]["at"]:
+                found[key] = item | {"run_id": run_id,
+                                     "now": live_state(item, meta.get("at") or meta["started_at"], now)}
+    return found
+
+
+def newer(item: dict | None, row: PipelineResult) -> bool:
+    """Whether a run has been at this email since its result was saved."""
+    saved = row.created_at if row.created_at.tzinfo else row.created_at.replace(tzinfo=UTC)
+    return item is not None and datetime.fromisoformat(item["at"]) > saved
+
+
+def live_row(mailbox_id: str, item: dict, name: str) -> dict:
+    """An email with no saved result yet: nothing to open or delete, only its run to follow."""
+    sender = f"Sent · {item['sender']}" if item["direction"] == "out" else item["sender"]
+    return {"select": Check("ids", "", f"Select {item['subject']}", disabled=True),
+            "status": status_of(item["now"], item.get("reason", "")), "subject": Stacked(item["subject"], sender),
+            "mailbox": name, "sentiment": "—", "category": "—", "received": "—",
+            "detail": Actions([Action("View pipeline run", "la-eye", get=f"/runs/{item['run_id']}")])}
+
+
+def result_table(rows: list[PipelineResult], names: dict[str, str], busy: bool = False,
+                 live: dict[tuple[str, str], dict] | None = None, unsaved: list[dict] = ()) -> Table:
+    live = live or {}
+    out = [*unsaved] + [{"status": status_of(item["now"], item.get("reason", ""))
+                         if newer(item := live.get((row.mailbox_id, row.message_id)), row) else saved_status(row),
+            "select": Check("ids", row.uuid, f"Select {row.subject or '(no subject)'}", disabled=busy), "subject": Stacked(row.subject or "(no subject)", f"Sent · {row.sender}" if row.direction == "out" else row.sender), "mailbox": names.get(row.mailbox_id, ""),
             "sentiment": sentiment_badge(row), "category": category_badge(row), "received": when(row.received_at),
             "detail": Actions(result_actions(row, busy))}
            for row in rows]
-    return Table("results", [Column("select", "", select_all=True), Column("subject", "Email"), Column("mailbox", "Mailbox"), Column("sentiment", "Sentiment"),
+    return Table("results", [Column("select", "", select_all=True), Column("status", "Status"), Column("subject", "Email"), Column("mailbox", "Mailbox"), Column("sentiment", "Sentiment"),
                              Column("category", "Category"), Column("received", "Date"), Column("detail", "")],
                  out, "No emails analyzed yet. Add a rule to a mailbox and press Run now.")
 
@@ -131,7 +180,8 @@ class ResultsController(Controller):
 
     @get("/results")
     async def index(self, request: Request, page_number: Annotated[int, Parameter(query="page")] = 1,
-                    show: str = "") -> Template:
+                    show: str = "", run: str = "") -> Template:
+        opened = run if re.fullmatch(r"[0-9a-f]{32}", run) else ""  # the run's own page says whose it is
         show = show if show in SHOWN else ""
         mailboxes = await own_mailboxes(request)
         owned = [m.uuid for m in mailboxes]
@@ -140,10 +190,19 @@ class ResultsController(Controller):
         tabs = [ViewTab(*named, link("/results", show=key), key == show) for key, named in SHOWN.items()]
         anything = bool(rows) or bool(show and await results(request).for_mailboxes(owned))  # what Clear all takes
         running = any(in_progress(m.last_status, m.last_run_at) for m in mailboxes)
+        names = {m.uuid: m.name for m in mailboxes}
+        live = await live_emails(request, set(names))
+        saved = {(row.mailbox_id, row.message_id) for row in rows}
+        if show:  # an email saved under the other view is not unsaved
+            saved |= {(row.mailbox_id, row.message_id) for row in await results(request).for_mailboxes(owned)}
+        unsaved = [live_row(key[0], item, names[key[0]]) for key, item in live.items()
+                   if key not in saved and item["direction"] == (show or item["direction"])]
+        moving = running or any(item["now"] in ("waiting", "running") for item in live.values())
         return app_page(request, "results.html", "/results", title="Results",
-                        result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}, running), pages=pages,
-                        refresh=link("/results", show=show, page=page_number), running=running, any_results=anything,
-                        tabs=tabs)
+                        result_table=result_table(shown, names, running, live, unsaved if pages.current == 1 else []),
+                        pages=pages, refresh=link("/results", show=show, page=page_number), running=running,
+                        polling=moving, any_results=anything,
+                        tabs=tabs, opened=opened)
 
     @get("/results/{result_id:str}")
     async def detail(self, request: Request, result_id: str) -> Template:

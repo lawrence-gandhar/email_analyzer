@@ -51,6 +51,80 @@
     return element;
   }
 
+  const failed = new WeakMap();  // per run: box -> the failures it reported, in order
+
+  const labelOf = (root, key) => root.querySelector(`[data-node="${key}"] .ui-run__label`)?.textContent || key;
+
+  // The red strip above the picture: each failing step once, with how many, why and which emails.
+  function banner(root) {
+    const strip = root.querySelector(".ui-run__alert");
+    if (!strip) return;
+    strip.replaceChildren(...[...failed.get(root)].map(([key, found]) => {
+      const reasons = [...new Set(found.map((e) => e.failure?.reason || e.text))].join("; ");
+      const subjects = found.map((e) => e.item).filter(Boolean);
+      const line = text("button", "ui-run__alert-line",
+        `${labelOf(root, key)}: ${found.length} failed — ${reasons}` + (subjects.length ? ` · ${subjects.join(", ")}` : ""));
+      line.type = "button";
+      line.dataset.show = key;
+      return line;
+    }));
+    strip.hidden = !strip.childElementCount;
+  }
+
+  // What happened at one box, and its lines in the log marked.
+  function details(root, key) {
+    const panel = root.querySelector(".ui-run__details");
+    const found = failed.get(root)?.get(key);
+    if (!panel || !found) return;
+    const entries = found.map((event) => {
+      const entry = document.createElement("li");
+      const what = event.failure;
+      if (what) {
+        entry.append(text("strong", "", what.subject || "(no subject)"),
+          text("span", "ui-run__meta", `${what.sender} · ${new Date(event.ts).toLocaleString()}`),
+          text("span", "ui-run__cause", what.reason),
+          text("span", "ui-run__meta", `${what.tries} ${what.tries === 1 ? "try" : "tries"} · ${what.code}`));
+        if (what.href && !clock(root).live) {  // the result is only saved when the run is over
+          const link = text("a", "", "Open email");
+          link.href = what.href;
+          entry.append(link);
+        }
+      } else {
+        entry.append(text("span", "ui-run__cause", event.text),
+          text("span", "ui-run__meta", new Date(event.ts).toLocaleString()));
+      }
+      return entry;
+    });
+    const list = document.createElement("ul");
+    list.append(...entries);
+    panel.replaceChildren(text("strong", "", `${labelOf(root, key)}: what went wrong`), list);
+    panel.hidden = false;
+    panel.dataset.shown = key;
+    const log = root.querySelector(".ui-run__log");
+    let first = null;
+    for (const line of log.children) {
+      const picked = line.dataset.from === key && line.classList.contains("is-failed");
+      line.classList.toggle("is-picked", picked);
+      if (picked) first = first || line;
+    }
+    if (first) log.scrollTop = first.offsetTop - log.offsetTop;
+  }
+
+  function report(root, event) {
+    if (event.state !== "failed" || event.node === "run" || !event.text) return;
+    if (!failed.has(root)) failed.set(root, new Map());
+    const found = failed.get(root);
+    found.set(event.node, [...(found.get(event.node) || []), event]);
+    const node = root.querySelector(`[data-node="${event.node}"]`);
+    if (node) {
+      node.setAttribute("data-failures", "");
+      node.setAttribute("tabindex", "0");
+      node.setAttribute("role", "button");
+      node.setAttribute("aria-label", `${labelOf(root, event.node)}: show what went wrong`);
+    }
+    banner(root);
+  }
+
   function apply(root, event) {
     track(root, event);
     if (event.node_state) {
@@ -64,12 +138,14 @@
     const stuck = log.scrollTop + log.clientHeight >= log.scrollHeight - 24;
     const line = document.createElement("li");
     line.className = `is-${event.state}`;
+    line.dataset.from = event.node;
     const stamp = text("time", "", new Date(event.ts).toLocaleTimeString());
     const body = text("span", "ui-run__text", event.text);
     if (event.item) body.append(" ", text("span", "ui-run__item", `— ${event.item}`));
     line.append(stamp, text("span", "ui-run__tag", event.node), body);
     log.append(line);
     if (stuck) log.scrollTop = log.scrollHeight;
+    report(root, event);
     paint(root);
   }
 
@@ -82,9 +158,11 @@
     source.onmessage = (message) => apply(root, JSON.parse(message.data));
     source.addEventListener("done", (message) => {
       const result = JSON.parse(message.data);
-      status.textContent = result.status === "failed" ? "Finished with a problem" : "Finished";
+      status.textContent = result.status === "failed" || failed.has(root) ? "Finished with a problem" : "Finished";
       clock(root).live = false;
       paint(root);
+      const open = root.querySelector(".ui-run__details")?.dataset.shown;
+      if (open) details(root, open);  // the email links can be offered now
       source.close();
       document.body.dispatchEvent(new CustomEvent("refresh-list"));  // pages listing results and runs update themselves
     });
@@ -100,8 +178,24 @@
       if (source) source.close();
       streams.delete(root);
       clocks.delete(root);
+      failed.delete(root);
     });
   }
+
+  function pick(event) {
+    const target = event.target.closest?.("[data-show], [data-failures]");
+    const root = target?.closest(".ui-run");
+    if (!root) return false;
+    details(root, target.dataset.show || target.getAttribute("data-node"));
+    return true;
+  }
+
+  document.addEventListener("click", pick);
+  document.addEventListener("keydown", (event) => {
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches?.("[data-failures]") && pick(event)) {
+      event.preventDefault();
+    }
+  });
 
   document.addEventListener("htmx:afterSwap", (event) => {
     if (event.detail.target.id === "panel-body") {

@@ -105,6 +105,7 @@ def main() -> None:
         assert "Newsletter" not in page, "FAIL: a non-matching email was read"
         assert "billing" in page and "negative" in page and "Failed" in page, "FAIL: badges missing"
         print("OK: 4 matching emails read (3 analyzed, 1 failed), 1 skipped by the rule.")
+        check_failure_shown(staff)
         check_actions(staff)
         check_versions_and_usage(admin, staff, mailbox, name)
         check_observations(staff, mailbox)
@@ -118,8 +119,22 @@ def main() -> None:
         check_dashboards(admin, staff, f"m{suffix}")
         check_narratives(staff)
         check_client_list(staff, mailbox)
+        check_ignore_list(staff, mailbox)
         check_local(staff, name)
         check_offboarding(admin, staff, name)  # last: it deletes every account
+
+
+def check_failure_shown(staff: httpx.Client) -> None:
+    """The failed step is told in the bell, its cause is in the run's log, and each email has its status."""
+    page = staff.get("/results").text
+    assert "ui-status--done" in page and "ui-status--failed" in page, "FAIL: no status icons"
+    menu = staff.get("/notifications").text
+    assert "Run finished with problems" in menu and "Sentiment failed for 1 email" in menu, "FAIL: not told"
+    run_id = re.search(r"/results\?run=([0-9a-f]{32})", menu).group(1)
+    assert f"/runs/{run_id}" in staff.get(f"/results?run={run_id}").text, "FAIL: the link does not open the run"
+    log = staff.get(f"/runs/{run_id}/stream").text
+    assert "the model server answered HTTP 500" in log, "FAIL: the cause is not in the log"
+    print("OK: the failed step is notified, linked and explained.")
 
 
 def run_to_the_end(staff: httpx.Client, mailbox: str) -> None:
@@ -158,6 +173,25 @@ def check_client_list(staff: httpx.Client, mailbox: str) -> None:
     page = staff.get("/results").text
     assert not any(subject in page for subject in (first, meanwhile, after)), "FAIL: deleted data is back"
     print("OK: a client is read by address, removed, restored with what was missed, and deleted for good.")
+
+
+def check_ignore_list(staff: httpx.Client, mailbox: str) -> None:
+    """Stored mail of an ignored sender is deleted after a warning, and no more of it is read."""
+    first, after = "Refund offer from the mailer", "Another refund offer from the mailer"
+    send(first, "A refund is on offer.", "no-reply@offers.test")
+    run_to_the_end(staff, mailbox)
+    assert first in staff.get("/results").text, "FAIL: the mail was not read before it was ignored"
+    asked = post(staff, "/ignored", {"entries": "offers.test", "patterns": ""}).text
+    assert "will permanently delete 1 stored email" in asked, "FAIL: no warning"
+    token = re.search(r'name="confirmed" value="([0-9a-f]+)"', asked).group(1)
+    saved = post(staff, "/ignored", {"entries": "offers.test", "patterns": "", "confirmed": token})
+    assert saved.status_code == 204, "FAIL: the rule was not saved"
+    assert first not in staff.get("/results").text, "FAIL: the ignored mail is still shown"
+    send(after, "Still a refund.", "no-reply@offers.test")
+    run_to_the_end(staff, mailbox)
+    page = staff.get("/results").text
+    assert first not in page and after not in page, "FAIL: ignored mail was read"
+    print("OK: an ignored sender's mail is deleted after a warning and no longer read.")
 
 
 def check_download(staff: httpx.Client, mailbox: str) -> None:

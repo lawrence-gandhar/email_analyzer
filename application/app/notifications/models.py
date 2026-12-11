@@ -18,5 +18,6 @@ class Notification(Base):
     title: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text, default="")
     tone: Mapped[str] = mapped_column(Text, default="success")  # success | danger
+    link: Mapped[str] = mapped_column(Text, default="", server_default="")  # a page of ours that shows what happened
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = created()

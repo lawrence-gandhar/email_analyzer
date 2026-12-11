@@ -1,1 +1,2 @@
-{% from "topbar/topbar.html" import bell_count %}{{ bell_count(url, count) }}
+{% from "topbar/topbar.html" import bell_count %}{% from "toast/toast.html" import toast %}{{ bell_count(url, count) }}
+{% if failures %}<div hx-swap-oob="beforeend:#toasts">{% for row in failures %}{{ toast(row.title, "danger", row.link) }}{% endfor %}</div>{% endif %}

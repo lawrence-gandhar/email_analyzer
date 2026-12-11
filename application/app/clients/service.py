@@ -61,7 +61,8 @@ class ClientService:
             if row.status in (ACTIVE, INACTIVE):
                 names.update(dict.fromkeys(emails, row.name))
             (active if row.status == ACTIVE else blocked).update(emails)
-        return Book(names, frozenset(active), frozenset(blocked))
+        ignored = tuple((rule.kind, rule.value) for rule in await self._repository.ignored(owner))
+        return Book(names, frozenset(active), frozenset(blocked), ignored)
 
     async def off_names(self, owner: str) -> set[str]:
         """The clients nothing new is made about."""

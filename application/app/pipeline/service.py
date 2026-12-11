@@ -32,10 +32,10 @@ FETCH_LIMIT = 50
 BACKFILL_DAYS = 90  # how far back "Look back" reaches for mail that has no observations
 LOCAL = "local"  # the mailbox kind whose mail the companion app sends
 NO_RULES = "No filter rules are on, so nothing was read."
-CLIENT_OFF = "This client is not active, so their mail is not analyzed."
+CLIENT_OFF = "This sender is ignored or their client is off, so their mail is not analyzed."
 RuleSet = Sequence[Any]
 # Tells a Staff member something: (username, title, text, tone).
-Notify = Callable[[str, str, str, str], Awaitable[None]]
+Notify = Callable[..., Awaitable[None]]  # and where to read more
 logger = logging.getLogger(__name__)
 
 
@@ -121,15 +121,22 @@ class _Log:
         self._tracker, self._run_id = tracker, run_id
 
     async def __call__(self, node: str, state: str, text: str = "", item: str = "", total: int | None = None,
-                       progress: tuple[str, int, int] | None = None) -> None:
+                       progress: tuple[str, int, int] | None = None, batch: str = "",
+                       failure: dict | None = None, key: str = "") -> None:
         if self._tracker and self._run_id:
-            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress))
+            await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress, batch,
+                                                 failure, key))
 
-    async def guard(self, call) -> None:
+    async def queued(self, emails: list[dict]) -> None:
+        if self._tracker and self._run_id:
+            await self.guard(self._tracker.queued(self._run_id, emails))
+
+    async def guard(self, call):
         try:
-            await call
+            return await call
         except Exception:  # noqa: BLE001
             logger.exception("could not record run activity for %s", self._run_id)
+            return None
 
 
 def _ours(mail: RawEmail, row: Any) -> bool:
@@ -190,11 +197,11 @@ class PipelineService:
         except Exception as error:  # noqa: BLE001 - the job must end cleanly; the mailbox says what happened
             status, problem = f"The run failed ({failure_code(error, 'pipeline')}). It will be tried again.", True
         await self._sources.record(mailbox_id, last_status=status, last_run_at=datetime.now(UTC))
-        await self._end(run_id, "failed" if problem else "done", status)
-        trouble = bool(problem or summary.failed)
+        failed = await self._end(run_id, "failed" if problem else "done", status)
+        trouble = bool(problem or summary.failed or failed)
         # A local mailbox runs once per batch; its good news is told once, when the app finishes its sync.
         if trouble or row.provider_kind != LOCAL:
-            await self._tell(row, status, "danger" if trouble else "success")
+            await self._tell(row, status, "danger" if trouble else "success", run_id, failed)
         await self._follow(row)
         if not problem and self._after_run is not None:
             try:
@@ -210,12 +217,16 @@ class PipelineService:
         provider = self._provider(row.provider_kind, await self._sources.connection(row))
         return provider, f"Ready to read {row.host}:{row.port}."
 
-    async def _tell(self, row, status: str, tone: str) -> None:
+    async def _tell(self, row, status: str, tone: str, run_id: str = "",
+                    failed: Sequence[tuple[str, int]] = ()) -> None:
         """A finished run is reported to the mailbox's owner; failing to say so never fails the run."""
         if self._notify is None:
             return
         try:
-            await self._notify(row.owner_username, f"Run finished: {row.name}", status, tone)
+            steps = "; ".join(f"{step} failed for {count} email{'s' if count != 1 else ''}" for step, count in failed)
+            title = "Run finished with problems" if tone == "danger" else "Run finished"
+            await self._notify(row.owner_username, f"{title}: {row.name}", f"{status} {steps}." if steps else status,
+                               tone, *([f"/results?run={run_id}"] if run_id else []))
         except Exception:  # noqa: BLE001
             logger.exception("could not store the notification for mailbox %s", row.uuid)
 
@@ -266,8 +277,8 @@ class PipelineService:
         except Exception as error:  # noqa: BLE001 - the job must end cleanly; the mailbox says what happened
             status, problem = f"Looking back failed ({failure_code(error, 'pipeline')}). Start it again.", True
         await self._sources.record(mailbox_id, last_status=status, last_run_at=datetime.now(UTC))
-        await self._end(run_id, "failed" if problem else "done", status)
-        await self._tell(row, status, "danger" if problem or tally["failed"] else "success")
+        failed = await self._end(run_id, "failed" if problem else "done", status)
+        await self._tell(row, status, "danger" if problem or tally["failed"] else "success", run_id, failed)
         await self._follow(row)
 
     async def _look_back(self, row, log: "_Log", run_id: str, tally: dict[str, int]) -> str:
@@ -345,9 +356,11 @@ class PipelineService:
             await self._results.replace([self._row(row.uuid, record, run_id) for record in records])
             await self._found(row, records, log)
             await log("store", "done", "Stored 1 result.")
-            failed = any(record["status"] != "done" for record in records)
-            await self._end(run_id, "failed" if failed else "done", "The email was analyzed again." if not failed
-                            else "The email could not be analyzed.")
+            broke = any(record["status"] != "done" for record in records)
+            said = "The email could not be analyzed." if broke else "The email was analyzed again."
+            failed = await self._end(run_id, "failed" if broke else "done", said)
+            if broke:
+                await self._tell(row, said, "danger", run_id, failed)
             await self._follow(row)
         except Exception as error:  # noqa: BLE001 - the job must end cleanly; the run says what happened
             text = str(error) if isinstance(error, ProviderError) else f"The run failed ({failure_code(error, 'pipeline')})."
@@ -398,10 +411,13 @@ class PipelineService:
         full = [r for r in sent if r["sentiment"] is not None or r["status"] != "done"]
         if full:
             status += f" {len(full)} sent email{'s' if len(full) != 1 else ''} analyzed."
+        sent_failed = sum(r["status"] != "done" for r in sent)
+        if sent_failed:
+            status += f" {sent_failed} of your sent emails failed."
         checked = sum(r["promised"] for r in sent)
         if checked:
             status += f" {checked} of your replies checked for promises."
-        summary.failed += sum(r["status"] != "done" for r in sent)  # so that the owner is told
+        summary.failed += sent_failed  # so that the owner is told
         return status
 
     async def _track(self, row, provider, log: "_Log") -> list:
@@ -457,17 +473,25 @@ class PipelineService:
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
                        total: int = 0, reuse: bool = True, sent: bool = False,
                        tasks: tuple[str, ...] | None = None) -> list[dict]:
-        async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
-            await log(box, state, text, subject, total=total, progress=progress)
+        ids = {mail.message_id: new_id() for mail in emails}  # known early, so a failure can point at its result
+
+        async def trace(box: str, state: str, text: str, subject: str, progress=None, failure=None, key="") -> None:
+            if failure is not None:
+                found = ids.get(failure["key"])
+                failure = failure | {"href": f"/results/{found}" if found else ""}
+            await log(box, state, text, subject, total=total, progress=progress, batch=batch, failure=failure, key=key)
 
         # Read once, so every email of the run is analyzed with the same versions.
         analysis = _Analysis(self._model, self._categories, await self._sources.prompts(mailbox_id), self._prices,
                              tasks or (SENT_TASKS if sent else INBOUND_TASKS), self._services)
+        batch = ":".join(("out", *analysis.tasks) if sent else ("in",))
 
         async def lookup(body_hash: str) -> dict | None:
             found = await self._results.find_by_hash(mailbox_id, body_hash, analysis.key)
             return self._reusable(found) if found else None
 
+        await log.queued([{"key": mail.message_id, "subject": mail.subject or "(no subject)", "sender": mail.sender,
+                           "direction": "out" if sent else "in", "steps": 1 + len(analysis.tasks)} for mail in emails])
         subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None,
                                         lookup if reuse else None, analysis.prompts, sent, self._services,
                                         analysis.tasks)
@@ -479,8 +503,8 @@ class PipelineService:
             finally:  # the progress holds whole bodies and nothing resumes it
                 if saver is not None:
                     await saver.adelete_thread(thread)
-        # Each result is given its id here, so what was found in it can point back to it.
-        return [record | {"provenance": analysis.provenance(record), "id": new_id(),
+        # Each result carries its id, so what was found in it can point back to it.
+        return [record | {"provenance": analysis.provenance(record), "id": ids[record["message_id"]],
                           "direction": "out" if sent else "in"} for record in final.get("results", [])]
 
     async def _begin(self, row, run_id: str, kind: str, target: str = "") -> "_Log":
@@ -490,9 +514,11 @@ class PipelineService:
                                                 mailbox_name=row.name, kind=kind, target=target))
         return log
 
-    async def _end(self, run_id: str, status: str, summary: str) -> None:
+    async def _end(self, run_id: str, status: str, summary: str) -> list[tuple[str, int]]:
+        """The steps that failed, as the tracker counted them."""
         if self._tracker and run_id:
-            await _Log(self._tracker, run_id).guard(self._tracker.finish(run_id, status, summary))
+            return await _Log(self._tracker, run_id).guard(self._tracker.finish(run_id, status, summary)) or []
+        return []
 
     async def _abandon(self, row, run_id: str | None, reason: str) -> None:
         """A run somebody opened that cannot start still has to end, or its panel would wait for ever."""

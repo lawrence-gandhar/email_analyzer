@@ -40,6 +40,19 @@ touched. A client's own reply target stays under the old name when its history i
 analyzed before this version, in a mailbox with tracking off, does not say who it went to and is not removed with its
 client. `beat` purges what is due every minute, so restart `worker` and `beat` after upgrading (migration 0033).
 
+## Ignore list
+
+Each Staff user can list senders that are never read, in any of their mailboxes, Inbox or Sent: an **address**
+(`mailer@shopify.com`), a **domain** with its subdomains (`microsoft.com`) or a **pattern**, a regular expression
+searched in the From address, ignoring case (`no-?reply`). Ignored mail is not analyzed, counted or stored, whatever
+the mailbox rules say. A client added by hand is still read, and a sent email is ignored only when everyone it went to
+is. (Migration 0035.)
+
+Add them on **Ignore list**, or press **Ignore** on a row of the **Clients** page. When stored mail already matches, a
+warning shows how many emails and which senders will go; confirming deletes them and what was analyzed from them
+(costs stay counted, mail servers are not touched). Removing a rule does not restore anything, though a Local mailbox
+sends its last 12 months again. The companion app shows the list on its **Rules** tab.
+
 ## Local mailboxes
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
@@ -149,11 +162,21 @@ with **Revoke**, and their recent log; the Admin reads everyone's under **Compan
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
   **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
+When a step failed for some email the notification is titled **Run finished with problems**, names the steps and also
+pops up on whatever page is open. Clicking a run's notification opens its pipeline (migration 0034).
 
 **Analyze Now** on Results (and **Run now** on Mailboxes) opens a side panel that follows the run live: the pipeline
 drawn as small boxes in a scrollable frame (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Summary,
 Signals, Store), what each is doing, and the full log, with how long each box took and the whole run (a box still working counts up). For a long email the Read
-box says how many paragraphs there are and each step shows how many are processed ("5 of 9 paragraphs"). When a run ends
+box says how many paragraphs there are and each step shows how many are processed ("5 of 9 paragraphs"). Each step's "N of M
+done" counts emails, received and sent mail together.
+A failed step says in the log what happened (the HTTP status, the time waited, which part of a long email, or the
+category the model answered that is not in your list), with a line for each further try. No email text is logged.
+A red strip above the pipeline lists the failed steps. Click it, or a red box, to see each failed email, the cause
+and its lines in the log, with a link to the email once the run is over.
+The **Status** column on Results shows where each email stands: a clock (waiting), a spinner (being analyzed), a
+snowflake (stuck: no progress for 5 minutes), a green tick or a red error. Emails of a run in progress are listed at
+the top before their results are saved. When a run ends
 the Results and Mailboxes lists update by themselves; no page refresh is needed (the list wrappers set `hx-disinherit="*"`, because htmx would otherwise pass their `hx-select`/`hx-swap` to the buttons inside and the side panel would load empty). While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
 when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
 **View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that

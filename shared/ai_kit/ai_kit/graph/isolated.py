@@ -37,7 +37,14 @@ def isolated(step: Step, *, item_key: str, policy: RetryPolicy = TRANSIENT,
                     pause = min(pause * policy.backoff_factor, policy.max_interval)
                     continue
                 code = failure_code(error, "step")
-                return {"outcomes": [{"item_id": state[item_key], "status": "failed", "code": code}], "failed": True}
+                outcome = {"item_id": state[item_key], "status": "failed", "code": code}
+                # An unexpected error is named by its type: its words may hold what was being read.
+                detail = type(error).__name__ if code == "internal_error" else getattr(error, "detail", "")
+                if detail:
+                    outcome["detail"] = detail
+                if attempt > 1:
+                    outcome["attempts"] = attempt
+                return {"outcomes": [outcome], "failed": True}
         raise AssertionError("policy allows no attempt")  # max_attempts is at least 1
 
     return run

@@ -19,8 +19,12 @@ class Counts:
 
     def __init__(self) -> None:
         self.running = self.done = self.failed = 0
-        self.total = 0
+        self.totals: dict[str, int] = {}  # batch of emails -> how many it holds; received and sent mail are batches
         self.paragraphs: dict[str, tuple[int, int]] = {}  # email -> (paragraphs processed, paragraphs in all)
+
+    @property
+    def total(self) -> int:
+        return sum(self.totals.values())
 
     def caption(self) -> str:
         text = f"{self.done} of {self.total} done" if self.total else f"{self.done} done"
@@ -43,6 +47,7 @@ class RunTracker:
         self._seq: dict[str, int] = {}
         self._counts: dict[str, dict[str, Counts]] = {}
         self._graph: dict[str, dict[str, dict]] = {}
+        self._items: dict[str, dict[str, dict]] = {}  # run -> message id -> that email's state
 
     async def meta(self, run_id: str) -> dict | None:
         return await self._store.meta(run_id)
@@ -53,15 +58,39 @@ class RunTracker:
                                  target=target, run_id=run_id)
         self._counts[run_id] = {node: Counts() for node in PER_EMAIL}
         self._graph[run_id] = {key: {"state": "pending", "caption": ""} for key, _label in NODES}
+        self._items[run_id] = {}
         await self._write(run_id, RUN, "running", "Run started.")
 
+    async def queued(self, run_id: str, emails: list[dict]) -> None:
+        """Emails about to be analyzed, each {key, subject, sender, direction, steps}."""
+        for email in emails:
+            item = {name: value for name, value in email.items() if name != "key"}
+            self._items.setdefault(run_id, {})[email["key"]] = item = item | {"state": "waiting", "at": _now().isoformat()}
+            await self._store.put_item(run_id, email["key"], item)
+
+    async def _moved(self, run_id: str, key: str, state: str, failure: dict | None) -> None:
+        """One box started, went on or ended for this email."""
+        item = self._items.get(run_id, {}).get(key)
+        if item is None:
+            return
+        if state == "done":
+            item["steps"] -= 1
+        if item["state"] != "failed":  # one failed box and the email has failed, whatever the others do
+            if state == "failed":
+                item["state"], item["reason"] = "failed", (failure or {}).get("reason", "")
+            else:
+                item["state"] = "done" if item["steps"] <= 0 else "running"
+        item["at"] = _now().isoformat()
+        await self._store.put_item(run_id, key, item)
+
     async def event(self, run_id: str, node: str, state: str, text: str = "", item: str = "",
-                    total: int | None = None, progress: tuple[str, int, int] | None = None) -> None:
+                    total: int | None = None, progress: tuple[str, int, int] | None = None,
+                    batch: str = "", failure: dict | None = None, key: str = "") -> None:
         node_state, caption = state, text
         counts = self._counts.get(run_id, {}).get(node)
         if counts is not None:
             if total is not None:
-                counts.total = total
+                counts.totals[batch] = total
             if progress is not None:
                 counts.paragraphs[progress[0]] = (progress[1], progress[2])
             if state == "progress":
@@ -73,12 +102,20 @@ class RunTracker:
                 counts.done += state == "done"
                 counts.failed += state == "failed"
             node_state, caption = counts.state(), counts.caption()
-        await self._write(run_id, node, state, text, item, node_state, caption)
+            await self._moved(run_id, key, state, failure)
+        await self._write(run_id, node, state, text, item, node_state, caption, failure)
 
-    async def finish(self, run_id: str, status: str, summary: str) -> None:
+    async def finish(self, run_id: str, status: str, summary: str) -> list[tuple[str, int]]:
+        """Keep the run; returns the steps that failed for some email, with how many."""
+        names = dict(NODES)
+        failed = [(names[node], counts.failed) for node, counts in self._counts.get(run_id, {}).items() if counts.failed]
         for node, entry in list(self._graph.get(run_id, {}).items()):
             if entry["state"] == "pending":  # never reached: say so instead of leaving it waiting
                 await self._write(run_id, node, "skipped", "", "", "skipped", "Not needed in this run.")
+            elif entry["state"] == "running":  # some email never got this far: the box is over all the same
+                counts = self._counts[run_id].get(node)
+                settled = "failed" if counts and counts.failed else "done"
+                await self._write(run_id, node, settled, "", "", settled, entry["caption"])
         await self._write(run_id, RUN, status, summary)
         meta = await self._store.meta(run_id)
         if meta:  # None: its email was deleted while it ran, so there is nothing to keep
@@ -91,14 +128,16 @@ class RunTracker:
                 graph=json.dumps(self._graph.get(run_id, {})), log=json.dumps(events))
             await self._repository.add(row)  # the database first, so a reader always finds the run in one place or the other
             await self._store.delete(run_id)
-        for table in (self._seq, self._counts, self._graph):
+        for table in (self._seq, self._counts, self._graph, self._items):
             table.pop(run_id, None)
+        return failed
 
     async def _write(self, run_id: str, node: str, state: str, text: str, item: str = "",
-                     node_state: str = "", caption: str = "") -> None:
+                     node_state: str = "", caption: str = "", failure: dict | None = None) -> None:
         async with self._lock:
             seq = self._seq[run_id] = self._seq.get(run_id, 0) + 1
             if node_state and run_id in self._graph:
                 self._graph[run_id][node] = {"state": node_state, "caption": caption}
             await self._store.add(run_id, {"seq": seq, "ts": _now().isoformat(), "node": node, "item": item,
-                                           "state": state, "text": text, "node_state": node_state, "caption": caption})
+                                           "state": state, "text": text, "node_state": node_state, "caption": caption}
+                                          | ({"failure": failure} if failure else {}))

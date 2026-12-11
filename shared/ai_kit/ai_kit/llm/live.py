@@ -32,7 +32,7 @@ class LiveGatewayClient:
     def _current(self) -> GatewayClient:
         config = self._provider()
         if config.keys_unreadable:
-            raise ModelError("model_keys_unreadable")
+            raise ModelError("model_keys_unreadable", "the stored key cannot be read: enter it again on Settings")
         if self._client is None or config != self._config:
             self._client = GatewayClient(config.url, config.key, config.model, config.timeout, self._transport)
             self._config = config

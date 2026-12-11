@@ -3,7 +3,7 @@
 from service_kit.repository import Repository
 from sqlalchemy import delete
 
-from app.clients.models import Client, ClientEmail
+from app.clients.models import Client, ClientEmail, IgnoreRule
 
 
 class ClientRepository(Repository):
@@ -16,6 +16,9 @@ class ClientRepository(Repository):
         for row in await self.find(ClientEmail, ClientEmail.owner_username == owner, order=ClientEmail.id):
             found.setdefault(row.client_id, []).append(row.address)
         return found
+
+    async def ignored(self, owner: str) -> list[IgnoreRule]:
+        return await self.find(IgnoreRule, IgnoreRule.owner_username == owner, order=IgnoreRule.id)
 
     async def save(self, client: Client, addresses: list[str]) -> None:
         """The client and its addresses together."""

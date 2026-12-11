@@ -89,6 +89,7 @@ class Intake:
         rules = await self._mailboxes.rules(mailbox.uuid)
         book = await self._mailboxes.book(mailbox.owner_username)
         return {"rules": [{"field": r.field, "match": r.match, "value": r.value} for r in rules],
+                "ignored": [{"kind": kind, "value": value} for kind, value in book.ignored],
                 "rules_version": rules_version(rules, book),
                 "accepting": bool(mailbox.is_active and (rules or book.active)),
                 "history_days": HISTORY_DAYS, "batch_limit": BATCH_LIMIT}

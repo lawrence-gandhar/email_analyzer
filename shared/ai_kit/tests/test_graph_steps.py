@@ -97,3 +97,14 @@ def test_a_graph_interrupt_is_not_a_failure():
     with pytest.raises(GraphInterrupt):
         run(wrapped(step)({"resume_id": "r1"}))
     assert step.count == 1
+
+
+def test_isolated_keeps_the_cause_and_the_number_of_tries():
+    step = Calls(*[ModelError("model_timeout", "no answer after 60 seconds")] * 3)
+    [outcome] = run(wrapped(step)({"resume_id": "r1"}))["outcomes"]
+    assert (outcome["detail"], outcome["attempts"]) == ("no answer after 60 seconds", 3)
+
+
+def test_an_unexpected_error_is_named_by_its_type_only():
+    [outcome] = run(wrapped(Calls(KeyError("the email text")))({"resume_id": "r1"}))["outcomes"]
+    assert outcome["code"] == "internal_error" and outcome["detail"] == "KeyError"
