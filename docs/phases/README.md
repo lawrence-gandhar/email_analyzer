@@ -37,6 +37,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [11 Local mail companion](11-local-mail-companion/design.md) | `[~]` built; Windows trial and signing to do | 01 |
 | [12 Client management](12-client-management/design.md) | `[x]` done | 01 |
 | [13 Pipeline status](13-pipeline-status/design.md) | `[x]` done | 01 |
+| [14 Ignore list](14-ignore-list/design.md) | `[x]` done | 12 |
 
 ## Where each item of the project plan is built
 

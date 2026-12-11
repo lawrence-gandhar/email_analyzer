@@ -119,6 +119,7 @@ def main() -> None:
         check_dashboards(admin, staff, f"m{suffix}")
         check_narratives(staff)
         check_client_list(staff, mailbox)
+        check_ignore_list(staff, mailbox)
         check_local(staff, name)
         check_offboarding(admin, staff, name)  # last: it deletes every account
 
@@ -172,6 +173,25 @@ def check_client_list(staff: httpx.Client, mailbox: str) -> None:
     page = staff.get("/results").text
     assert not any(subject in page for subject in (first, meanwhile, after)), "FAIL: deleted data is back"
     print("OK: a client is read by address, removed, restored with what was missed, and deleted for good.")
+
+
+def check_ignore_list(staff: httpx.Client, mailbox: str) -> None:
+    """Stored mail of an ignored sender is deleted after a warning, and no more of it is read."""
+    first, after = "Refund offer from the mailer", "Another refund offer from the mailer"
+    send(first, "A refund is on offer.", "no-reply@offers.test")
+    run_to_the_end(staff, mailbox)
+    assert first in staff.get("/results").text, "FAIL: the mail was not read before it was ignored"
+    asked = post(staff, "/ignored", {"entries": "offers.test", "patterns": ""}).text
+    assert "will permanently delete 1 stored email" in asked, "FAIL: no warning"
+    token = re.search(r'name="confirmed" value="([0-9a-f]+)"', asked).group(1)
+    saved = post(staff, "/ignored", {"entries": "offers.test", "patterns": "", "confirmed": token})
+    assert saved.status_code == 204, "FAIL: the rule was not saved"
+    assert first not in staff.get("/results").text, "FAIL: the ignored mail is still shown"
+    send(after, "Still a refund.", "no-reply@offers.test")
+    run_to_the_end(staff, mailbox)
+    page = staff.get("/results").text
+    assert first not in page and after not in page, "FAIL: ignored mail was read"
+    print("OK: an ignored sender's mail is deleted after a warning and no longer read.")
 
 
 def check_download(staff: httpx.Client, mailbox: str) -> None:
