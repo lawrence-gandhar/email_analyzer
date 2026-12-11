@@ -41,7 +41,7 @@ per-client retention period, restore and permanent delete.
   `edit(owner, client_id, name, emails, amount, unit)`, `all(owner)`, `get(owner, client_id)`, `book(owner)`.
   `rekey(owner, renamed: dict[str, str], addresses: set[str])` is awaited after add and edit.
 
-- [ ] Tests, fail, implement, pass, commit.
+- [x] Tests, fail, implement, pass, commit.
 
 ### Task 2: Gate
 **Files:** modify `pipeline/service.py`, `ledger/service.py`, `companion/intake.py`, `wiring.py`, `worker.py`,
@@ -50,13 +50,13 @@ per-client retention period, restore and permanent delete.
 **Consumes:** `Book`. **Produces:** `MailboxSources.book(row) -> Book`; `Mailboxes.book(owner) -> Book`;
 `LedgerService.sync(..., book=Book())`.
 
-- [ ] Tests: active client read with no rules; blocked client not analyzed, recorded or stored (run, sent run,
+- [x] Tests: active client read with no rules; blocked client not analyzed, recorded or stored (run, sent run,
   Analyze again, Look back, companion batch); empty book keeps `rules_version`.
 
 ### Task 3: History under the name
 **Files:** create `app/rekey.py`; test `tests/clients/test_rekey.py`.
 **Produces:** `Rekey(sessions)`, awaitable as `rekey(owner, renamed, addresses)`.
-- [ ] Tests: add moves ledger, loops, observations, actions, decisions and contacts to the name; taking an address
+- [x] Tests: add moves ledger, loops, observations, actions, decisions and contacts to the name; taking an address
   off moves it back.
 
 ### Task 4: Retention
@@ -64,14 +64,14 @@ per-client retention period, restore and permanent delete.
 `pipeline/jobs.py`, `actions/service.py`; test `tests/clients/test_retention.py`.
 **Produces:** `Retention(sessions, runs, audit, clock)`: `deactivate, reactivate, remove, restore, purge,
 add_again (owner, client_id)`, `purge_due() -> int`; raises `Busy`, `Gone` (restore too late), `LookupError`.
-- [ ] Tests: remove then restore gives identical rows and usage; purge keeps name and addresses; due purge in
+- [x] Tests: remove then restore gives identical rows and usage; purge keeps name and addresses; due purge in
   minutes, hours and days; restore refused after `purge_at`; bookmarks go back; other user untouched.
 
 ### Task 5: Clients page
 **Files:** create `clients/controller.py`, templates `client_form.html`, `client_edit_panel.html`; modify
 `templates/clients.html`, `ledger/controller.py`, `main.py`, `narratives/controller.py`; test
 `tests/clients/test_web.py`.
-- [ ] Routes under `/client-list`; each destructive action has a confirm naming the client and deletion time.
+- [x] Routes under `/client-list`; each destructive action has a confirm naming the client and deletion time.
 
 ### Task 6: Docs and end-to-end
-- [ ] README, phase docs marked done, `scripts/e2e/check.py` steps, full test run.
+- [x] README, phase docs marked done, `scripts/e2e/check.py` steps, full test run.

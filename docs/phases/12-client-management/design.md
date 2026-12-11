@@ -1,6 +1,6 @@
 # 12 Client management: design
 
-Status: `[ ]` to do.
+Status: `[x]` done.
 
 ## Why
 

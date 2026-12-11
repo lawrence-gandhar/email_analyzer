@@ -31,5 +31,8 @@ One message:
  "attachments": ["quote.pdf"], "automated": false, "text": "...", "html": null}
 ```
 
+Mail of a client the person has turned off or removed is dropped: it is not stored and not counted in the reply.
+The client list is part of `rules_version`, and `accepting` is true with no rules when a client is active.
+
 `folder` is `inbox` or `sent`. A message without a Message-ID is given `<sha256 of date, sender and subject@local>`
 by the app. A batch body is at most 10 MiB; `text` and `html` are each cut to 1,000,000 characters by the app.

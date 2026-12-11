@@ -50,7 +50,7 @@ def table(mailbox_id: str, rules: list[FilterRule]) -> Table:
                                 confirm="Delete this rule?")])})
     return Table("rules", [Column("field", "Look at"), Column("match", "When it"), Column("value", "Value"),
                            Column("status", "Status"), Column("actions", "")], rows,
-                 "No rules yet. A mailbox with no rules reads nothing.")
+                 "No rules yet. A mailbox with no rules reads only mail of your active clients.")
 
 
 async def owned(request: Request, mailbox_id: str):

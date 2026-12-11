@@ -35,6 +35,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [09 AI narratives](09-ai-narratives/design.md) | `[~]` summary, briefing and follow-up drafts done | 02 to 07 |
 | [10 Ask your business intelligence](10-ask-business-intelligence/design.md) | `[ ]` | all of the above |
 | [11 Local mail companion](11-local-mail-companion/design.md) | `[~]` built; Windows trial and signing to do | 01 |
+| [12 Client management](12-client-management/design.md) | `[x]` done | 01 |
 
 ## Where each item of the project plan is built
 

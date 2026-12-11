@@ -7,4 +7,4 @@ Design: [design.md](design.md). Detailed steps: [task plan](../../superpowers/pl
 - `[x]` 3. History moves under the client name
 - `[x]` 4. Deactivate, remove, restore, permanent delete, scheduled purge
 - `[x]` 5. Clients page
-- `[ ]` 6. Docs and end-to-end check
+- `[x]` 6. Docs and end-to-end check

@@ -215,7 +215,7 @@ file name is stored.** Internal mail, mailing lists and no-reply senders are lef
 domains under **Our email domains** on **Settings** (needed when a mailbox's login is not an email address, or your
 replies are not recognised as yours). History is read 500 Inbox headers and 100 Sent messages per run, so
 a large mailbox takes several runs. The Sent folder is found by its IMAP `\Sent` flag or usual names; POP3 has none.
-Staff should be told that who they write to and when is recorded. A mailbox with no rules is still not read at all.
+Staff should be told that who they write to and when is recorded. A mailbox with no rules is read only when you have an active client.
 
 **Open loops.** Each matched email is also read for what needs acting on: a request for a manager, a threat to cancel, a
 formal complaint, a question waiting for an answer and a request about price or scope. A reply you send in one of those
@@ -400,7 +400,7 @@ uv venv --python 3.12 .venv
 Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
 checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
 prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
-and a reply filed in Sent closes it and is listed under Sent. It also adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
+and a reply filed in Sent closes it and is listed under Sent. It adds a client and removes, restores and permanently deletes it, and adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
 briefings. To keep a stack you already run untouched, give this one its own project name and port first:
 `export COMPOSE_PROJECT_NAME=ea-e2e WEB_PORT=8010 E2E_BASE=http://127.0.0.1:8010`:
 
