@@ -49,7 +49,8 @@ python3 scripts/companion_manifest.py app_downloads --version 0.1.0
 
 A Local mailbox then offers the installer for the browser's system, on its form and under **Companion app**; the
 `<name>.sig` file beside an installer is its update signature. No restart is needed. The folder is mounted
-read-only into the web container and the built files are not committed.
+read-only into the web container and the built files are not committed. The app asks the server
+which version is current (`/api/companion/v1/version`) and fetches the files with its own sign-in.
 
 Tests: `companion_app/dev.sh cargo test`. To try it with made-up mail, `python scripts/e2e/make_profile.py <folder>`
 writes a Thunderbird profile; run the app with `HOME=<folder>`.

@@ -3,8 +3,10 @@
 import time
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
-from litestar import Controller, Request, get, post
+from litestar import Controller, Request, Response, get, post
+from litestar.response import File
 from service_kit.errors import AppError, ErrorCode
 
 from app.companion.intake import Intake
@@ -14,6 +16,7 @@ from app.companion.sessions import CompanionSessions, NotSignedIn, Tokens
 
 PATH = "/api/companion/v1"
 TARGET = "companion"  # what the audit log says was signed in to
+SELF_UPDATING = ("nsis", "appimage")  # a .deb cannot replace itself; its owner downloads the new one
 
 
 @dataclass
@@ -117,6 +120,30 @@ class CompanionController(Controller):
         await sessions(request).revoke(actor.name, device.uuid)
         await log(request).record(actor.name, device.uuid, "info", "logout")
         await request.app.state.audit.record(actor.name, "companion.logout", device.name, "success")
+
+    @get("/version")
+    async def version(self, request: Request) -> Response:
+        """Public, so an app that is signed out can still say it is old. `platforms` is what Tauri's updater reads."""
+        release = request.app.state.releases.current()
+        if release is None:
+            return Response(None, status_code=204)
+        base = str(request.base_url).rstrip("/")
+        platforms = {f"{row.platform}-x86_64": {"signature": row.signature,
+                                                "url": f"{base}{PATH}/files/{quote(row.name)}"}
+                     for row in release.files if row.signature and row.kind in SELF_UPDATING}
+        files = [{key: getattr(row, key) for key in ("platform", "kind", "name", "sha256", "signature")}
+                 for row in release.files]
+        return Response({"version": release.version, "files": files, "platforms": platforms})
+
+    @get("/files/{name:str}")
+    async def file(self, request: Request, name: str) -> File:
+        actor, device = await signed_in(request)
+        path = request.app.state.releases.path(name)
+        if path is None:
+            raise AppError(ErrorCode.NOT_FOUND, "No such file.", 404)
+        await log(request).record(actor.name, device.uuid, "info", "update_download",
+                                  {"platform": device.platform, "bytes": path.stat().st_size})
+        return File(path=path, filename=name, media_type="application/octet-stream")
 
     @get("/mailboxes")
     async def mailboxes(self, request: Request) -> list[dict]:
