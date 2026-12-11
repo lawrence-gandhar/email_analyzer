@@ -66,7 +66,7 @@ from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
 from app.pipeline import jobs
-from app.wiring import (CompanionMailboxes, client_growth, communication_reader, contact_reader, delivery_report, evidence_reader,
+from app.wiring import (CompanionMailboxes, client_growth, local_pending, notifier, communication_reader, contact_reader, delivery_report, evidence_reader,
                         health_service, kpi_reader, left_out_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
                         people_reader,
                         narrative_facts_reader, settings_defaults, usage_reader)
@@ -141,7 +141,9 @@ def create_app(
 
     state = {
         "companion_mailboxes": companion_mailboxes,
-        "companion_intake": Intake(CompanionRepository(resources.sessions), companion_mailboxes, queue_run),
+        "companion_intake": Intake(CompanionRepository(resources.sessions), companion_mailboxes, queue_run,
+                                   local_pending(resources.sessions),
+                                   notifier(NotificationRepository(resources.sessions))),
         # Staff only: the companion app sends one's own mail, and the Admin has none.
         "companion_sessions": CompanionSessions(CompanionRepository(resources.sessions), staff_accounts,
                                                 signing_key(settings.secret_key.get_secret_value())),

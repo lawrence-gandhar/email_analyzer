@@ -10,6 +10,7 @@ from app.accounts.models import Staff
 from app.accounts.service import Busy
 from app.actions.models import Action
 from app.clearing import Clearing
+from app.companion.models import CompanionDevice, CompanionLog, CompanionMessage
 from app.dashboards.models import Briefing
 from app.filters.models import FilterRule
 from app.loops.models import OpenLoop
@@ -64,10 +65,10 @@ class Offboarding:
                 session.add(KeptUsage(owner_username=deleted_name(name),
                                       **{column: getattr(row, column) for column in SPENT}))
             for model in (ClearedUsage, PipelineRun, FilterRule, PromptVersion, OpenLoop, Action,
-                          OpportunityDecision):
+                          OpportunityDecision, CompanionMessage):
                 await session.execute(delete(model).where(model.mailbox_id.in_(mailbox_ids)))
             await session.execute(delete(Mailbox).where(Mailbox.uuid.in_(mailbox_ids)))
-            for model in (Notification, Briefing, Narrative):
+            for model in (Notification, Briefing, Narrative, CompanionDevice, CompanionLog):
                 await session.execute(delete(model).where(model.owner_username == name))
             await session.execute(update(NarrativeUsage).where(NarrativeUsage.owner_username == name)
                                   .values(owner_username=deleted_name(name)))

@@ -28,6 +28,7 @@ from app.runstate import KIND_BACKFILL, KIND_EMAIL, KIND_MAILBOX, RUNNING, RunTr
 
 FETCH_LIMIT = 50
 BACKFILL_DAYS = 90  # how far back "Look back" reaches for mail that has no observations
+LOCAL = "local"  # the mailbox kind whose mail the companion app sends
 NO_RULES = "No filter rules are on, so nothing was read."
 RuleSet = Sequence[Any]
 # Tells a Staff member something: (username, title, text, tone).
@@ -44,6 +45,7 @@ class MailboxSources(Protocol):
 
     async def get(self, mailbox_id: str) -> Any | None: ...
     async def connection(self, row: Any) -> Connection: ...
+    async def uploaded(self, row: Any) -> Any: ...
     async def rules(self, mailbox_id: str) -> RuleSet: ...
     async def record(self, mailbox_id: str, **values) -> None: ...
     async def due(self, now: datetime) -> list[Any]: ...
@@ -137,11 +139,13 @@ class PipelineService:
                  notify: Notify | None = None, tracker: RunTracker | None = None, model: str = "",
                  prices: tuple[Decimal | None, Decimal | None] = (None, None),
                  services: tuple[str, ...] = (),
-                 follow_up: Callable[..., Awaitable] | None = None) -> None:
+                 follow_up: Callable[..., Awaitable] | None = None,
+                 after_run: Callable[..., Awaitable] | None = None) -> None:
         self._sources, self._results, self._provider = sources, results, provider_factory
         self._llm, self._categories, self._concurrency, self._saver = llm, categories, max_concurrency, saver
         self._notify, self._tracker, self._follow_up = notify, tracker, follow_up
         self._model, self._prices, self._services = model, prices, services
+        self._after_run = after_run
 
     async def run_mailbox(self, mailbox_id: str, run_id: str | None = None) -> RunSummary:
         """Never raises for a mailbox or model problem: the outcome is written on the mailbox's `last_status`.
@@ -174,9 +178,24 @@ class PipelineService:
             status, problem = f"The run failed ({failure_code(error, 'pipeline')}). It will be tried again.", True
         await self._sources.record(mailbox_id, last_status=status, last_run_at=datetime.now(UTC))
         await self._end(run_id, "failed" if problem else "done", status)
-        await self._tell(row, status, "danger" if problem or summary.failed else "success")
+        trouble = bool(problem or summary.failed)
+        # A local mailbox runs once per batch; its good news is told once, when the app finishes its sync.
+        if trouble or row.provider_kind != LOCAL:
+            await self._tell(row, status, "danger" if trouble else "success")
         await self._follow(row)
+        if not problem and self._after_run is not None:
+            try:
+                await self._after_run(row)
+            except Exception:  # noqa: BLE001 - the next sync tries again
+                logger.exception("could not queue what is still waiting for mailbox %s", row.uuid)
         return summary
+
+    async def _open(self, row) -> tuple[Any, str]:
+        """The mailbox's mail, and how the log says it is ready."""
+        if row.provider_kind == LOCAL:
+            return await self._sources.uploaded(row), "Reading the mail the companion app sent."
+        provider = self._provider(row.provider_kind, await self._sources.connection(row))
+        return provider, f"Ready to read {row.host}:{row.port}."
 
     async def _tell(self, row, status: str, tone: str) -> None:
         """A finished run is reported to the mailbox's owner; failing to say so never fails the run."""
@@ -239,9 +258,9 @@ class PipelineService:
         await self._follow(row)
 
     async def _look_back(self, row, log: "_Log", run_id: str, tally: dict[str, int]) -> str:
-        await log("connect", "running", f"Preparing the connection to {row.host}.")
-        provider = self._provider(row.provider_kind, await self._sources.connection(row))
-        await log("connect", "done", f"Ready to read {row.host}:{row.port}.")
+        await log("connect", "running", f"Preparing the connection to {row.host or row.name}.")
+        provider, ready = await self._open(row)
+        await log("connect", "done", ready)
         waiting = [result.message_id for result in await self._results.unobserved(row.uuid, backfill_since())]
         await log("fetch", "running", f"Looking for {len(waiting)} emails on the mail server.", total=len(waiting))
         for start in range(0, len(waiting), FETCH_LIMIT):
@@ -285,9 +304,9 @@ class PipelineService:
         log = await self._begin(row, run_id, KIND_EMAIL, message_id)
         stage = "connect"
         try:
-            await log("connect", "running", f"Preparing the connection to {row.host}.")
-            provider = self._provider(row.provider_kind, await self._sources.connection(row))
-            await log("connect", "done", f"Ready to read {row.host}:{row.port}.")
+            await log("connect", "running", f"Preparing the connection to {row.host or row.name}.")
+            provider, ready = await self._open(row)
+            await log("connect", "done", ready)
             stage = "fetch"
             await log("fetch", "running", "Looking for the email on the mail server.")
             mail = await asyncio.to_thread(provider.find, message_id)
@@ -317,10 +336,10 @@ class PipelineService:
     async def _run(self, row, rules: RuleSet, summary: RunSummary, log: "_Log", run_id: str) -> str:
         stage = "connect"
         try:
-            await log("connect", "running", f"Preparing the connection to {row.host}.")
-            connection = await self._sources.connection(row)
-            provider = self._provider(row.provider_kind, connection)
-            await log("connect", "done", f"Ready to read {row.host}:{row.port} as {row.username}.")
+            await log("connect", "running", f"Preparing the connection to {row.host or row.name}.")
+            provider, ready = await self._open(row)
+            await log("connect", "done", ready if row.provider_kind == LOCAL
+                      else f"{ready[:-1]} as {row.username}.")
             stage = "fetch"
             since = f" after message {row.last_uid}" if row.last_uid else ""
             await log("fetch", "running", f"Reading up to {FETCH_LIMIT} emails{since}.")

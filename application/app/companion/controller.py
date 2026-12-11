@@ -7,7 +7,7 @@ from litestar import Controller, Request, get, post
 from service_kit.errors import AppError, ErrorCode
 
 from app.companion.intake import Intake
-from app.companion.schemas import BATCH_LIMIT, MAX_BATCH_BYTES, Batch, Received
+from app.companion.schemas import BATCH_LIMIT, MAX_BATCH_BYTES, Batch, Received, SyncDone
 from app.companion.sessions import CompanionSessions, NotSignedIn, Tokens
 
 PATH = "/api/companion/v1"
@@ -121,3 +121,8 @@ class CompanionController(Controller):
         if len(data.messages) > BATCH_LIMIT:
             raise AppError(ErrorCode.REQUEST_REJECTED, f"Send at most {BATCH_LIMIT} messages at a time.", 413)
         return await intake(request).receive(mailbox, device, data.messages)
+
+    @post("/mailboxes/{mailbox_id:str}/sync/finish", status_code=204)
+    async def finish(self, request: Request, mailbox_id: str, data: SyncDone) -> None:
+        actor, device = await signed_in(request)
+        await intake(request).finish(await own_mailbox(request, actor, mailbox_id), device, data)

@@ -10,11 +10,12 @@ from service_kit.columns import now
 
 from app.companion.models import CompanionDevice, CompanionMessage
 from app.companion.repository import CompanionRepository
-from app.companion.schemas import BATCH_LIMIT, MAX_TEXT, Incoming, Received
+from app.companion.schemas import BATCH_LIMIT, MAX_TEXT, Incoming, Received, SyncDone
 from app.mail_providers.base import RawEmail
 from app.mailrules import carries_quote
 
 HISTORY_DAYS = 365  # how far back the app's first sync goes: the ledger's history
+Notify = Callable[[str, str, str, str], Awaitable[None]]  # (username, title, text, tone)
 # Raise this when the way rules are matched changes, so apps send their mail again.
 MATCHING = "1"
 
@@ -67,8 +68,19 @@ def _forget_words(row: CompanionMessage) -> None:
 
 class Intake:
     def __init__(self, repository: CompanionRepository, mailboxes: Mailboxes,
-                 queue_run: Callable[[str], Awaitable[None]]) -> None:
+                 queue_run: Callable[[str], Awaitable[None]],
+                 pending: Callable[[str], Awaitable[bool]], notify: Notify) -> None:
         self._repository, self._mailboxes, self._queue_run = repository, mailboxes, queue_run
+        self._pending, self._notify = pending, notify
+
+    async def finish(self, mailbox: Any, device: CompanionDevice, done: SyncDone) -> None:
+        """The app has sent everything it had: say so once, and take up anything a run has not reached."""
+        await self._repository.change(CompanionDevice, device.uuid, last_sync_at=now())
+        if await self._pending(mailbox.uuid):
+            await self._queue_run(mailbox.uuid)
+        if done.sent > 0:
+            await self._notify(mailbox.owner_username, f"Mail received: {mailbox.name}",
+                               f"{done.sent} emails received, {done.matched} matched your rules.", "success")
 
     async def config(self, mailbox: Any) -> dict:
         rules = await self._mailboxes.rules(mailbox.uuid)

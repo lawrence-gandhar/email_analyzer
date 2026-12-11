@@ -38,3 +38,11 @@ class Received:
     accepted: int = 0
     matched: int = 0
     duplicates: int = 0
+
+
+@dataclass
+class SyncDone:
+    sent: int = 0
+    matched: int = 0
+    failed: int = 0
+    duration_ms: int = 0

@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from service_kit.repository import Repository
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 
 from app.companion.models import CompanionDevice, CompanionMessage
 
@@ -36,3 +36,34 @@ class CompanionRepository(Repository):
             CompanionMessage.matched.is_(True), CompanionMessage.message_id.in_(message_ids[-200:])).limit(1)
         async with self._sessions() as session:
             return await session.scalar(query) is not None
+
+    async def matched_after(self, mailbox_id: str, number: int, limit: int) -> list[CompanionMessage]:
+        query = select(CompanionMessage).where(
+            CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.folder == "inbox",
+            CompanionMessage.matched.is_(True), CompanionMessage.id > number
+        ).order_by(CompanionMessage.id).limit(limit)
+        async with self._sessions() as session:
+            return list(await session.scalars(query))
+
+    async def with_text(self, mailbox_id: str, message_id: str) -> CompanionMessage | None:
+        """The stored email with this Message-ID that still has its words, the received copy first."""
+        rows = await self.find(
+            CompanionMessage, CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.message_id == message_id,
+            or_(CompanionMessage.body_text != "", CompanionMessage.body_html != ""), order=CompanionMessage.folder)
+        return rows[0] if rows else None
+
+    async def numbers(self, mailbox_id: str, folder: str, since: datetime) -> list[int]:
+        query = select(CompanionMessage.id).where(
+            CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.folder == folder,
+            or_(CompanionMessage.sent_at.is_(None), CompanionMessage.sent_at >= since)
+        ).order_by(CompanionMessage.id)
+        async with self._sessions() as session:
+            return list(await session.scalars(query))
+
+    async def by_numbers(self, mailbox_id: str, folder: str, numbers: list[int]) -> list[CompanionMessage]:
+        found: list[CompanionMessage] = []
+        for start in range(0, len(numbers), 500):
+            found += await self.find(
+                CompanionMessage, CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.folder == folder,
+                CompanionMessage.id.in_(numbers[start:start + 500]), order=CompanionMessage.id)
+        return found

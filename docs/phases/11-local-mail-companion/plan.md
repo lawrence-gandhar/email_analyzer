@@ -10,7 +10,7 @@ Detailed steps: [server plan](../../superpowers/plans/2026-12-11-local-mail-comp
 - `[x]` 2. Tables and migration
 - `[x]` 3. Sign-in and JWT sessions
 - `[x]` 4. Receiving batches
-- `[ ]` 5. The `local` provider and automatic analysis
+- `[x]` 5. The `local` provider and automatic analysis
 - `[ ]` 6. Logging, linked computers and revoke
 - `[ ]` 7. Docs and end-to-end check
 

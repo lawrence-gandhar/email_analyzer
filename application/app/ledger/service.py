@@ -137,7 +137,8 @@ class LedgerService:
             out = direction == "out"
             rows.append(MailMessage(mailbox_id=mailbox.uuid, message_id=mail.message_id, thread_key=thread,
                                     direction=direction, client=client, sent_at=_aware(mail.date).astimezone(UTC),
-                                    carries_quote=out and carries_quote(mail.subject, mail.attachments),
+                                    carries_quote=out and (carries_quote(mail.subject, mail.attachments) if mail.quote is None
+                                                           else mail.quote),
                                     has_attachment=bool(mail.attachments), sent_here=folder == "sent", **_people(mail, client)))
             if mail.uid in new_sent and out:
                 result.new_sent.append(Sent(mail, thread, client))

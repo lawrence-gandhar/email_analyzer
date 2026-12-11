@@ -28,7 +28,13 @@ built yet. It signs in with a Staff account (the API is in
 the account or changing its role ends it at once. Mail arrives at most 10 at a time. The
 mailbox's rules are applied on arrival: an email that matches none keeps no subject, text or file name (only who, when
 and which conversation, and nothing with **Track open loops and clients** off). The exception is your reply in a
-conversation whose incoming email matched, whose text is kept to find promises. Upgrading adds migration 0032, which `docker compose up --build` applies.
+conversation whose incoming email matched, whose text is kept to find promises.
+
+Each batch with matching mail is analyzed at once by the same pipeline, oldest first, 50 emails a run, one run at a
+time; more runs follow until nothing waits. Successful runs add no notification: one is added when the app finishes a
+sync. Failures are reported as usual. **Deleting** a Local mailbox's results also deletes the uploaded copy, and
+because the app does not send it again, deleted emails do not come back (unless the rules change, which makes the app
+send the last 12 months again). **Clear all** therefore also empties its client history until then. Upgrading adds migration 0032, which `docker compose up --build` applies.
 
 ## Roles
 

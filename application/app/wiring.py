@@ -1,5 +1,6 @@
 """Where the mailbox and filter features are handed to the pipeline, which knows neither."""
 
+import asyncio
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -17,6 +18,8 @@ from app.contacts.pipeline import Line, contacts, dependency
 from app.contacts.service import ContactService
 from app.accounts.models import MANAGEMENT_ROLE, Staff
 from app.actions.repository import ActionRepository
+from app.companion.provider import LocalProvider
+from app.companion.repository import CompanionRepository
 from app.dashboards import facts as board
 from app.dashboards.kpis import Ask, KpiFacts, Message as KpiMessage, Promise
 from app.dashboards.repository import BriefingRepository
@@ -54,6 +57,7 @@ from app.opportunities.models import OpportunityDecision
 from app.opportunities.pipeline import (OPEN_STAGES, Decision, Detail, Mail, Signal, build, growth as growth_of,
                                         merge)
 from app.pipeline.findings import signal_quotes
+from app.pipeline import jobs
 from app.pipeline.models import ClearedUsage, KeptUsage, PipelineResult
 from app.prompts.repository import PromptRepository
 from app.prompts.service import in_force
@@ -88,13 +92,58 @@ class CompanionMailboxes:
         return matches(email, rules)
 
 
+def local_pending(sessions):
+    """Whether a Local mailbox holds uploaded mail that no run has taken yet."""
+    mailboxes, uploads = MailboxRepository(sessions), CompanionRepository(sessions)
+
+    async def pending(mailbox_id: str) -> bool:
+        row = await mailboxes.get(Mailbox, mailbox_id)
+        if row is None or row.provider_kind != LOCAL or not row.is_active:
+            return False
+        if await uploads.matched_after(row.uuid, row.last_uid or 0, 1):
+            return True
+        if not row.track_loops:
+            return False
+        state, since = json.loads(row.ledger_state or "{}"), datetime.now(UTC) - HISTORY
+        for folder in ("inbox", "sent"):
+            numbers = await uploads.numbers(row.uuid, folder, since)
+            cursor = state.get(folder) or {}
+            if numbers and ("low" not in cursor or numbers[-1] > cursor["high"] or numbers[0] < cursor["low"]):
+                return True
+        return False
+
+    return pending
+
+
+def local_follow_up(sessions, enqueue):
+    """After a good run: queue another while there is more, but only when this one got somewhere, so mail that
+    cannot be taken never queues runs without end."""
+    pending, mailboxes = local_pending(sessions), MailboxRepository(sessions)
+
+    async def follow(before) -> None:
+        if before.provider_kind != LOCAL:
+            return
+        now_ = await mailboxes.get(Mailbox, before.uuid)
+        if now_ is None or (now_.last_uid, now_.ledger_state) == (before.last_uid, before.ledger_state):
+            return
+        if await pending(before.uuid):
+            await enqueue(jobs.KIND, before.uuid)
+
+    return follow
+
+
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
                  prompts: PromptRepository, ledger: LedgerService, mail: LedgerRepository, loops: LoopService,
-                 observations: ObservationService, analyzed: Callable, own_domains: tuple[str, ...] = ()) -> None:
+                 observations: ObservationService, analyzed: Callable, own_domains: tuple[str, ...] = (),
+                 uploads: CompanionRepository | None = None) -> None:  # None: no Local mailboxes
         self._mailboxes, self._service, self._filters, self._prompts = mailboxes, service, filters, prompts
         self._ledger, self._mail, self._loops, self._own_domains = ledger, mail, loops, own_domains
         self._observations, self._analyzed = observations, analyzed
+        self._uploads = uploads
+
+    async def uploaded(self, row):
+        return LocalProvider(self._uploads, row.uuid, asyncio.get_running_loop())
 
     async def track(self, row, provider) -> list:
         """Bring the mail ledger up to date and give back what we newly sent in conversations that are analyzed.
