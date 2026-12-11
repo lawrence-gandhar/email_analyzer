@@ -32,7 +32,7 @@ FETCH_LIMIT = 50
 BACKFILL_DAYS = 90  # how far back "Look back" reaches for mail that has no observations
 LOCAL = "local"  # the mailbox kind whose mail the companion app sends
 NO_RULES = "No filter rules are on, so nothing was read."
-CLIENT_OFF = "This client is not active, so their mail is not analyzed."
+CLIENT_OFF = "This sender is ignored or their client is off, so their mail is not analyzed."
 RuleSet = Sequence[Any]
 # Tells a Staff member something: (username, title, text, tone).
 Notify = Callable[..., Awaitable[None]]  # and where to read more

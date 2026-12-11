@@ -57,3 +57,17 @@ class ClientTrash(Base):
     mailbox_id: Mapped[str] = mapped_column(Text, default="")  # empty for a row of no one mailbox
     table_name: Mapped[str] = mapped_column(Text)
     row: Mapped[str] = mapped_column(Text)  # JSON
+
+
+class IgnoreRule(Base):
+    """Senders one Staff user never wants read, in any of their mailboxes."""
+
+    __tablename__ = "ignore_rule"
+    __table_args__ = (UniqueConstraint("owner_username", "kind", "value", name="uq_ignore_rule_value"),)
+
+    id: Mapped[int] = primary_id()
+    uuid: Mapped[str] = reference_id()
+    owner_username: Mapped[str] = mapped_column(Text, index=True)
+    kind: Mapped[str] = mapped_column(Text)  # address | domain | pattern
+    value: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created()

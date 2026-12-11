@@ -40,6 +40,14 @@ touched. A client's own reply target stays under the old name when its history i
 analyzed before this version, in a mailbox with tracking off, does not say who it went to and is not removed with its
 client. `beat` purges what is due every minute, so restart `worker` and `beat` after upgrading (migration 0033).
 
+## Ignore list
+
+Each Staff user can list senders that are never read, in any of their mailboxes, Inbox or Sent: an **address**
+(`mailer@shopify.com`), a **domain** with its subdomains (`microsoft.com`) or a **pattern**, a regular expression
+searched in the From address, ignoring case (`no-?reply`). Ignored mail is not analyzed, counted or stored, whatever
+the mailbox rules say. A client added by hand is still read, and a sent email is ignored only when everyone it went to
+is. (Migration 0035.)
+
 ## Local mailboxes
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no

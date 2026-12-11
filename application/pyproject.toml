@@ -12,6 +12,7 @@ dependencies = [
   "nh3>=0.2,<1",
   "imap-tools>=1.17,<2",
   "PyJWT>=2.10,<3",
+  "regex>=2024.4",
 ]
 
 [project.optional-dependencies]
