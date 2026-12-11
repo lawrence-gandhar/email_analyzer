@@ -98,3 +98,22 @@ fn logout_tells_the_server_and_forgets_the_token() {
     assert_eq!(server.paths(), ["POST /login", "POST /logout"]);
     assert_eq!(kept(&store), None);
 }
+
+#[test]
+fn the_config_carries_the_ignore_list_and_an_older_server_without_one_still_works() {
+    let server = Server::start(|request| {
+        let mut config = json!({"rules": [], "rules_version": "1", "accepting": true, "history_days": 365, "batch_limit": 10});
+        if request.path.contains("/new/") {
+            config["ignored"] = json!([{"kind": "domain", "value": "shop.com"}]);
+        }
+        match request.path.ends_with("/login") {
+            true => (200, tokens(1)),
+            false => (200, config),
+        }
+    });
+    let client = client(&server.url, &Memory::default());
+    client.login("ann", "s3cret", "laptop").unwrap();
+    let ignored = client.config("new").unwrap().ignored;
+    assert_eq!((ignored[0].kind.as_str(), ignored[0].value.as_str()), ("domain", "shop.com"));
+    assert!(client.config("old").unwrap().ignored.is_empty());
+}

@@ -83,10 +83,13 @@ async function drawSetup() {
 }
 
 async function drawRules() {
-  const rules = await invoke("rules");
+  const { rules, ignored } = await invoke("rules");
   $("rule-list").replaceChildren(...(rules.length
     ? rules.map((r) => element("li", `${r.field} ${r.match} “${r.value}”`))
     : [element("li", "No rules yet, so nothing is sent. Add one in the web app.")]));
+  $("ignore-list").replaceChildren(...(ignored.length
+    ? ignored.map((i) => element("li", `${i.kind} “${i.value}”`))
+    : [element("li", "Nothing is ignored.")]));
 }
 
 const EVENTS = { sync: "Synced", sync_failed: "Sync failed", folder_unreadable: "A folder could not be read",

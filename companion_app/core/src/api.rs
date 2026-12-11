@@ -68,9 +68,18 @@ pub struct Rule {
     pub value: String,
 }
 
+/// A sender the server drops: shown here, set in the web app.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Ignored {
+    pub kind: String,
+    pub value: String,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Config {
     pub rules: Vec<Rule>,
+    #[serde(default)] // an older server sends none
+    pub ignored: Vec<Ignored>,
     pub rules_version: String,
     pub accepting: bool,
     pub history_days: i64,

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use companion_core::api::{ApiError, Client, Rule, TokenStore};
+use companion_core::api::{ApiError, Client, Config, TokenStore};
 use companion_core::message::Folder;
 use companion_core::state::{self, Selected, State};
 use companion_core::thunderbird::{self, Account};
@@ -161,9 +161,10 @@ impl Engine {
         self.client()?.mailboxes().map_err(|error| self.failed(error))
     }
 
-    pub fn rules(&self) -> Result<Vec<Rule>, String> {
+    /// The chosen mailbox's rules and the ignore list.
+    pub fn rules(&self) -> Result<Config, String> {
         let mailbox = self.inner().state.mailbox_id.clone();
-        self.client()?.config(&mailbox).map(|config| config.rules).map_err(|error| self.failed(error))
+        self.client()?.config(&mailbox).map_err(|error| self.failed(error))
     }
 
     pub fn accounts(&self) -> Vec<Account> {
