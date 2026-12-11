@@ -123,12 +123,15 @@ impl Engine {
         let client = client(server).map_err(|error| error.to_string())?;
         let device = gethostname::gethostname().to_string_lossy().into_owned();
         let remembered = client.login(username, password, &device).map_err(|error| error.to_string())?;
+        let mailboxes = client.mailboxes().map_err(|error| error.to_string())?;
+        let own: Vec<&str> = mailboxes.iter().map(|mailbox| mailbox.id.as_str()).collect();
         let mut inner = self.inner();
         if inner.state.server != server {
             // Another server: its mailboxes and rules are not these.
             inner.state = State { interval_minutes: inner.state.interval_minutes, ..State::default() };
             inner.state.server = server.to_string();
         }
+        inner.state.keep_only(&own);
         inner.client = Some(Arc::new(client));
         inner.remembered = remembered;
         inner.problem.clear();

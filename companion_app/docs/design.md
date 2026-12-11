@@ -1,7 +1,7 @@
 # Companion app design
 
 Built with Tauri (Rust core, HTML/CSS interface) for Windows and Linux. Part of
-[phase 11](../../docs/phases/11-local-mail-companion/design.md). Not built yet.
+[phase 11](../../docs/phases/11-local-mail-companion/design.md). Built, except what is under **Updates**.
 
 ## Screens
 
@@ -22,7 +22,7 @@ Built with Tauri (Rust core, HTML/CSS interface) for Windows and Linux. Part of
 | Home | Connection, last and next sync, Sync now, Pause, the interval (1 to 1440 minutes, default 15) |
 | Rules | The mailbox's rules, read only, with **Edit in web app** |
 | Activity | The local log: each sync with counts and errors |
-| Settings | Change folders, Disconnect, version, Check for updates |
+| Settings | Change folders, Disconnect, version. Check for updates comes with Part 4 |
 
 Closing the window quits and says syncing will stop. Only one copy runs.
 
@@ -30,6 +30,7 @@ Closing the window quits and says syncing will stop. Only one copy runs.
 
 - Thunderbird profiles are found on Windows (`%APPDATA%\Thunderbird`) and Linux (`~/.thunderbird`, Snap, Flatpak).
 - Files are opened read-only and read as a stream. Drafts, Trash and Junk are never offered.
+- Signing in as someone else forgets the previous person's mailbox and folders.
 - The position in each file is remembered. A file that shrank or changed before that position (compaction) is read
   again, and known Message-IDs are skipped.
 - Deleted but not yet compacted messages and a half-written last message are skipped.
@@ -51,5 +52,5 @@ A network failure is logged, shown on Home and retried at the next interval, or 
 
 ## Updates
 
-Checked at start and once a day. The user clicks Update; the download's signature is verified first. Where a package
+Not built yet (Part 4). Checked at start and once a day. The user clicks Update; the download's signature is verified first. Where a package
 type cannot update itself, the new installer is downloaded for the user to run.

@@ -19,11 +19,35 @@ docker compose up --build
 The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default (navy, one shade for every panel, with a blue accent and blue-tinted borders), with a light theme behind the sun or moon button in the top bar. Style and
 script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
 
-## Local mailboxes (being built)
+## Local mailboxes
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
-server or password, and the application never polls it. A desktop companion app will send its mail; the app is not
-built ([companion_app/](companion_app/); tests: `companion_app/dev.sh cargo test`, which needs only Docker). Built so far: reading mail files, preparing batches, finding folders, keeping settings and a log, signing in, syncing, and the window. It signs in with a Staff account (the API is in
+server or password, and the application never polls it. The desktop companion app
+([companion_app/](companion_app/)) sends its mail.
+
+### Companion app
+
+Build the installers (needs only Docker; the first build downloads about 2 GB):
+
+```bash
+cd companion_app
+./dev.sh sh -c 'cd src-tauri && cargo tauri build --bundles deb,appimage'
+```
+
+They appear under `companion_app/target/release/bundle/`. On Ubuntu or Debian install the `.deb` with
+`sudo apt install "./companion_app/target/release/bundle/deb/Email Analyzer Companion_0.1.0_amd64.deb"`; elsewhere
+make the AppImage executable and run it. Then sign in with your server address and Staff account, pick the Local
+mailbox and your Thunderbird account, and tick the folders it may read, each as Inbox or Sent. It sends mail only
+while it is open, at the interval you set on **Home**; rules are changed in the web app. The sign-in is kept in the
+system keychain (without one you sign in each time). Windows installers, downloads from the web app and update
+checks are not built yet.
+
+Tests: `companion_app/dev.sh cargo test`. To try it with made-up mail, `python scripts/e2e/make_profile.py <folder>`
+writes a Thunderbird profile; run the app with `HOME=<folder>`.
+
+### What the server does
+
+It signs in with a Staff account (the API is in
 [companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling
 the account or changing its role ends it at once. Mail arrives at most 10 at a time. The
 mailbox's rules are applied on arrival: an email that matches none keeps no subject, text or file name (only who, when

@@ -55,6 +55,19 @@ impl Default for State {
     }
 }
 
+impl State {
+    /// After a sign-in: a mailbox that is not this person's takes its folders and history with it.
+    pub fn keep_only(&mut self, mailbox_ids: &[&str]) {
+        if !mailbox_ids.contains(&self.mailbox_id.as_str()) {
+            self.mailbox_id.clear();
+            self.mailbox_name.clear();
+            self.folders.clear();
+            self.rules_version.clear();
+            self.last_sync = None;
+        }
+    }
+}
+
 pub fn load(dir: &Path) -> State {
     let Ok(text) = fs::read_to_string(dir.join(FILE)) else { return State::default() };
     match serde_json::from_str::<State>(&text) {

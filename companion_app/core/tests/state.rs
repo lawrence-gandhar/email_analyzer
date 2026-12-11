@@ -76,3 +76,16 @@ fn detail_keeps_numbers_and_codes_only() {
     assert_eq!(keys, ["count", "error", "ok", "version"]);
     assert_eq!(kept.detail["error"], "network");
 }
+
+#[test]
+fn another_persons_choices_are_forgotten() {
+    let chosen = State { mailbox_id: "mine".into(), mailbox_name: "Mine".into(), rules_version: "1".into(),
+                         folders: vec![Selected::new("/mail/Inbox".into(), Folder::Inbox)], ..State::default() };
+    let mut same = chosen.clone();
+    same.keep_only(&["other", "mine"]);
+    assert_eq!((same.mailbox_id.as_str(), same.folders.len()), ("mine", 1));
+    let mut different = chosen;
+    different.keep_only(&["theirs"]);
+    assert!(different.mailbox_id.is_empty() && different.mailbox_name.is_empty() && different.folders.is_empty());
+    assert!(different.rules_version.is_empty() && different.last_sync.is_none());
+}
