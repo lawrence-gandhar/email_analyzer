@@ -126,7 +126,7 @@ has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard
 escalations and clients gone quiet. Below them are emails
 processed, tokens and cost over 7, 30 or 90 days or all time, then the person's own client feeling and message volume
 by month, clients to watch and open escalations, then their email analysis over the same period: spend and emails per
-day, sentiment, categories, and figures by mailbox, model and task. Pages use the full window width. The bar charts, and the Clients to watch and Open escalations lists, sit two to a row, one on a narrow screen. Analyzed mail with no entry in the client history (for example from your own company's
+day, sentiment, categories, and figures by mailbox, model and task. Pages use the full window width. The app is dark by default; the sun or moon button in the top bar switches to light, and the menu can be collapsed to its icons. Both choices are remembered by the browser. The bar charts, and the Clients to watch and Open escalations lists, sit two to a row, one on a narrow screen. Analyzed mail with no entry in the client history (for example from your own company's
 domain) is left out of the client figures, and the page says how much.
 
 **Delivery.** From dates and directions only, over the last 90 days: client mail with no reply past the reply

@@ -1,11 +1,11 @@
 .ui-compare__scroll { overflow-x: auto; }
 .ui-compare { width: 100%; border-collapse: collapse; }
 .ui-compare th, .ui-compare td { padding: 0.65rem 1rem; border-bottom: 1px solid var(--ui-border); vertical-align: top; text-align: left; }
-.ui-compare thead th { background: var(--ui-surface); }
+.ui-compare thead th { background: var(--ui-solid); }
 .ui-compare tbody th { font-weight: 500; min-width: 12rem; }
 .ui-compare small { color: var(--ui-muted); font-weight: 400; }
 .ui-compare__facts { margin: 0.25rem 0 0; padding: 0; list-style: none; color: var(--ui-muted); font-size: 0.8125rem; font-weight: 400; }
 .ui-compare__cell summary { cursor: pointer; list-style: none; }
 .ui-compare__quote { margin: 0.35rem 0 0; padding-left: 0.75rem; border-left: 2px solid var(--ui-border); color: var(--ui-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
-.ui-compare__summary th, .ui-compare__summary td { background: var(--ui-surface); }
+.ui-compare__summary th, .ui-compare__summary td { background: var(--ui-solid); }
 .ui-compare__nobody { margin: 0.75rem 1rem 0; color: var(--ui-muted); }

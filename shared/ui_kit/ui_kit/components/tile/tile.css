@@ -1,8 +1,10 @@
-.ui-tile { display: flex; align-items: center; gap: 0.9rem; padding: 1.1rem 1.25rem; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
-.ui-tile__icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--ui-radius-small); background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 1.6rem; }
-.ui-tile__label { color: var(--ui-muted); font-size: 0.8125rem; }
-.ui-tile__value { font-size: 1.5rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+/* One compact figure each; a coloured tile has something in it that wants a look. */
+.ui-tile { display: flex; align-items: flex-start; gap: 0.65rem; min-width: 0; padding: 0.75rem; background: var(--ui-surface-sheen), var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); }
+.ui-tile__icon { display: grid; flex-shrink: 0; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--ui-radius-small); background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 1.35rem; }
+.ui-tile__label { color: var(--ui-muted); font-size: 0.8125rem; line-height: 1.3; }
+.ui-tile__value { font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
 .ui-tile--success .ui-tile__icon { background: var(--ui-success-soft); color: var(--ui-success); }
 .ui-tile--danger .ui-tile__icon { background: var(--ui-danger-soft); color: var(--ui-danger); }
 .ui-tile--warning .ui-tile__icon { background: var(--ui-warning-soft); color: var(--ui-warning); }
-.ui-tile-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ui-space); margin-bottom: 1.5rem; }
+.ui-tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--ui-gap); margin-bottom: var(--ui-gap); }
+.ui-stack > .ui-tile-grid { margin-bottom: 0; }

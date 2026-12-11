@@ -1,6 +1,7 @@
-.ui-card { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); overflow: hidden; }
-.ui-card__header { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--ui-border); font-size: 0.875rem; }
-.ui-card__title { margin: 0; font-size: 1rem; font-weight: 600; }
-.ui-card__body .ui-table { border: 0; border-radius: 0; }
+.ui-card { display: flex; flex-direction: column; min-width: 0; background: var(--ui-surface-sheen), var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); overflow: hidden; }
+.ui-card__header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem 0.5rem; font-size: 0.8125rem; }
+.ui-card__title { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.ui-card__body { flex: 1; min-width: 0; }
+.ui-card__body .ui-table { border: 0; border-radius: 0; background: none; box-shadow: none; }
 /* A prompt as written: its line breaks kept, long lines wrapped. */
 .ui-prompt { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; max-height: 20rem; overflow: auto; }

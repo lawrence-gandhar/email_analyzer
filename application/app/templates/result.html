@@ -46,7 +46,7 @@
   {% if row.quoted %}
   <details class="px-3 pb-3">
     <summary class="text-muted">Earlier messages in this thread (not analyzed again)</summary>
-    <pre class="mt-2 mb-0 small" style="white-space: pre-wrap; max-height: 20rem; overflow: auto;">{{ row.quoted }}</pre>
+    <pre class="mt-2 mb-0 small ui-prompt">{{ row.quoted }}</pre>
   </details>
   {% endif %}
   {% endcall %}

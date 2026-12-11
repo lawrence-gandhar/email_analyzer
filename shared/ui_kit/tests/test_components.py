@@ -13,7 +13,8 @@ NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout"
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph", "email_highlight", "column_chart"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph", "email_highlight", "column_chart",
+         "theme_switch"]
 
 
 def render(source: str, **data) -> str:
@@ -578,3 +579,34 @@ def test_a_table_can_offer_rows_to_tick():
     html = render('{% from "table/table.html" import table %}{{ table(data) }}', data=Table(
         "things", [Column("pick", "", select_all=True)], [{"pick": Check("ids", "a1", "Select the first")}]))
     assert 'name="ids" value="a1"' in html and "ui-table__select-all" in html
+
+
+def _page(**data) -> str:
+    return render('{% extends "layout/layout.html" %}{% block content %}Body{% endblock %}', title="Home",
+                  nav=[NavItem("Home", "/", "la-home", True)], actor_name="admin", csrf_token="tok",
+                  brand=Brand("Product A", "Sub", "la-star"), **data)
+
+
+class _Asked:
+    def __init__(self, **cookies):
+        self.cookies = cookies
+
+
+@pytest.mark.parametrize("cookies, theme", [({}, "dark"), ({"theme": "light"}, "light"),
+                                            ({"theme": '"><script>'}, "dark")])
+def test_the_page_is_dark_unless_the_light_theme_was_chosen(cookies, theme):
+    html = _page(request=_Asked(**cookies))
+    assert f'<html lang="en" data-theme="{theme}" data-bs-theme="{theme}">' in html and "<script>" not in html.split("<head>")[0]
+
+
+def test_the_top_bar_offers_the_other_theme():
+    assert "data-theme-switch" in _page()
+
+
+def test_colours_come_from_the_theme_tokens():
+    # The sign-in story and the printed CV are one colour in both themes; video letterboxes are black.
+    fixed = {"cv_document", "auth_card", "connection_route"}
+    found = {sheet.parent.name: re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)", sheet.read_text())
+             for sheet in COMPONENT_DIR.glob("*/*.css") if sheet.parent.name not in fixed}
+    assert {name: [c for c in colours if c != "#000"] for name, colours in found.items()
+            if any(c != "#000" for c in colours)} == {}

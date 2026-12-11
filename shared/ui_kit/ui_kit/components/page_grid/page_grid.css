@@ -1,6 +1,8 @@
-.ui-stack { display: grid; gap: 1.5rem; }
-.ui-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-.ui-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: stretch; }
-@media (max-width: 991.98px) { .ui-pair { grid-template-columns: minmax(0, 1fr); } }
+.ui-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-gap); }
+.ui-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ui-gap); align-items: start; }
+.ui-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-gap); align-items: stretch; }
+.ui-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ui-gap); align-items: stretch; }
+@media (max-width: 991.98px) { .ui-pair, .ui-trio { grid-template-columns: minmax(0, 1fr); } }
 /* A chart half as wide is drawn smaller; its labels are set larger so that they stay readable. */
-.ui-pair .ui-chart__axis { font-size: 17px; }
+.ui-pair .ui-chart__axis { font-size: 15px; }
+.ui-trio .ui-chart__axis { font-size: 22px; }

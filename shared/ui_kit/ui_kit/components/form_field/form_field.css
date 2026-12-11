@@ -1,5 +1,5 @@
 .ui-field { margin-bottom: var(--ui-space); }
 .ui-field__label { margin-bottom: 0.3rem; font-size: 0.875rem; font-weight: 500; }
-.ui-field .form-control, .ui-field .form-select { --bs-border-color: #cbd3e3; border-radius: var(--ui-radius-small); font-size: 0.9375rem; }
+.ui-field .form-control, .ui-field .form-select { --bs-border-color: var(--ui-border-strong); border-radius: var(--ui-radius-small); font-size: 0.9375rem; }
 .ui-field .form-control:focus, .ui-field .form-select:focus { border-color: var(--ui-accent); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
 .ui-field__help { margin-top: 0.3rem; color: var(--ui-muted); font-size: 0.8125rem; }

@@ -1,3 +1,5 @@
+{% from "theme_switch/theme_switch.html" import theme_switch %}
+
 {% macro bell_count(url, count, oob=False) %}
 <span id="bell-count" class="badge rounded-pill text-bg-danger ui-bell__count{% if not count %} d-none{% endif %}"
       hx-get="{{ url }}/count" hx-trigger="every 30s" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>{{ count }}</span>
@@ -8,6 +10,7 @@
   <span class="ui-topbar__title">{{ title }}</span>
   {% if actor_name %}
   <div class="ui-topbar__right">
+    {{ theme_switch() }}
     {% if notifications_url %}
     <div class="dropdown ui-bell">
       <button class="btn btn-sm btn-light ui-bell__button" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
@@ -24,6 +27,7 @@
       <button class="btn btn-sm btn-light ui-button" type="submit"><i class="las la-sign-out-alt"></i>Log out</button>
     </form>
   </div>
+  {% else %}<div class="ui-topbar__right">{{ theme_switch() }}</div>
   {% endif %}
 </header>
 {% endmacro %}

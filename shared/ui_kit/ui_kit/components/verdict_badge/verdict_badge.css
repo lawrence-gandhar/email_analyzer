@@ -1,6 +1,6 @@
 .ui-verdict { white-space: nowrap; }
 .ui-dot { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 50%; vertical-align: middle; }
 .ui-dot--success { background: var(--ui-success); }
-.ui-dot--warning { background: #f0952b; }
+.ui-dot--warning { background: var(--ui-warning); }
 .ui-dot--danger { background: var(--ui-danger); }
-.ui-dot--neutral { background: #b4bccd; }
+.ui-dot--neutral { background: var(--ui-neutral); }

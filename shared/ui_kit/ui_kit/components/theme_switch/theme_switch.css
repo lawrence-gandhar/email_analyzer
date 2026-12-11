@@ -1,0 +1,3 @@
+.ui-theme { font-size: 1.1rem; line-height: 1; }
+.ui-theme__dark, [data-theme="light"] .ui-theme__light { display: none; }
+[data-theme="light"] .ui-theme__dark { display: inline-block; }

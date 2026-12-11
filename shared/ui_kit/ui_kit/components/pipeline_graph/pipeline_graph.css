@@ -12,9 +12,9 @@
 .ui-run__node--pending rect { stroke-dasharray: 4 3; }
 .ui-run__node--pending .ui-run__label { color: var(--ui-muted); }
 .ui-run__node--running rect { stroke: var(--ui-accent); fill: var(--ui-accent-soft); animation: ui-run-pulse 1.2s ease-in-out infinite; }
-.ui-run__node--done rect { stroke: var(--bs-success, #198754); }
-.ui-run__node--failed rect { stroke: var(--bs-danger, #dc3545); fill: var(--bs-danger-bg-subtle, #f8d7da); }
-.ui-run__node--failed .ui-run__caption { color: var(--bs-danger, #dc3545); }
+.ui-run__node--done rect { stroke: var(--ui-success); }
+.ui-run__node--failed rect { stroke: var(--ui-danger); fill: var(--ui-danger-soft); }
+.ui-run__node--failed .ui-run__caption { color: var(--ui-danger); }
 .ui-run__node--skipped rect { stroke-dasharray: 2 4; opacity: 0.6; }
 @keyframes ui-run-pulse { 50% { stroke-width: 3; } }
 .ui-run__head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--ui-border); padding-bottom: 0.4rem; }
@@ -22,6 +22,6 @@
 .ui-run__log { list-style: none; margin: 0; padding: 0; max-height: 14rem; overflow-y: auto; font: 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .ui-run__log li { display: grid; grid-template-columns: 5.5rem 6.5rem 1fr; gap: 0.5rem; padding: 0.1rem 0; }
 .ui-run__log time, .ui-run__tag { color: var(--ui-muted); }
-.ui-run__log .is-failed .ui-run__text { color: var(--bs-danger, #dc3545); }
-.ui-run__log .is-done .ui-run__text { color: var(--bs-success, #198754); }
+.ui-run__log .is-failed .ui-run__text { color: var(--ui-danger); }
+.ui-run__log .is-done .ui-run__text { color: var(--ui-success); }
 .ui-run__item { opacity: 0.7; }
