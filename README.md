@@ -23,7 +23,7 @@ script addresses carry a fingerprint of their content, so after an upgrade a nor
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
 server or password, and the application never polls it. A desktop companion app will send its mail; the app is not
-built yet.
+built yet. Upgrading adds migration 0032, which `docker compose up --build` applies.
 
 ## Roles
 

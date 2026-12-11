@@ -7,7 +7,7 @@ Design: [design.md](design.md). One branch per part; each part is usable and tes
 Detailed steps: [server plan](../../superpowers/plans/2026-12-11-local-mail-companion-server.md).
 
 - `[x]` 1. Local mailbox type
-- `[ ]` 2. Tables and migration
+- `[x]` 2. Tables and migration
 - `[ ]` 3. Sign-in and JWT sessions
 - `[ ]` 4. Receiving batches
 - `[ ]` 5. The `local` provider and automatic analysis

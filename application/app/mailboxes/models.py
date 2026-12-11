@@ -29,6 +29,7 @@ class Mailbox(Base):
     private: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # kept from Management
     ledger_state: Mapped[str] = mapped_column(Text, default="{}")  # JSON: how far each folder has been recorded
     last_uid: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sent_uid: Mapped[int | None] = mapped_column(Integer, nullable=True)  # how far into Sent
     last_status: Mapped[str] = mapped_column(Text, default="")
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)  # the latest tracked run, to View
