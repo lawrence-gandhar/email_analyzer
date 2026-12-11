@@ -17,9 +17,11 @@ from app.mailboxes.repository import MailboxRepository
 from app.runstate import QUEUED
 
 SECURITY = ("ssl", "starttls", "none")
-PROTOCOLS = ("imap", "pop3")
+LOCAL = "local"  # no server: the companion app sends the mail
+PROTOCOLS = ("imap", "pop3", LOCAL)
 HOSTNAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
 CONNECTION_WORKS = "Connection works."
+ADDRESS = re.compile(r"[^@\s]+@[^@\s]+")
 ProviderFactory = Callable[[str, Connection], MailProvider]
 
 
@@ -70,7 +72,8 @@ class MailboxService:
         return self._cipher.decrypt(Sealed(row.secret_token, row.secret_key_id), context=row.uuid)
 
     async def connection_for(self, row: Mailbox) -> Connection:
-        return Connection(row.host, row.port, row.security, row.username, await self.open_secret(row))
+        secret = "" if row.provider_kind == LOCAL else await self.open_secret(row)
+        return Connection(row.host, row.port, row.security, row.username, secret)
 
     async def add(self, actor: Actor, *, name: str, host: str, port: int, security: str, username: str,
                   secret: str, interval_minutes: int = 15, provider_kind: str = "imap",
@@ -81,8 +84,11 @@ class MailboxService:
         await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
                                                                values["username"], secret))
         row = Mailbox(uuid=new_id(), owner_username=owner, track_loops=track_loops, **values)
-        sealed = self._cipher.encrypt(secret, context=row.uuid)
-        row.secret_token, row.secret_key_id = sealed.token, sealed.key_id
+        if provider_kind == LOCAL:
+            row.secret_token, row.secret_key_id = "", ""
+        else:
+            sealed = self._cipher.encrypt(secret, context=row.uuid)
+            row.secret_token, row.secret_key_id = sealed.token, sealed.key_id
         await self._repository.add(row)
         await self._audit.record(actor.name, "mailbox.added", row.name, "success", {"host": row.host})
         return row
@@ -93,15 +99,17 @@ class MailboxService:
         """An empty secret keeps the stored one. The connection is tested before anything changes."""
         row = await self.get_for_staff(actor, mailbox_id)
         values = await self._validated(name, host, port, security, username, secret, interval_minutes, provider_kind,
-                                       need_secret=False)
-        effective = secret or await self.open_secret(row)
+                                       need_secret=row.provider_kind == LOCAL)  # it has no password to keep
+        effective = "" if provider_kind == LOCAL else secret or await self.open_secret(row)
         await self._check_connection(provider_kind, Connection(values["host"], values["port"], values["security"],
                                                                values["username"], effective))
         if track_loops is not None:
             values["track_loops"] = track_loops
         if (values["host"], values["username"], provider_kind) != (row.host, row.username, row.provider_kind):
             values["ledger_state"] = "{}"  # another maildrop: its folders are numbered afresh
-        if secret:
+        if provider_kind == LOCAL:
+            values |= {"secret_token": "", "secret_key_id": ""}
+        elif secret:
             sealed = self._cipher.encrypt(secret, context=row.uuid)
             values |= {"secret_token": sealed.token, "secret_key_id": sealed.key_id}
         await self._repository.change(Mailbox, row.uuid, **values)
@@ -129,6 +137,8 @@ class MailboxService:
         await self._repository.change(Mailbox, row.uuid, last_status=CONNECTION_WORKS)
 
     async def _check_connection(self, kind: str, connection: Connection) -> None:
+        if kind == LOCAL:
+            return  # nothing to connect to
         try:
             await asyncio.to_thread(self._provider(kind, connection).test_connection)
         except ProviderError as error:
@@ -139,9 +149,16 @@ class MailboxService:
         name, host, username = name.strip(), host.strip(), username.strip()
         errors: dict[str, str] = {}
         if provider_kind not in PROTOCOLS:
-            errors["provider_kind"] = "Choose IMAP or POP3."
+            errors["provider_kind"] = "Choose IMAP, POP3 or Local."
         if not name or len(name) > 100:
             errors["name"] = "Enter a name of up to 100 characters."
+        if provider_kind == LOCAL:
+            if len(username) > 254 or not ADDRESS.fullmatch(username):
+                errors["username"] = "Enter your email address, for example me@company.com."
+            if errors:
+                raise Rejected("invalid", errors)
+            return dict(name=name, host="", port=0, security="none", username=username, interval_minutes=15,
+                        provider_kind=LOCAL)
         if not host or not HOSTNAME.fullmatch(host):
             errors["host"] = "Enter the mail server's host name, for example mail.example.com."
         if not isinstance(port, int) or not 1 <= port <= 65535:

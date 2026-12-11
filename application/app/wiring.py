@@ -40,7 +40,7 @@ from app.loops.models import DISMISSED, OPEN, OpenLoop
 from app.loops.service import Found, LoopService, ownership_gap
 from app.mailboxes.models import Mailbox
 from app.mailboxes.repository import MailboxRepository
-from app.mailboxes.service import MailboxService
+from app.mailboxes.service import LOCAL, MailboxService
 from app.narratives import facts as narrative_facts
 from app.narratives.cite import Fact
 from app.narratives.models import NarrativeUsage
@@ -167,7 +167,8 @@ class PipelineSources:
         await self._mailboxes.change(Mailbox, mailbox_id, **values)
 
     async def due(self, now: datetime):
-        return await self._mailboxes.find(Mailbox, Mailbox.is_active.is_(True))
+        # A local mailbox has nothing to poll: its runs start when the companion app sends mail.
+        return await self._mailboxes.find(Mailbox, Mailbox.is_active.is_(True), Mailbox.provider_kind != LOCAL)
 
     async def prompts(self, mailbox_id: str) -> dict[str, Prompt]:
         return await in_force(self._prompts, mailbox_id)

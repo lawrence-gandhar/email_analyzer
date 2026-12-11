@@ -113,3 +113,35 @@ def test_tracking_is_on_by_default_can_be_switched_off_and_says_when_there_is_no
     with engine.connect() as connection:
         assert connection.execute(text("SELECT track_loops FROM mailbox")).scalar_one() == 0
     assert "No Sent folder found" not in get(web, "/mailboxes").text
+
+
+LOCAL_FORM = {"provider_kind": "local", "name": "My computer", "username": "me@company.com"}
+
+
+def add_local(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    assert post(web, "/mailboxes", LOCAL_FORM).status_code == 204
+    return mailbox_id(web)
+
+
+def test_a_local_mailbox_is_listed_as_local_with_no_connection_test(web):
+    ident = add_local(web)
+    page = web.get("/mailboxes").text
+    assert "Local · mail sent by the companion app" in page and "Waiting for the companion app" in page
+    assert f"/mailboxes/{ident}/test" not in page
+
+
+def test_the_form_for_a_local_mailbox_has_no_server_fields(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    form = web.get("/mailboxes/form?provider_kind=local&name=Kept").text
+    assert 'value="Kept"' in form and "Your email address" in form
+    for field in ("host", "port", "security", "secret", "interval_minutes"):
+        assert f'name="{field}"' not in form
+    assert 'name="host"' in web.get("/mailboxes/form?provider_kind=imap").text
+
+
+def test_the_edit_form_keeps_posting_to_its_mailbox_when_the_protocol_changes(web):
+    ident = add_local(web)
+    assert f'hx-post="/mailboxes/{ident}"' in web.get(f"/mailboxes/form?provider_kind=local&mailbox={ident}").text

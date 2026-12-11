@@ -19,6 +19,12 @@ docker compose up --build
 The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default (navy, one shade for every panel, with a blue accent and blue-tinted borders), with a light theme behind the sun or moon button in the top bar. Style and
 script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
 
+## Local mailboxes (being built)
+
+For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
+server or password, and the application never polls it. A desktop companion app will send its mail; the app is not
+built yet.
+
 ## Roles
 
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff (passwords of 4 to 200 characters) and

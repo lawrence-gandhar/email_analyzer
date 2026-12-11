@@ -1,6 +1,7 @@
 """The Staff pages for mailboxes. Someone else's mailbox is a 404, never a 403, so its existence is not revealed."""
 
 import json
+from dataclasses import replace
 
 from ai_kit.errors import Rejected
 from litestar import Controller, Request, Response, get, post
@@ -12,12 +13,14 @@ from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 
 from app.auth import current_actor
 from app.mailboxes.models import Mailbox
-from app.mailboxes.service import CONNECTION_WORKS, MailboxService
+from app.mailboxes.service import CONNECTION_WORKS, LOCAL, MailboxService
 from app.runstate import in_progress
 
 PATH = "/mailboxes"
 USE = "use_mailboxes"
-PROTOCOL_OPTIONS = (("imap", "IMAP (recommended: keeps your mail on the server)"), ("pop3", "POP3"))
+PROTOCOL_OPTIONS = (("imap", "IMAP (recommended: keeps your mail on the server)"), ("pop3", "POP3"),
+                    (LOCAL, "Local (mail kept on your computer, sent by the companion app)"))
+LOCAL_FIELDS = ("provider_kind", "name", "username", "track_loops")
 TRACK_OPTIONS = (("yes", "Yes: also read the Sent folder, and who wrote to whom and when"),
                  ("no", "No: only analyze the emails my rules match"))
 SECURITY_OPTIONS = (("ssl", "SSL/TLS (usually port 993)"), ("starttls", "STARTTLS (usually port 143)"),
@@ -47,7 +50,7 @@ def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | Non
                 editing: bool = False) -> list[Field]:
     data = data or {"provider_kind": "imap", "port": "993", "security": "ssl", "interval_minutes": "15"}
     errors = errors or {}
-    return [
+    fields = [
         Field("provider_kind", "Protocol", "select", value=data.get("provider_kind", "imap"),
               options=PROTOCOL_OPTIONS, error=errors.get("provider_kind", "")),
         Field("name", "Name", value=data.get("name", ""), required=True, error=errors.get("name", "")),
@@ -67,6 +70,12 @@ def form_fields(data: dict[str, str] | None = None, errors: dict[str, str] | Non
         Field("track_loops", "Track open loops and clients", "select", value=data.get("track_loops", "yes"),
               options=TRACK_OPTIONS),
     ]
+    if data.get("provider_kind") != LOCAL:
+        return fields
+    shown = {field.name: field for field in fields if field.name in LOCAL_FIELDS}
+    shown["username"] = replace(shown["username"], label="Your email address", placeholder="me@company.com",
+                                help="Tells the mail you sent from the mail you received.")
+    return list(shown.values())
 
 
 def form_data(row: Mailbox) -> dict[str, str]:
@@ -94,7 +103,7 @@ def look_back_action(row: Mailbox) -> list[Action]:
 
 
 def last_check(row: Mailbox):
-    status = row.last_status or "Not tested"
+    status = row.last_status or ("Waiting for the companion app" if row.provider_kind == LOCAL else "Not tested")
     try:
         missing = json.loads(row.ledger_state or "{}").get("sent", {}).get("missing")
     except (ValueError, AttributeError):
@@ -111,7 +120,8 @@ def table(rows: list[Mailbox]) -> Table:
                          "la-eye" if row.private else "la-eye-slash",
                          post=f"{PATH}/{row.uuid}/{'visible' if row.private else 'private'}", target="body")
         out.append({
-            "name": Stacked(row.name, f"{row.provider_kind.upper()} · {row.host}:{row.port}"),
+            "name": Stacked(row.name, "Local · mail sent by the companion app" if row.provider_kind == LOCAL
+                            else f"{row.provider_kind.upper()} · {row.host}:{row.port}"),
             "username": row.username,
             "status": Badge("Active", "success") if row.is_active else Badge("Disabled", "danger"),
             "seen": Badge("Private", "warning") if row.private else Badge("Management", "neutral"),
@@ -122,7 +132,8 @@ def table(rows: list[Mailbox]) -> Table:
                                   if row.last_run_id else []),
                                 run_action(row),
                                 *look_back_action(row),
-                                Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test", target="body"),
+                                *([Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test",
+                                          target="body")] if row.provider_kind != LOCAL else []),
                                 private, toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
                                Column("seen", "Seen by"),
@@ -162,13 +173,25 @@ class MailboxController(Controller):
                         problem=refusal.errors.get("connection", ""))
         return redirect(PATH)
 
+    @get("/form")
+    async def form(self, request: Request, provider_kind: str = "imap", name: str = "", username: str = "",
+                   mailbox: str = "") -> Template:
+        """The fields for the chosen protocol, keeping what was typed. A password is never sent here."""
+        if mailbox:
+            await owned(request, mailbox)
+        port = "995" if provider_kind == "pop3" else "993"
+        data = {"provider_kind": provider_kind, "name": name, "username": username, "port": port,
+                "security": "ssl", "interval_minutes": "15"}
+        return page(request, "mailbox_form.html", fields=form_fields(data, editing=bool(mailbox)),
+                    action=f"{PATH}/{mailbox}" if mailbox else PATH, editing=mailbox, problem="")
+
     @get("/{mailbox_id:str}")
     async def edit(self, request: Request, mailbox_id: str) -> Template | Redirect:
         row = await owned(request, mailbox_id)
         if not request.headers.get("HX-Request"):
             return redirect_to_list()
         return page(request, "mailbox_edit_panel.html", title="Edit mailbox", fields=form_fields(form_data(row),
-                    editing=True), action=f"{PATH}/{row.uuid}", problem="")
+                    editing=True), action=f"{PATH}/{row.uuid}", editing=row.uuid, problem="")
 
     @post("/{mailbox_id:str}", status_code=200)
     async def update(self, request: Request, mailbox_id: str, data: FormData) -> Response | Template:
@@ -177,7 +200,8 @@ class MailboxController(Controller):
             await service(request).update(await current_actor(request), mailbox_id, **values(data))
         except Rejected as refusal:
             return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors, editing=True),
-                        action=f"{PATH}/{mailbox_id}", problem=refusal.errors.get("connection", ""))
+                        action=f"{PATH}/{mailbox_id}", editing=mailbox_id,
+                        problem=refusal.errors.get("connection", ""))
         return redirect(PATH)
 
     @post("/{mailbox_id:str}/test", status_code=200)

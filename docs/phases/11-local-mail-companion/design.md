@@ -1,6 +1,6 @@
 # 11 Local mail companion: design
 
-Status: `[ ]` to do.
+Status: `[~]` server being built.
 
 ## Why
 
