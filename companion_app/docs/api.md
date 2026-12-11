@@ -16,7 +16,7 @@ Errors are `{"code": "...", "message": "...", "request_id": "..."}`, as elsewher
 | `POST /mailboxes/{id}/messages` | `messages` (1 to 10) | `accepted`, `matched`, `duplicates` |
 | `POST /mailboxes/{id}/sync/finish` | `sent`, `matched`, `failed`, `duration_ms` | 204 |
 | `POST /logs` | `entries` (1 to 100): `level`, `event`, `detail`, `at` | 204 |
-| `GET /version` | | `version`, `files: [{platform, name, sha256, signature}]` |
+| `GET /version` (Part 4, not built) | | `version`, `files: [{platform, name, sha256, signature}]` |
 
 One message:
 

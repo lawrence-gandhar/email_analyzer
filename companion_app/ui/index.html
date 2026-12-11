@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email Analyzer Companion</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <nav id="tabs" hidden>
+    <button data-tab="home">Home</button>
+    <button data-tab="rules">Rules</button>
+    <button data-tab="activity">Activity</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <p id="notice" role="alert" hidden></p>
+
+  <main id="signin" hidden>
+    <h1>Sign in</h1>
+    <p class="hint">Use the account you sign in to Email Analyzer with. Your password is not kept.</p>
+    <form id="signin-form">
+      <label>Server address <input name="server" type="url" required placeholder="https://mail.example.com"></label>
+      <label>Username <input name="username" required autocomplete="username"></label>
+      <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="primary">Sign in</button>
+    </form>
+  </main>
+
+  <main id="setup" hidden>
+    <h1>Choose what to send</h1>
+    <label>Mailbox in Email Analyzer <select id="mailbox"></select></label>
+    <label>Thunderbird account <select id="account"></select></label>
+    <fieldset>
+      <legend>Folders this app may read</legend>
+      <div id="folders"></div>
+    </fieldset>
+    <p class="hint">Nothing is read until you allow it. Mail from the last 12 months is checked against the mailbox's rules.</p>
+    <div class="actions">
+      <button id="allow" class="primary">Allow and sync</button>
+      <button id="cancel-setup">Cancel</button>
+    </div>
+  </main>
+
+  <main id="home" hidden>
+    <h1 id="mailbox-name"></h1>
+    <p id="server" class="hint"></p>
+    <p id="headline" aria-live="polite"></p>
+    <div id="track" aria-hidden="true"><span id="fill"></span></div>
+    <p id="next" class="hint"></p>
+    <div class="actions">
+      <button id="sync" class="primary">Sync now</button>
+      <button id="pause">Pause</button>
+    </div>
+    <label class="inline">Sync every <input id="interval" type="number" min="1" max="1440"> minutes</label>
+  </main>
+
+  <main id="rules" hidden>
+    <h1>Rules</h1>
+    <p class="hint">Only mail that matches one of these is analyzed. Rules are changed in the web app.</p>
+    <ul id="rule-list"></ul>
+    <button id="edit-rules">Edit in web app</button>
+  </main>
+
+  <main id="activity" hidden>
+    <h1>Activity</h1>
+    <ul id="log"></ul>
+  </main>
+
+  <main id="settings" hidden>
+    <h1>Settings</h1>
+    <h2>Folders</h2>
+    <ul id="chosen"></ul>
+    <button id="change">Change folders</button>
+    <h2>Connection</h2>
+    <p class="hint">Disconnect signs this computer out and forgets the folders.</p>
+    <button id="disconnect">Disconnect</button>
+    <p class="hint">Version <span id="version"></span></p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

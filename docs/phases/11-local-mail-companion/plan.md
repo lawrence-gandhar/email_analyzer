@@ -16,7 +16,9 @@ Detailed steps: [server plan](../../superpowers/plans/2026-12-11-local-mail-comp
 
 ## Part 2: companion app (`feature/companion-app`)
 
-- `[ ]` Reading mbox files, sign-in, folder permission, sync in tens, screens, local log
+Detailed steps: [app plan](../../superpowers/plans/2026-12-11-local-mail-companion-app.md).
+
+- `[x]` Reading mbox files, sign-in, folder permission, sync in tens, screens, local log
 
 ## Part 3: sent mail analysis (`feature/sent-analysis`)
 

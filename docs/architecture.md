@@ -96,7 +96,8 @@ parent graph (one run of one mailbox)
 
 ## Local mailboxes
 
-A Local mailbox has no server. The companion app posts mail to `/api/companion/v1`; `companion/intake.py` applies the
+A Local mailbox has no server. The desktop app in `companion_app/` (a Rust `core` library, a thin Tauri shell in
+`src-tauri` and plain `ui` files) reads the Thunderbird folders the person allows. The companion app posts mail to `/api/companion/v1`; `companion/intake.py` applies the
 rules and stores it in `companion_message`, whose `id` is the message's UID. `companion/provider.py` reads that table
 as a mail provider, so the pipeline and the ledger are unchanged. It is opened by `PipelineSources.uploaded`, not by
 `build_provider`. Runs are queued by arriving batches, by a finished sync and by a run that left mail waiting; the
