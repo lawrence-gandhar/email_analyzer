@@ -17,9 +17,11 @@ KINDS = {".exe": ("windows", "nsis"), ".deb": ("linux", "deb"), ".AppImage": ("l
 def describe(path: Path) -> dict:
     platform, kind = KINDS[path.suffix]
     signature = path.with_name(path.name + ".sig")
+    digest = hashlib.sha256()
     with path.open("rb") as file:
-        digest = hashlib.file_digest(file, "sha256").hexdigest()
-    return {"platform": platform, "kind": kind, "name": path.name, "sha256": digest, "size": path.stat().st_size,
+        while block := file.read(1024 * 1024):  # hashlib.file_digest needs Python 3.11
+            digest.update(block)
+    return {"platform": platform, "kind": kind, "name": path.name, "sha256": digest.hexdigest(), "size": path.stat().st_size,
             "signature": signature.read_text(encoding="utf-8").strip() if signature.is_file() else ""}
 
 
