@@ -31,6 +31,10 @@ from app.team.controller import TeamController, TeamInsightController
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
 from app.offboarding import Offboarding
+from app.companion.controller import CompanionController
+from app.companion.repository import CompanionRepository
+from app.companion.sessions import CompanionSessions
+from app.companion.tokens import signing_key
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
 from app.dashboards.controller import (BriefingController, BriefingInsightController, DashboardInsightController,
@@ -126,7 +130,11 @@ def create_app(
         return (await prompt_service.in_force())[task]
 
     clearing = Clearing(resources.sessions, runs, resources.audit)
+    staff_accounts = StaffAuthenticator(staff_repository)
     state = {
+        # Staff only: the companion app sends one's own mail, and the Admin has none.
+        "companion_sessions": CompanionSessions(CompanionRepository(resources.sessions), staff_accounts,
+                                                signing_key(settings.secret_key.get_secret_value())),
         "narrative_service": NarrativeService(NarrativeRepository(resources.sessions), model_for=narrative_model,
                                               limits=narrative_limits, prompt=narrative_prompt),
         "narrative_facts": narrative_facts_reader(resources.sessions, settings_service, actions),
@@ -169,7 +177,7 @@ def create_app(
     }
     return create_web_app(
         settings, resources, build_product(),
-        authenticator=StaffAdminAuthenticator(admin, StaffAuthenticator(staff_repository)),
+        authenticator=StaffAdminAuthenticator(admin, staff_accounts),
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
@@ -181,7 +189,8 @@ def create_app(
                   ActionController, ActionInsightController,
                   ContactController, TeamController, TeamInsightController, BriefingController,
                   BriefingInsightController, DashboardInsightController, KpiController,
-                  PrepareController, PrepareInsightController],
+                  PrepareController, PrepareInsightController,
+                  CompanionController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

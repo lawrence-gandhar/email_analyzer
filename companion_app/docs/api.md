@@ -3,8 +3,8 @@
 Base path `/api/companion/v1`. JSON in and out. All but `login`, `refresh` and `version` need
 `Authorization: Bearer <access token>`.
 
-Errors are `{"error": {"code": "...", "message": "..."}}`: 400 invalid, 401 not signed in (refresh, or sign in again),
-404 not your mailbox, 413 batch too large, 429 too many attempts.
+Errors are `{"code": "...", "message": "...", "request_id": "..."}`, as elsewhere in the application: 400 invalid,
+401 not signed in (refresh, or sign in again), 404 not your mailbox, 413 batch too large, 429 too many attempts.
 
 | Method and path | Request | Reply |
 |---|---|---|
