@@ -25,7 +25,7 @@ def test_a_category_outside_the_list_is_named_with_the_list(sessions):  # noqa: 
     found = event["failure"]
     assert (found["code"], found["subject"], found["sender"], found["tries"]) == (
         "model_bad_reply", "Refund", "bob@example.com", 1)
-    assert found["result"] and found["reason"] in event["text"]
+    assert found["href"].startswith("/results/") and found["reason"] in event["text"]
 
 
 def test_a_server_error_is_logged_with_its_cause_and_each_retry(sessions, monkeypatch):  # noqa: F811

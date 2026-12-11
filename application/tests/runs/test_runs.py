@@ -300,3 +300,11 @@ def test_a_box_an_email_never_reached_does_not_stay_running(sessions):
         await tracker.finish("r1", "done", "ok")
     run(go())
     assert json.loads(stored_runs(sessions)[0].graph)["sentiment"]["state"] == "done"
+
+
+def test_a_failure_kept_by_an_earlier_version_is_said_in_words(web):
+    alice_with_mailbox(web)
+    run_id = seed_stored(web, log=[{"seq": 1, "ts": "2026-01-01T00:00:00+00:00", "node": "classify", "item": "x",
+                                    "state": "failed", "text": "Failed (model_timeout).", "node_state": "failed",
+                                    "caption": ""}])
+    assert "the model did not answer in time (model_timeout)" in get(web, f"/runs/{run_id}/stream").text

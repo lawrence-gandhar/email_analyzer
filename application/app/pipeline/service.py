@@ -473,7 +473,8 @@ class PipelineService:
 
         async def trace(box: str, state: str, text: str, subject: str, progress=None, failure=None, key="") -> None:
             if failure is not None:
-                failure = failure | {"result": ids.get(failure["key"], "")}
+                found = ids.get(failure["key"])
+                failure = failure | {"href": f"/results/{found}" if found else ""}
             await log(box, state, text, subject, total=total, progress=progress, batch=batch, failure=failure, key=key)
 
         # Read once, so every email of the run is analyzed with the same versions.

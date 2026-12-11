@@ -1,6 +1,7 @@
 """Opening a run's panel and following it. While a run goes it is read from Redis; once it has ended, from the database."""
 
 import json
+import re
 from collections.abc import AsyncIterator
 
 from litestar import Controller, Request, get
@@ -10,6 +11,7 @@ from service_kit.auth.guards import require
 from service_kit.web import page
 
 from app.auth import current_actor
+from app.failures import explain
 from app.runs.repository import RunRepository
 from app.runs.store import BLOCK_MS, RunStore
 from app.runstate import RUN
@@ -19,7 +21,12 @@ USE = "use_results"
 HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}  # no proxy may hold the events back
 
 
+BARE = re.compile(r"Failed \((\w+)\)\.")  # all an earlier version kept of a failure
+
+
 def message(event: dict) -> ServerSentEventMessage:
+    if found := BARE.fullmatch(event.get("text", "")):
+        event = event | {"text": f"Failed: {explain(found[1])} ({found[1]})."}
     return ServerSentEventMessage(data=json.dumps(event), id=str(event["seq"]))
 
 
