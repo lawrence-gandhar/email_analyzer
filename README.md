@@ -14,7 +14,7 @@ python3 scripts/init_env.py      # creates .env with random secrets; the admin l
 docker compose up --build
 ```
 
-The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default, with a light theme behind the sun or moon button in the top bar. Style and
+The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default (navy with a blue accent), with a light theme behind the sun or moon button in the top bar. Style and
 script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
 
 ## Roles

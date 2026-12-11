@@ -58,4 +58,6 @@ switch, and four visual panels.
   line each, sit above a large headline and a sentence naming what is not zero; figures are one band per group instead
   of boxed tiles; every Overview panel has a subtitle, and the month charts are two to a row.
 - The headline greets by name without a time of day: the server knows only UTC.
+- Colours, from a screen the owner gave: flat navy surfaces with a blue accent, the menu darkest. The glow and the
+  violet are gone; the light theme uses the same blue.
 - Top bar: theme switch, bell and account. No search and no "Ask AI".
