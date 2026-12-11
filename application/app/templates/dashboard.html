@@ -23,7 +23,6 @@
 {% else %}
 {% call page_stack() %}
   {{ tile_grid(waiting) }}
-  <p class="mb-0"><a href="/loops">Open loops</a> · <a href="/clients">Clients</a></p>
   {% if left_out %}<div class="alert alert-info mb-0">{{ left_out }} analyzed {{ "email has" if left_out == 1 else "emails have" }} no entry in your client history, usually because the sender is at your own company's domain, a mailing list or a no-reply address, or tracking started later. The client and open loop figures leave such mail out; the analysis figures below include it.</div>{% endif %}
   {% include "usage_totals.html" %}
   <h2 class="h5 mb-0">Your clients</h2>
