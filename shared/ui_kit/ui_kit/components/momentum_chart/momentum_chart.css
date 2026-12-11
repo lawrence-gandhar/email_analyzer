@@ -1,0 +1,6 @@
+.ui-momentum__quiet { fill: var(--ui-warning-soft); }
+.ui-svg .ui-momentum__warn { fill: var(--ui-warning); font-weight: 600; }
+.ui-momentum__rule { stroke: var(--ui-border); }
+.ui-svg .ui-momentum__lane { fill: var(--ui-text); font-weight: 500; }
+.ui-momentum__bubble circle { fill: var(--tone); stroke: var(--ui-solid); stroke-width: 2; }
+.ui-svg .ui-momentum__bubble text { fill: white; font-weight: 600; font-size: 11px; }

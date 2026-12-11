@@ -1,0 +1,9 @@
+.ui-donut { display: flex; align-items: center; gap: 1.25rem; padding: 0.25rem 1.1rem 1rem; }
+.ui-donut__ring { flex: none; width: 9.5rem; }
+.ui-donut__arc { fill: none; stroke: var(--tone); stroke-width: 18; }
+.ui-donut__total { fill: var(--ui-text); font-size: 28px; font-weight: 600; }
+.ui-donut__caption { fill: var(--ui-muted); font-size: 11px; }
+.ui-donut__key { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.ui-donut__key li { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
+.ui-donut__key strong { margin-left: auto; }
+.ui-donut__swatch { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 0.2rem; background: var(--tone); }

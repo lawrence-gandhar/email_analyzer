@@ -7,11 +7,16 @@
     <line class="ui-chart__grid" x1="{{ data.left }}" y1="{{ line.y }}" x2="{{ data.width }}" y2="{{ line.y }}"/>
     <text class="ui-chart__axis" x="{{ data.left - 8 }}" y="{{ line.y + 4 }}" text-anchor="end">{{ line.label }}</text>
     {% endfor %}
+    {% if data.style == "area" %}{% set area = data.area() %}
+    <path class="ui-chart__fill" d="{{ area.shape }}"/>
+    <path class="ui-chart__line" d="{{ area.line }}"/>
+    <circle class="ui-chart__end" cx="{{ area.last_x }}" cy="{{ area.last_y }}" r="4"/>
+    {% endif %}
     {% for bar in data.bars() %}
     <g class="ui-chart__column">
       <title>{{ bar.label }}: {{ bar.shown }}</title>
       <rect class="ui-chart__hit" x="{{ bar.hit_x }}" y="0" width="{{ bar.hit_width }}" height="{{ data.baseline }}"/>
-      {% if bar.path %}<path class="ui-chart__bar" d="{{ bar.path }}"/>{% endif %}
+      {% if bar.path and data.style != "area" %}<path class="ui-chart__bar" d="{{ bar.path }}"/>{% endif %}
     </g>
     {% if bar.tick %}<text class="ui-chart__axis" x="{{ bar.middle }}" y="{{ data.height - 6 }}" text-anchor="middle">{{ bar.label }}</text>{% endif %}
     {% endfor %}

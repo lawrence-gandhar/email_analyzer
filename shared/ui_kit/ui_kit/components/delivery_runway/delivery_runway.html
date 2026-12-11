@@ -1,0 +1,17 @@
+{% from "figures/figures.html" import figures %}
+{% macro delivery_runway(data) %}
+{% if data.has_values %}
+<svg class="ui-svg ui-runway" viewBox="0 0 {{ data.width }} {{ data.height }}" role="img" aria-label="{{ data.title }}">
+  {% for offset, label in data.ticks %}<line class="ui-runway__tick{% if offset == 0 %} ui-runway__tick--today{% endif %}" x1="{{ data.x_of(offset) }}" x2="{{ data.x_of(offset) }}" y1="{{ data.header - 6 }}" y2="{{ data.height }}"/><text x="{{ data.x_of(offset) }}" y="11" text-anchor="middle">{{ label }}</text>{% endfor %}
+  {% for name in data.rows %}{% set y = data.header + loop.index0 * data.row_height + data.row_height / 2 %}
+  <text class="ui-runway__name" x="4" y="{{ y + 4 }}">{{ name | truncate(26, True) }}</text>
+  <line class="ui-runway__line" x1="{{ data.left }}" x2="{{ data.width }}" y1="{{ y }}" y2="{{ y }}"/>
+  {% endfor %}
+  {% for p in data.placed() %}<path class="ui-runway__mark ui-runway__mark--{{ p.mark.state }}" d="M{{ p.x }},{{ p.y - 7 }} l7,7 -7,7 -7,-7 Z"><title>{{ p.mark.row }}: {{ p.mark.text }} ({{ p.mark.state }})</title></path>{% endfor %}
+</svg>
+<p class="ui-runway__key"><span class="ui-tone-success">Done</span><span class="ui-tone-series-1">Due</span><span class="ui-tone-warning">Unconfirmed</span><span class="ui-tone-danger">Overdue</span></p>
+{% set rows = [] %}{% for p in data.placed() %}{% set _ = rows.append([p.mark.row, p.mark.text, p.mark.offset, p.mark.state]) %}{% endfor %}
+{% if data.note %}<p class="ui-panel-note">{{ data.note }}</p>{% endif %}
+{{ figures(["Client", "What", "Days from today", "State"], rows) }}
+{% else %}<p class="ui-panel-empty">{{ data.empty }}</p>{% endif %}
+{% endmacro %}

@@ -1,0 +1,7 @@
+{% from "donut_chart/donut_chart.html" import donut_chart %}
+{% from "flow_chart/flow_chart.html" import flow_chart %}
+{% from "health_map/health_map.html" import health_map %}
+{% from "momentum_chart/momentum_chart.html" import momentum_chart %}
+{% from "delivery_runway/delivery_runway.html" import delivery_runway %}
+{% from "card/card.html" import card %}
+{% macro panel(data) %}{% call card(data.title) %}{% if data.kind == "donut" %}{{ donut_chart(data) }}{% elif data.kind == "flow" %}{{ flow_chart(data) }}{% elif data.kind == "health" %}{{ health_map(data) }}{% elif data.kind == "momentum" %}{{ momentum_chart(data) }}{% else %}{{ delivery_runway(data) }}{% endif %}{% endcall %}{% endmacro %}

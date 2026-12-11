@@ -33,6 +33,6 @@ class UsageController(Controller):
         return app_page(
             request, "staff_usage.html", "/staff", title=f"Usage: {person.display_name}", person=person,
             base=f"/staff/{staff_id}/usage", task_bars=view.task_bars(report),
-            sentiment_bars=view.mix_bars(report, "sentiment"), category_bars=view.mix_bars(report, "category"),
+            sentiment_ring=view.sentiment_ring(report), category_bars=view.mix_bars(report, "category"),
             mailbox_table=view.group_table("usage-mailboxes", "Mailbox", report, lambda row: row.mailbox_name),
             model_table=view.group_table("usage-models", "Model", report, lambda row: row.model), **parts)

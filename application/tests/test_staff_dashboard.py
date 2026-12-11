@@ -1,5 +1,7 @@
 """The Staff dashboard shows the whole picture of the person's own mail, and nobody else's."""
 
+import re
+
 from tests.conftest import STAFF_PASSWORD, get, sign_in
 from tests.mailboxes.test_mailboxes_web import sign_out
 from tests.pipeline.test_clearing_web import ledger, store
@@ -41,17 +43,17 @@ def test_nobody_sees_another_persons_figures(web):
     assert "Support inbox" not in page and "Billing" not in page and LEFT_OUT not in page
 
 
-def test_the_charts_and_client_lists_sit_two_to_a_row(web):
+def test_the_panels_sit_beside_each_other_in_rows(web):
     alice_with_result(web)
     page = get(web, "/").text
-    rows = page.split('<div class="ui-pair">')[1:]
-    assert len(rows) == 4
-    for row, titles in zip(rows, (("Client feeling by month", "Messages by month"),
-                                  ("Clients to watch", "Open escalations"),
+    rows = re.split(r'<div class="ui-(?:pair|trio)">', page)[1:]
+    for row, titles in zip(rows, (("Clients to watch", "Open escalations"),
+                                  ("Client feeling by month", "Messages by month", "Client health"),
                                   ("Spend per day", "Emails processed per day"),
-                                  ("Sentiment of processed emails", "Categories of processed emails"))):
-        first, second = (row.index(title) for title in titles)
-        assert first < second
+                                  ("Sentiment of processed emails", "Categories of processed emails"),
+                                  ("By mailbox", "By model")), strict=True):
+        at = [row.index(title) for title in titles]
+        assert at == sorted(at), titles
 
 
 def test_the_usage_totals_sit_above_the_clients(web):

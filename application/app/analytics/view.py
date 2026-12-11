@@ -3,7 +3,7 @@
 from collections.abc import Callable, Sequence
 from decimal import Decimal
 
-from ui_kit import Action, Actions, ChartPoint, Column, ColumnChart, Table, Tile
+from ui_kit import Action, Actions, ChartPoint, Column, ColumnChart, DonutChart, Slice, Table, Tile
 
 from app.analytics.service import Report, Totals, grouped, mix, tokens_by_task
 from app.money import money
@@ -58,7 +58,7 @@ def chart(title: str, report: Report, value: Callable, written: Callable[[float]
     points = [ChartPoint(f"{bucket.start:%b %Y}" if bucket.monthly else f"{bucket.start:%d %b}",
                          float(value(bucket)), written(value(bucket))) for bucket in report.buckets]
     top = nice(max((point.value for point in points), default=0), floor)
-    return ColumnChart(title, points, top, written(top), written(top / 2), written(0), empty)
+    return ColumnChart(title, points, top, written(top), written(top / 2), written(0), empty, style="area")
 
 
 def _dollars(value) -> str:
@@ -73,6 +73,11 @@ def charts(report: Report) -> list[ColumnChart]:
         chart(f"Emails processed per {each}", report, lambda b: b.emails, lambda v: f"{v:,.0f}", 2,
               "No emails processed in this period."),
     ]
+
+
+def sentiment_ring(report: Report) -> DonutChart:
+    slices = [Slice(row["label"], row["value"], row.get("tone") or "neutral") for row in mix_bars(report, "sentiment")]
+    return DonutChart("Sentiment of processed emails", slices, "emails", "No finished results in this period.")
 
 
 def task_bars(report: Report) -> list[dict]:

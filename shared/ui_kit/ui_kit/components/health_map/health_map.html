@@ -1,0 +1,18 @@
+{% from "figures/figures.html" import figures %}
+{% macro health_map(data) %}
+{% if data.has_values %}
+{% set middle = data.size / 2 %}
+<svg class="ui-svg ui-health" viewBox="0 0 {{ data.size }} {{ data.size }}" role="img" aria-label="{{ data.title }}">
+  {% for ring in data.rings %}<circle class="ui-health__ring" cx="{{ middle }}" cy="{{ middle }}" r="{{ ring }}"/>{% endfor %}
+  <line class="ui-health__ring" x1="24" y1="{{ middle }}" x2="{{ data.size - 24 }}" y2="{{ middle }}"/>
+  <line class="ui-health__ring" x1="{{ middle }}" y1="24" x2="{{ middle }}" y2="{{ data.size - 24 }}"/>
+  {% for p in data.placed() %}
+  <g class="ui-health__dot ui-tone-{{ p.dot.tone }}"><title>{{ p.dot.label }}: health {{ p.dot.score }}, {{ p.dot.weight }} open</title>
+    <circle cx="{{ p.x }}" cy="{{ p.y }}" r="{{ p.radius }}"/><text x="{{ p.x }}" y="{{ p.y + 4 }}" text-anchor="middle">{{ p.initials }}</text></g>
+  {% endfor %}
+</svg>
+<p class="ui-panel-note">Nearer the middle is healthier; a larger circle has more open. {{ data.note }}</p>
+{% set rows = [] %}{% for d in data.dots %}{% set _ = rows.append([d.label, d.score, d.weight]) %}{% endfor %}
+{{ figures(["Client", "Health", "Open"], rows) }}
+{% else %}<p class="ui-panel-empty">{{ data.empty }}</p>{% endif %}
+{% endmacro %}

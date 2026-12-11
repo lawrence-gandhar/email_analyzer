@@ -1,0 +1,16 @@
+{% from "figures/figures.html" import figures %}
+{% macro flow_chart(data) %}
+{% if data.has_values %}
+<svg class="ui-svg ui-flow" viewBox="0 0 {{ data.width }} {{ data.height }}" role="img" aria-label="{{ data.title }}">
+  {% for heading in data.headings %}<text x="{{ data.column_x(loop.index0) + data.node_width / 2 }}" y="12" text-anchor="middle">{{ heading }}</text>{% endfor %}
+  {% for ribbon in data.ribbons() %}<path class="ui-flow__band ui-tone-{{ ribbon.tone }}" d="{{ ribbon.path }}"><title>{{ ribbon.title }}</title></path>{% endfor %}
+  {% for node in data.nodes() %}
+  <rect class="ui-flow__node" x="{{ node.x }}" y="{{ node.y }}" width="{{ data.node_width }}" height="{{ node.height }}" rx="3"><title>{{ node.name }}: {{ node.value }}</title></rect>
+  {% set last = node.column == data.headings | length - 1 %}
+  <text class="ui-flow__name" x="{{ node.x + data.node_width + 8 if last else (node.x - 8 if node.column == 0 else node.x + data.node_width + 6) }}" y="{{ node.y + node.height / 2 + 4 }}" text-anchor="{{ 'end' if node.column == 0 else 'start' }}">{{ node.name }} · {{ node.value }}</text>
+  {% endfor %}
+</svg>
+{% set rows = [] %}{% for f in data.flows %}{% set _ = rows.append(f.path | list + [f.value]) %}{% endfor %}
+{{ figures(data.headings | list + ["Count"], rows) }}
+{% else %}<p class="ui-panel-empty">{{ data.empty }}</p>{% endif %}
+{% endmacro %}

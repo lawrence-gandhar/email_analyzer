@@ -2,6 +2,7 @@
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack, page_pair %}
 {% from "card/card.html" import card %}
+{% from "panels.html" import panel %}
 {% from "table/table.html" import table %}
 {% from "bar_list/bar_list.html" import bar_list %}
 {% block content %}
@@ -12,7 +13,7 @@
   {% call card("By model") %}{{ table(model_table) }}{% endcall %}
   {% call card("Tokens by step") %}{{ bar_list(task_bars, "No tokens recorded in this period.") }}{% endcall %}
   {% call page_pair() %}
-  {% call card("Sentiment of processed emails") %}{{ bar_list(sentiment_bars, "No finished results in this period.") }}{% endcall %}
+  {{ panel(sentiment_ring) }}
   {% call card("Categories of processed emails") %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
   {% endcall %}
 {% endcall %}

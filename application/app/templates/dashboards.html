@@ -1,21 +1,27 @@
 {% extends "layout/layout.html" %}
 {% from "page_header/page_header.html" import page_header %}
-{% from "page_grid/page_grid.html" import page_stack %}
+{% from "page_grid/page_grid.html" import page_stack, page_pair, page_trio %}
 {% from "card/card.html" import card %}
-{% from "table/table.html" import table %}
 {% from "tile/tile.html" import tile_grid %}
 {% from "column_chart/column_chart.html" import column_chart %}
+{% from "panels.html" import panel %}
 {% block content %}
 {{ page_header("Dashboards", "What needs attention across clients, for each audience.") }}
 {% call page_stack() %}
-  <div class="alert alert-info mb-0">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</div>
-  <ul class="nav nav-pills">
+  <p class="ui-note">Across the mailboxes you may see.{% if left_out %} {{ left_out }} private mailbox{{ " is" if left_out == 1 else "es are" }} left out.{% endif %} This view was recorded in the audit log.</p>
+  <ul class="nav nav-pills ui-tabs">
     {% for value, name in views %}<li class="nav-item"><a class="nav-link{% if value == choice %} active{% endif %}" href="{{ path }}?view={{ value }}">{{ name }}</a></li>{% endfor %}
   </ul>
   {{ tile_grid(tiles) }}
-  {% for data in charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}
-  <p class="mb-0 text-muted">{{ note }}</p>
-  {% for item in tables %}{% call card(item.title) %}{% if item.more %}<p class="p-3 mb-0 text-muted">{{ item.more }}</p>{% endif %}{{ table(item.table) }}{% endcall %}{% endfor %}
+  {% set clients = {"tables": tables} %}
+  {% if charts %}
+  {% call page_pair() %}{% include "client_tables.html" %}{% endcall %}
+  {% call page_trio() %}{% for data in charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}{{ panel(ring) }}{% endcall %}
+  {% else %}
+  {% call page_pair() %}{% for data in panels %}{{ panel(data) }}{% endfor %}{% endcall %}
+  {% include "client_tables.html" %}
+  {% endif %}
+  <p class="ui-note">{{ note }}</p>
   <p class="mb-0">{% for href, name in links %}<a href="{{ href }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
 {% endcall %}
 {% endblock %}

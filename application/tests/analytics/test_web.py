@@ -28,7 +28,7 @@ def usage_links(web) -> list[str]:
 def test_the_dashboard_shows_the_overall_figures(web):
     with_usage(web)
     page = get(web, "/").text
-    assert "Total spend" in page and "$0.5000" in page and "Spend by Staff" in page and "ui-chart__bar" in page
+    assert "Total spend" in page and "$0.5000" in page and "Spend by Staff" in page and "ui-chart__line" in page
     assert "SECRET" not in page and "style=" not in page
     assert get(web, "/?days=all").status_code == 200
 

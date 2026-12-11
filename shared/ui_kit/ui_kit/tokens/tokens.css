@@ -116,3 +116,13 @@
 .alert-success { --bs-alert-bg: var(--ui-success-soft); --bs-alert-color: var(--ui-text); --bs-alert-border-color: var(--ui-border); }
 .alert-danger { --bs-alert-bg: var(--ui-danger-soft); --bs-alert-color: var(--ui-text); --bs-alert-border-color: var(--ui-border); }
 .form-control, .form-select { background-color: var(--ui-raised); }
+
+/* A mark takes its colour from the tone named on it. */
+.ui-tone-success { --tone: var(--ui-success); }
+.ui-tone-warning { --tone: var(--ui-warning); }
+.ui-tone-danger { --tone: var(--ui-danger); }
+.ui-tone-neutral { --tone: var(--ui-neutral); }
+.ui-tone-series-1 { --tone: var(--ui-series-1); }
+.ui-tone-series-2 { --tone: var(--ui-series-2); }
+.ui-tone-series-3 { --tone: var(--ui-series-3); }
+.ui-tone-series-4 { --tone: var(--ui-series-4); }

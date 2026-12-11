@@ -6,3 +6,4 @@
 /* A chart half as wide is drawn smaller; its labels are set larger so that they stay readable. */
 .ui-pair .ui-chart__axis { font-size: 15px; }
 .ui-trio .ui-chart__axis { font-size: 22px; }
+.ui-pair .ui-svg text { font-size: 17px; }

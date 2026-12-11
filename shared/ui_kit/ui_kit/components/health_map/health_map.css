@@ -1,0 +1,4 @@
+.ui-health { max-width: 30rem; margin: 0 auto; }
+.ui-health__ring { fill: none; stroke: var(--ui-border-strong); stroke-dasharray: 3 4; }
+.ui-health__dot circle { fill: var(--ui-solid); stroke: var(--tone); stroke-width: 2.5; }
+.ui-svg .ui-health__dot text { fill: var(--ui-text); font-weight: 600; font-size: 11px; }
