@@ -12,7 +12,7 @@ Detailed steps: [server plan](../../superpowers/plans/2026-12-11-local-mail-comp
 - `[x]` 4. Receiving batches
 - `[x]` 5. The `local` provider and automatic analysis
 - `[x]` 6. Logging, linked computers and revoke
-- `[ ]` 7. Docs and end-to-end check
+- `[x]` 7. Docs and end-to-end check
 
 ## Part 2: companion app (`feature/companion-app`)
 

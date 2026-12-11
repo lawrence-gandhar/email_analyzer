@@ -1,6 +1,6 @@
 # 11 Local mail companion: design
 
-Status: `[~]` server being built.
+Status: `[~]` server built (part 1); the companion app, sent mail analysis and downloads are to do.
 
 ## Why
 

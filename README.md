@@ -305,7 +305,7 @@ uv venv --python 3.12 .venv
 Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
 checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
 prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
-and a reply filed in Sent closes it. At the end it asks the test stack's worker, through `docker compose`, to build the
+and a reply filed in Sent closes it. It also adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
 briefings. To keep a stack you already run untouched, give this one its own project name and port first:
 `export COMPOSE_PROJECT_NAME=ea-e2e WEB_PORT=8010 E2E_BASE=http://127.0.0.1:8010`:
 
