@@ -49,7 +49,8 @@ writes a Thunderbird profile; run the app with `HOME=<folder>`.
 
 Sent mail is matched against the rules too: a **From** rule is checked against who it was sent to (To and Cc), as
 the sender is always you. Sent mail that matches gets sentiment, category and summary, up to 50 a run; it is never
-asked for escalations or observations. A mailbox without a Sent folder (POP3) has none.
+asked for escalations or observations. A mailbox without a Sent folder (POP3) has none. Client health, contacts, dashboards and the sentiment and
+category charts count received mail only; the Usage page's spend includes sent mail, its emails processed do not.
 
 It signs in with a Staff account (the API is in
 [companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling

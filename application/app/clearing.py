@@ -97,6 +97,11 @@ class Clearing:
             box.last_uid = None
         elif arrived and box.last_uid is not None:
             box.last_uid = min(box.last_uid, min(arrived) - 1)
+        ours = [row.uid for row in gone if row.direction == "out"]
+        if (everything and not ours) or any(uid is None for uid in ours):
+            box.last_sent_uid = None
+        elif ours and box.last_sent_uid is not None:
+            box.last_sent_uid = min(box.last_sent_uid, min(ours) - 1)
         state = json.loads(box.ledger_state or "{}")
         replies = [row.uid for row in gone if row.direction == "out" and row.uid is not None]
         for folder, cursor in state.items():

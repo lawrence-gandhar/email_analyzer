@@ -64,3 +64,9 @@ def test_a_checked_reply_costs_money_but_is_not_an_email_processed():
 def test_range_choices_and_round_axis_tops():
     assert days_of("all") == ("all", None) and days_of("nonsense") == ("30", 30)
     assert (nice(3, 2), nice(41, 2), nice(0, 2)) == (4, 80, 2)
+
+
+def test_sent_mail_is_left_out_of_the_sentiment_and_category_charts():
+    ours = replace(ROW, message_id="<mine>", sent=True, sentiment="positive", category="sales")
+    found = report([ROW, ours]).rows
+    assert mix(found, "sentiment") == [("negative", 1)] and mix(found, "category") == [("billing", 1)]

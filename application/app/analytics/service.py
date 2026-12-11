@@ -123,7 +123,7 @@ def mix(rows: list[UsageRow], name: str) -> list[tuple[str, int]]:
     found: dict[str, int] = {}
     for row in rows:
         value = getattr(row, name)
-        if value and not row.superseded and row.status == "done":
+        if value and not row.sent and not row.superseded and row.status == "done":  # how clients write to us
             found[value] = found.get(value, 0) + 1
     return sorted(found.items(), key=lambda item: (-item[1], item[0]))
 
