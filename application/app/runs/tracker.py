@@ -80,7 +80,10 @@ class RunTracker:
             node_state, caption = counts.state(), counts.caption()
         await self._write(run_id, node, state, text, item, node_state, caption, failure)
 
-    async def finish(self, run_id: str, status: str, summary: str) -> None:
+    async def finish(self, run_id: str, status: str, summary: str) -> list[tuple[str, int]]:
+        """Keep the run; returns the steps that failed for some email, with how many."""
+        names = dict(NODES)
+        failed = [(names[node], counts.failed) for node, counts in self._counts.get(run_id, {}).items() if counts.failed]
         for node, entry in list(self._graph.get(run_id, {}).items()):
             if entry["state"] == "pending":  # never reached: say so instead of leaving it waiting
                 await self._write(run_id, node, "skipped", "", "", "skipped", "Not needed in this run.")
@@ -102,6 +105,7 @@ class RunTracker:
             await self._store.delete(run_id)
         for table in (self._seq, self._counts, self._graph):
             table.pop(run_id, None)
+        return failed
 
     async def _write(self, run_id: str, node: str, state: str, text: str, item: str = "",
                      node_state: str = "", caption: str = "", failure: dict | None = None) -> None:

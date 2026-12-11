@@ -149,6 +149,8 @@ with **Revoke**, and their recent log; the Admin reads everyone's under **Compan
 - **Staff**: added by the Admin. Adds mailboxes, chooses which subjects and senders are read (**Rules**), presses
   **Run now** and reads **Results**, and can give a mailbox its own **Prompts**. Sees only their own data. While a mailbox runs its button shows a disabled
   pause icon; when any run ends (also a scheduled one) it adds a notification to the bell in the top bar.
+When a step failed for some email the notification is titled **Run finished with problems**, names the steps and also
+pops up on whatever page is open. Clicking a run's notification opens its pipeline (migration 0034).
 
 **Analyze Now** on Results (and **Run now** on Mailboxes) opens a side panel that follows the run live: the pipeline
 drawn as small boxes in a scrollable frame (Connect, Fetch, Filter, Skip known, Read, Sentiment, Category, Summary,

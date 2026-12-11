@@ -66,3 +66,32 @@ def test_run_now_turns_the_button_to_pause_until_the_run_ends(web, queue):
     set_status(web, "Read 1 new email: 1 analyzed, 0 failed, 0 already known.")
     page = web.get("/mailboxes").text
     assert "la-pause" not in page and "every 4s" not in page
+
+
+def store_failure(web, username, title="Run finished with problems: Support inbox", link="/results?run=" + "a" * 32):
+    with Session(create_engine(web.db_url.replace("+aiosqlite", ""))) as session:
+        session.add(Notification(owner_username=username, title=title, body="Category failed for 3 emails.",
+                                 tone="danger", link=link))
+        session.commit()
+
+
+def test_a_new_failure_pops_up_once_and_leads_to_its_run(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    store_failure(web, "alice", "Before this visit")
+    assert "ui-toast" not in get(web, "/notifications/count").text  # the first look only notes where we are
+    store_failure(web, "alice")
+    store_failure(web, "bob", "Bob only")
+    store(web, "alice", "All fine")
+    shown = get(web, "/notifications/count").text
+    assert shown.count("ui-toast--danger") == 1 and "Run finished with problems: Support inbox" in shown
+    assert f'href="/results?run={"a" * 32}"' in shown and "Bob only" not in shown
+    assert "ui-toast" not in get(web, "/notifications/count").text
+    assert f'href="/results?run={"a" * 32}"' in get(web, "/notifications").text
+
+
+def test_results_opens_the_run_it_is_asked_for(web):
+    two_staff(web)
+    sign_in(web, "alice", STAFF_PASSWORD)
+    assert f'hx-get="/runs/{"a" * 32}" hx-trigger="load"' in web.get(f"/results?run={'a' * 32}").text
+    assert "/runs/" not in web.get("/results?run=../mailboxes").text

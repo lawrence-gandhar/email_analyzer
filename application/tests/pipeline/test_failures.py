@@ -53,3 +53,20 @@ def test_a_long_email_says_which_part_failed(sessions):  # noqa: F811
     llm = FakeLLM(SentimentReply=ModelError("model_error", "the model server answered HTTP 500"))
     [failed] = [e for e in failures(sessions, llm, [long]) if e["state"] == "failed" and e["node"] == "sentiment"]
     assert "part 1 of 3" in failed["text"]
+
+
+def test_the_owner_is_told_which_step_failed_and_where_to_look(sessions):  # noqa: F811
+    told = []
+
+    async def notify(*message):
+        told.append(message)
+
+    service, _ = tracked(sessions, FakeSources(), FetchingProvider([mail(1)]),
+                         FakeLLM(CategoryReply={"category": "refunds", "confidence": 1}))
+    service._notify = notify
+    run(service.run_mailbox("m1"))
+    [(owner, title, body, tone, link)] = told
+    [stored] = stored_runs(sessions)
+    assert (owner, title, tone, link) == ("alice", "Run finished with problems: Support", "danger",
+                                          f"/results?run={stored.uuid}")
+    assert body.endswith("Category failed for 1 email.")

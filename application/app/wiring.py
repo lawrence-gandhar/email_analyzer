@@ -297,8 +297,8 @@ def run_tracker(redis, sessions):
 
 def notifier(notifications: NotificationRepository):
     """What the pipeline calls when a run ends, so it never imports the notifications package."""
-    async def notify(username: str, title: str, body: str, tone: str) -> None:
-        await notifications.add(Notification(owner_username=username, title=title, body=body, tone=tone))
+    async def notify(username: str, title: str, body: str, tone: str, link: str = "") -> None:
+        await notifications.add(Notification(owner_username=username, title=title, body=body, tone=tone, link=link))
     return notify
 
 

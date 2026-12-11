@@ -1,5 +1,6 @@
 """The Staff pages for results and for running a mailbox now. Another Staff member's data is a 404."""
 
+import re
 from typing import Annotated
 
 from litestar import Controller, Request, Response, get, post
@@ -131,7 +132,8 @@ class ResultsController(Controller):
 
     @get("/results")
     async def index(self, request: Request, page_number: Annotated[int, Parameter(query="page")] = 1,
-                    show: str = "") -> Template:
+                    show: str = "", run: str = "") -> Template:
+        opened = run if re.fullmatch(r"[0-9a-f]{32}", run) else ""  # the run's own page says whose it is
         show = show if show in SHOWN else ""
         mailboxes = await own_mailboxes(request)
         owned = [m.uuid for m in mailboxes]
@@ -143,7 +145,7 @@ class ResultsController(Controller):
         return app_page(request, "results.html", "/results", title="Results",
                         result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}, running), pages=pages,
                         refresh=link("/results", show=show, page=page_number), running=running, any_results=anything,
-                        tabs=tabs)
+                        tabs=tabs, opened=opened)
 
     @get("/results/{result_id:str}")
     async def detail(self, request: Request, result_id: str) -> Template:
