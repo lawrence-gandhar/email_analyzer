@@ -48,7 +48,8 @@ writes a Thunderbird profile; run the app with `HOME=<folder>`.
 ### What the server does
 
 Sent mail is matched against the rules too: a **From** rule is checked against who it was sent to (To and Cc), as
-the sender is always you.
+the sender is always you. Sent mail that matches gets sentiment, category and summary, up to 50 a run; it is never
+asked for escalations or observations. A mailbox without a Sent folder (POP3) has none.
 
 It signs in with a Staff account (the API is in
 [companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling

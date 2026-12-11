@@ -22,7 +22,7 @@ from app.pipeline.graph import build_parent_graph
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.subgraph import build_email_subgraph
-from app.promptspec import INBOUND_TASKS, RULES_VERSION, SENT_TASKS, Prompt, compose, digest
+from app.promptspec import INBOUND_TASKS, RULES_VERSION, SENT_FULL, SENT_TASKS, Prompt, compose, digest
 from app.money import cost_of
 from app.runstate import KIND_BACKFILL, KIND_EMAIL, KIND_MAILBOX, RUNNING, RunTracker
 
@@ -50,7 +50,7 @@ class MailboxSources(Protocol):
     async def record(self, mailbox_id: str, **values) -> None: ...
     async def due(self, now: datetime) -> list[Any]: ...
     async def prompts(self, mailbox_id: str) -> dict[str, Prompt]: ...
-    def matches(self, email: RawEmail, rules: RuleSet) -> bool: ...
+    def matches(self, email: RawEmail, rules: RuleSet, sent: bool = False) -> bool: ...
     async def track(self, row: Any, provider: Any) -> list: ...
     async def found(self, row: Any, records: list[dict]) -> None: ...
     async def noticed(self, row: Any, records: list[dict]) -> None: ...
@@ -360,8 +360,8 @@ class PipelineService:
             stage = "store"
             await log("store", "running", f"Storing {len(records)} result{'s' if len(records) != 1 else ''}.")
             await self._results.store([self._row(row.uuid, record, run_id) for record in records])
-            replies = await self._replies(row, provider, log, run_id)
-            await self._found(row, records + replies, log)
+            sent = await self._sent(row, rules, provider, log, run_id)
+            await self._found(row, records + sent, log)
             await log("store", "done", f"Stored {len(records)} result{'s' if len(records) != 1 else ''}.")
         except Exception as error:
             await log(stage, "failed", str(error) if isinstance(error, ProviderError) else
@@ -371,9 +371,16 @@ class PipelineService:
         summary.failed = len(records) - summary.done
         if fetched:  # only now: a run that broke above is fetched again next time
             await self._sources.record(row.uuid, last_uid=max(mail.uid for mail in fetched))
-        checked = f" {len(replies)} of your replies checked for promises." if replies else ""
-        return (f"Read {summary.fetched} new email{'s' if summary.fetched != 1 else ''}: {summary.done} analyzed, "
-                f"{summary.failed} failed, {summary.skipped} already known.{checked}")
+        status = (f"Read {summary.fetched} new email{'s' if summary.fetched != 1 else ''}: {summary.done} analyzed, "
+                  f"{summary.failed} failed, {summary.skipped} already known.")
+        full = [r for r in sent if r["sentiment"] is not None or r["status"] != "done"]
+        if full:
+            status += f" {len(full)} sent email{'s' if len(full) != 1 else ''} analyzed."
+        checked = sum(r["promised"] for r in sent)
+        if checked:
+            status += f" {checked} of your replies checked for promises."
+        summary.failed += sum(r["status"] != "done" for r in sent)  # so that the owner is told
+        return status
 
     async def _track(self, row, provider, log: "_Log") -> list:
         """Record who wrote to whom. The run's results are already stored, so a failure here only waits for the
@@ -385,20 +392,31 @@ class PipelineService:
             await log("store", "running", "The mail ledger could not be updated; the next run tries again.")
             return []
 
-    async def _replies(self, row, provider, log: "_Log", run_id: str) -> list[dict]:
-        """Read what we newly sent to clients, for the promises in it."""
-        sent = await self._track(row, provider, log)
-        if not sent:
-            return []
-        mails = [item.mail for item in sent]
+    async def _sent(self, row, rules: RuleSet, provider, log: "_Log", run_id: str) -> list[dict]:
+        """Analyze the mail we sent: in full what matches the rules, and for its promises what we newly sent in a
+        tracked conversation. One that is both is analyzed once. Nothing here fails the run: what arrived is
+        already stored, and an unmoved bookmark has the Sent folder read again."""
+        replies = {item.mail.message_id: item.mail for item in await self._track(row, provider, log)}
         try:
-            known = await self._results.existing_ids(row.uuid, [mail.message_id for mail in mails])
-            fresh = [mail for mail in mails if mail.message_id not in known]
-            records = await self._analyze(row.uuid, fresh, log, run_id, total=len(fresh), sent=True) if fresh else []
+            fetched = await asyncio.to_thread(provider.fetch_sent, row.last_sent_uid, FETCH_LIMIT)
+            mails = {mail.message_id: mail for mail in fetched} | replies
+            groups: dict[tuple[str, ...], list[RawEmail]] = {}
+            known = await self._results.existing_ids(row.uuid, list(mails))
+            for message_id, mail in mails.items():
+                tasks = (SENT_FULL if self._sources.matches(mail, rules, True) else ()) \
+                    + (SENT_TASKS if message_id in replies else ())
+                if tasks and message_id not in known:
+                    groups.setdefault(tasks, []).append(mail)
+            records = []
+            for tasks, group in groups.items():
+                found = await self._analyze(row.uuid, group, log, run_id, total=len(group), sent=True, tasks=tasks)
+                records += [record | {"promised": "promises" in tasks} for record in found]
             await self._results.store([self._row(row.uuid, record, run_id) for record in records])
-        except Exception as error:  # noqa: BLE001 - what arrived is already stored
-            logger.warning("could not read sent replies", extra={"context": {"error": type(error).__name__}})
-            await log("store", "running", "Your sent replies could not be checked for promises.")
+            if fetched:
+                await self._sources.record(row.uuid, last_sent_uid=max(mail.uid for mail in fetched))
+        except Exception as error:  # noqa: BLE001
+            logger.warning("could not read sent mail", extra={"context": {"error": type(error).__name__}})
+            await log("store", "running", "Your sent mail could not be checked; the next run tries again.")
             return []
         return records
 
@@ -411,20 +429,22 @@ class PipelineService:
             await log("store", "running", "The open loops and observations could not be updated.")
 
     async def _analyze(self, mailbox_id: str, emails: list[RawEmail], log: "_Log", run_id: str,
-                       total: int = 0, reuse: bool = True, sent: bool = False) -> list[dict]:
+                       total: int = 0, reuse: bool = True, sent: bool = False,
+                       tasks: tuple[str, ...] | None = None) -> list[dict]:
         async def trace(box: str, state: str, text: str, subject: str, progress=None) -> None:
             await log(box, state, text, subject, total=total, progress=progress)
 
         # Read once, so every email of the run is analyzed with the same versions.
         analysis = _Analysis(self._model, self._categories, await self._sources.prompts(mailbox_id), self._prices,
-                             SENT_TASKS if sent else INBOUND_TASKS, self._services)
+                             tasks or (SENT_TASKS if sent else INBOUND_TASKS), self._services)
 
         async def lookup(body_hash: str) -> dict | None:
             found = await self._results.find_by_hash(mailbox_id, body_hash, analysis.key)
             return self._reusable(found) if found else None
 
         subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None,
-                                        lookup if reuse else None, analysis.prompts, sent, self._services)
+                                        lookup if reuse else None, analysis.prompts, sent, self._services,
+                                        analysis.tasks)
         async with self._saver() as saver:
             graph = build_parent_graph(subgraph, lambda: [asdict(mail) for mail in emails], saver)
             thread = f"mailbox-{mailbox_id}-{uuid4().hex}"

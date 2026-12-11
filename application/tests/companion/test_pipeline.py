@@ -245,3 +245,12 @@ def test_matched_sent_mail_is_pending_until_read(app):
 
     assert asyncio.run(check(None)) is True
     assert asyncio.run(check(10)) is False
+
+
+def test_an_uploaded_sent_email_is_analyzed_end_to_end(app):
+    app.send(mail(1, folder="sent", sender="me@company.com", to=["ann@client.com"]))
+    worker = Worker(app)
+    worker.run()
+    row, = worker.read("SELECT direction, status, summary FROM pipeline_result")
+    assert (row["direction"], row["status"]) == ("out", "done") and row["summary"]
+    assert worker.read("SELECT last_sent_uid FROM mailbox")[0]["last_sent_uid"] == 1
