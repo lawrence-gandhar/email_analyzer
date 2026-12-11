@@ -160,7 +160,10 @@ done" counts emails, received and sent mail together.
 A failed step says in the log what happened (the HTTP status, the time waited, which part of a long email, or the
 category the model answered that is not in your list), with a line for each further try. No email text is logged.
 A red strip above the pipeline lists the failed steps. Click it, or a red box, to see each failed email, the cause
-and its lines in the log, with a link to the email once the run is over. When a run ends
+and its lines in the log, with a link to the email once the run is over.
+The **Status** column on Results shows where each email stands: a clock (waiting), a spinner (being analyzed), a
+snowflake (stuck: no progress for 5 minutes), a green tick or a red error. Emails of a run in progress are listed at
+the top before their results are saved. When a run ends
 the Results and Mailboxes lists update by themselves; no page refresh is needed (the list wrappers set `hx-disinherit="*"`, because htmx would otherwise pass their `hx-select`/`hx-swap` to the buttons inside and the side panel would load empty). While a run goes its log is in Redis (`run:<id>*`) and is streamed to the panel with server-sent events;
 when it ends it is saved in the `pipeline_run` table and deleted from Redis, and the panel then reads the database.
 **View pipeline run** on a Results or Mailboxes row reopens it; **Analyze again** on a Results row runs just that

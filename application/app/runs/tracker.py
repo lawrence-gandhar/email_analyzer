@@ -47,6 +47,7 @@ class RunTracker:
         self._seq: dict[str, int] = {}
         self._counts: dict[str, dict[str, Counts]] = {}
         self._graph: dict[str, dict[str, dict]] = {}
+        self._items: dict[str, dict[str, dict]] = {}  # run -> message id -> that email's state
 
     async def meta(self, run_id: str) -> dict | None:
         return await self._store.meta(run_id)
@@ -57,7 +58,30 @@ class RunTracker:
                                  target=target, run_id=run_id)
         self._counts[run_id] = {node: Counts() for node in PER_EMAIL}
         self._graph[run_id] = {key: {"state": "pending", "caption": ""} for key, _label in NODES}
+        self._items[run_id] = {}
         await self._write(run_id, RUN, "running", "Run started.")
+
+    async def queued(self, run_id: str, emails: list[dict]) -> None:
+        """Emails about to be analyzed, each {key, subject, sender, direction, steps}."""
+        for email in emails:
+            item = {name: value for name, value in email.items() if name != "key"}
+            self._items.setdefault(run_id, {})[email["key"]] = item = item | {"state": "waiting", "at": _now().isoformat()}
+            await self._store.put_item(run_id, email["key"], item)
+
+    async def _moved(self, run_id: str, key: str, state: str, failure: dict | None) -> None:
+        """One box started, went on or ended for this email."""
+        item = self._items.get(run_id, {}).get(key)
+        if item is None:
+            return
+        if state == "done":
+            item["steps"] -= 1
+        if item["state"] != "failed":  # one failed box and the email has failed, whatever the others do
+            if state == "failed":
+                item["state"], item["reason"] = "failed", (failure or {}).get("reason", "")
+            else:
+                item["state"] = "done" if item["steps"] <= 0 else "running"
+        item["at"] = _now().isoformat()
+        await self._store.put_item(run_id, key, item)
 
     async def event(self, run_id: str, node: str, state: str, text: str = "", item: str = "",
                     total: int | None = None, progress: tuple[str, int, int] | None = None,
@@ -78,6 +102,7 @@ class RunTracker:
                 counts.done += state == "done"
                 counts.failed += state == "failed"
             node_state, caption = counts.state(), counts.caption()
+            await self._moved(run_id, key, state, failure)
         await self._write(run_id, node, state, text, item, node_state, caption, failure)
 
     async def finish(self, run_id: str, status: str, summary: str) -> list[tuple[str, int]]:
@@ -103,7 +128,7 @@ class RunTracker:
                 graph=json.dumps(self._graph.get(run_id, {})), log=json.dumps(events))
             await self._repository.add(row)  # the database first, so a reader always finds the run in one place or the other
             await self._store.delete(run_id)
-        for table in (self._seq, self._counts, self._graph):
+        for table in (self._seq, self._counts, self._graph, self._items):
             table.pop(run_id, None)
         return failed
 

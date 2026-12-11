@@ -12,7 +12,7 @@
 {% call page_stack() %}
   {% if opened %}<div hx-get="/runs/{{ opened }}" hx-trigger="load" hx-target="#panel-body"></div>{% endif %}
   {{ view_tabs(tabs) }}
-  <div id="result-list" hx-get="{{ refresh }}" hx-trigger="refresh-list from:body{% if running %}, every 4s{% endif %}" hx-select="#result-list" hx-target="#result-list" hx-swap="outerHTML" hx-disinherit="*">
+  <div id="result-list" hx-get="{{ refresh }}" hx-trigger="refresh-list from:body{% if polling %}, every 4s{% endif %}" hx-select="#result-list" hx-target="#result-list" hx-swap="outerHTML" hx-disinherit="*">
     {% call card("Analyzed emails") %}
     {% if any_results %}
     <div class="d-flex justify-content-end gap-2 px-3 py-2">

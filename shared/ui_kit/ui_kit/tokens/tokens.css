@@ -29,6 +29,7 @@
   --ui-success-soft: rgba(85, 218, 134, 0.14);
   --ui-danger: #f87572;
   --ui-danger-soft: rgba(248, 117, 114, 0.15);
+  --ui-info: #5fd0f3;
   --ui-warning: #fdbd3b;
   --ui-warning-soft: #33260e;
   --ui-neutral: #65748b;
@@ -83,6 +84,7 @@
   --ui-success-soft: rgba(11, 114, 97, 0.12);
   --ui-danger: #b42d25;
   --ui-danger-soft: rgba(180, 45, 37, 0.1);
+  --ui-info: #0e7490;
   --ui-warning: #945206;
   --ui-warning-soft: rgba(184, 106, 10, 0.14);
   --ui-neutral: #8791ae;

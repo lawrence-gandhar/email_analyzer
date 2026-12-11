@@ -8,3 +8,9 @@
 .ui-table__secondary { display: block; color: var(--ui-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .ui-table__actions { display: flex; justify-content: flex-end; gap: 0.35rem; }
 .ui-table__action { font-size: 1.1rem; line-height: 1; }
+.ui-status { display: inline-flex; font-size: 1.35rem; line-height: 1; }
+.ui-status--waiting { color: var(--ui-muted); }
+.ui-status--running { color: var(--ui-accent); }
+.ui-status--stuck { color: var(--ui-info); }
+.ui-status--done { color: var(--ui-success); }
+.ui-status--failed { color: var(--ui-danger); }

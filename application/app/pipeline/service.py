@@ -127,6 +127,10 @@ class _Log:
             await self.guard(self._tracker.event(self._run_id, node, state, text, item, total, progress, batch,
                                                  failure, key))
 
+    async def queued(self, emails: list[dict]) -> None:
+        if self._tracker and self._run_id:
+            await self.guard(self._tracker.queued(self._run_id, emails))
+
     async def guard(self, call):
         try:
             return await call
@@ -486,6 +490,8 @@ class PipelineService:
             found = await self._results.find_by_hash(mailbox_id, body_hash, analysis.key)
             return self._reusable(found) if found else None
 
+        await log.queued([{"key": mail.message_id, "subject": mail.subject or "(no subject)", "sender": mail.sender,
+                           "direction": "out" if sent else "in", "steps": 1 + len(analysis.tasks)} for mail in emails])
         subgraph = build_email_subgraph(self._llm, self._categories, trace if run_id else None,
                                         lookup if reuse else None, analysis.prompts, sent, self._services,
                                         analysis.tasks)

@@ -157,6 +157,7 @@ def test_a_tracker_that_breaks_does_not_break_the_run(sessions):
         async def meta(self, run_id): return None
         async def begin(self, *a, **k): raise RuntimeError("redis down")
         async def event(self, *a, **k): raise RuntimeError("redis down")
+        async def queued(self, *a, **k): raise RuntimeError("redis down")
         async def finish(self, *a, **k): raise RuntimeError("redis down")
 
     sources = FakeSources()
