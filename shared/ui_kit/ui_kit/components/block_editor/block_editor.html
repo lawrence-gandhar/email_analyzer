@@ -10,7 +10,7 @@
   </div>
 </div>
 {# The nonce script comes first: it lets the editor's own styles through the content security policy. #}
-<script src="/static/components/block_editor/block_editor_nonce.js" defer></script>
+<script src="/static/components/block_editor/block_editor_nonce.js?v={{ content_version() }}" defer></script>
 {% for name in ["editorjs", "header", "list", "code", "image"] %}<script src="/static/vendor/editorjs/{{ name }}.js" defer></script>
 {% endfor %}
 {% endmacro %}

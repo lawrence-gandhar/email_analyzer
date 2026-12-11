@@ -14,6 +14,9 @@ python3 scripts/init_env.py      # creates .env with random secrets; the admin l
 docker compose up --build
 ```
 
+The interface is dark by default, with a light theme behind the sun or moon button in the top bar. Style and
+script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
+
 ## Roles
 
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff (passwords of 4 to 200 characters) and

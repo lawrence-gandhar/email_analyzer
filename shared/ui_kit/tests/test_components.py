@@ -3,6 +3,7 @@ import re
 import pytest
 from jinja2 import Environment, FileSystemLoader
 
+from ui_kit.assets import content_version
 from ui_kit import (
     Check,
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
@@ -19,7 +20,8 @@ NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout"
 
 def render(source: str, **data) -> str:
     env = Environment(loader=FileSystemLoader(TEMPLATE_DIR), autoescape=True)
-    env.globals.update(component_stylesheets=component_stylesheets, component_scripts=component_scripts)
+    env.globals.update(component_stylesheets=component_stylesheets, component_scripts=component_scripts,
+                       content_version=content_version)
     return env.from_string(source).render(**data)
 
 
