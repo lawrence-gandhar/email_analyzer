@@ -34,7 +34,11 @@ Each batch with matching mail is analyzed at once by the same pipeline, oldest f
 time; more runs follow until nothing waits. Successful runs add no notification: one is added when the app finishes a
 sync. Failures are reported as usual. **Deleting** a Local mailbox's results also deletes the uploaded copy, and
 because the app does not send it again, deleted emails do not come back (unless the rules change, which makes the app
-send the last 12 months again). **Clear all** therefore also empties its client history until then. Upgrading adds migration 0032, which `docker compose up --build` applies.
+send the last 12 months again). **Clear all** therefore also empties its client history until then.
+
+Sign-ins, batches, syncs, refused requests, errors and what the app saw while it was offline are logged, with counts
+and codes only, never email content or passwords. **Companion app** on a Local mailbox lists your signed-in computers,
+with **Revoke**, and their recent log; the Admin reads everyone's under **Companion log**. Upgrading adds migration 0032, which `docker compose up --build` applies.
 
 ## Roles
 

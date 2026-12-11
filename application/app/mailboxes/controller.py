@@ -133,7 +133,8 @@ def table(rows: list[Mailbox]) -> Table:
                                 run_action(row),
                                 *look_back_action(row),
                                 *([Action("Test connection", "la-plug", post=f"{PATH}/{row.uuid}/test",
-                                          target="body")] if row.provider_kind != LOCAL else []),
+                                          target="body")] if row.provider_kind != LOCAL
+                                  else [Action("Companion app", "la-laptop", get=f"{PATH}/{row.uuid}/companion")]),
                                 private, toggle])})
     return Table("mailboxes", [Column("name", "Mailbox"), Column("username", "Username"), Column("status", "Status"),
                                Column("seen", "Seen by"),

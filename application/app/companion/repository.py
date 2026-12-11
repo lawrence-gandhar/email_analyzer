@@ -5,7 +5,7 @@ from datetime import datetime
 from service_kit.repository import Repository
 from sqlalchemy import delete, or_, select, update
 
-from app.companion.models import CompanionDevice, CompanionMessage
+from app.companion.models import CompanionDevice, CompanionLog, CompanionMessage
 
 
 class CompanionRepository(Repository):
@@ -67,3 +67,15 @@ class CompanionRepository(Repository):
                 CompanionMessage, CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.folder == folder,
                 CompanionMessage.id.in_(numbers[start:start + 500]), order=CompanionMessage.id)
         return found
+
+    async def recent_log(self, owner: str | None, limit: int) -> list[CompanionLog]:
+        query = select(CompanionLog).order_by(CompanionLog.id.desc()).limit(limit)
+        if owner is not None:
+            query = query.where(CompanionLog.owner_username == owner)
+        async with self._sessions() as session:
+            return list(await session.scalars(query))
+
+    async def signed_in(self, owner: str, moment: datetime) -> list[CompanionDevice]:
+        return await self.find(
+            CompanionDevice, CompanionDevice.owner_username == owner, CompanionDevice.revoked_at.is_(None),
+            CompanionDevice.expires_at > moment, order=CompanionDevice.created_at)

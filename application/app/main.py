@@ -33,6 +33,8 @@ from app.clearing import Clearing
 from app.offboarding import Offboarding
 from app.companion.controller import CompanionController
 from app.companion.intake import Intake
+from app.companion.log import CompanionLogger
+from app.companion.page import CompanionLogController, CompanionPanelController
 from app.companion.repository import CompanionRepository
 from app.companion.sessions import CompanionSessions
 from app.companion.tokens import signing_key
@@ -141,6 +143,8 @@ def create_app(
 
     state = {
         "companion_mailboxes": companion_mailboxes,
+        "companion_repository": CompanionRepository(resources.sessions),
+        "companion_log": CompanionLogger(CompanionRepository(resources.sessions)),
         "companion_intake": Intake(CompanionRepository(resources.sessions), companion_mailboxes, queue_run,
                                    local_pending(resources.sessions),
                                    notifier(NotificationRepository(resources.sessions))),
@@ -202,7 +206,7 @@ def create_app(
                   ContactController, TeamController, TeamInsightController, BriefingController,
                   BriefingInsightController, DashboardInsightController, KpiController,
                   PrepareController, PrepareInsightController,
-                  CompanionController],
+                  CompanionController, CompanionPanelController, CompanionLogController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

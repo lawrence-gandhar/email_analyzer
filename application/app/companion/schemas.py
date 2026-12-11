@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from msgspec import Meta
 
@@ -46,3 +46,19 @@ class SyncDone:
     matched: int = 0
     failed: int = 0
     duration_ms: int = 0
+
+
+LOG_LIMIT = 100  # entries in one upload
+
+
+@dataclass
+class LogEntry:
+    level: Literal["info", "warning", "error"]
+    event: Annotated[str, Meta(pattern=r"^[a-z][a-z0-9_.]{0,60}$")]
+    at: datetime
+    detail: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Logs:
+    entries: Annotated[list[LogEntry], Meta(min_length=1)]
