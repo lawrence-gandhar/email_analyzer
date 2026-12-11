@@ -75,6 +75,7 @@ def build_product() -> Product:
                                         ("Action insights", "/insights/actions", "la-forward", ""),
                                         ("Team insights", "/insights/team", "la-user-friends", ""))},
         notifications_url="/notifications",
+        return_to=r"/companion-download",  # the companion app opens it; sign in, then land there
         audit_actions=AUDIT_ACTIONS,
         login=LoginPage("Connect a mailbox and see what every email is about and how it feels.",
                         "Your mailboxes", "Sentiment and category",

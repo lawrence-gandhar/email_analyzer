@@ -14,6 +14,7 @@
     <button data-tab="settings">Settings</button>
   </nav>
   <p id="notice" role="alert" hidden></p>
+  <p id="update" hidden><span id="update-text"></span> <button id="update-now" class="primary">Update</button></p>
 
   <main id="signin" hidden>
     <h1>Sign in</h1>
@@ -74,7 +75,10 @@
     <h2>Connection</h2>
     <p class="hint">Disconnect signs this computer out and forgets the folders.</p>
     <button id="disconnect">Disconnect</button>
+    <h2>Updates</h2>
     <p class="hint">Version <span id="version"></span></p>
+    <button id="check-updates">Check for updates</button>
+    <p id="newest" class="hint" role="status" hidden>You have the newest version.</p>
   </main>
 
   <script src="app.js"></script>

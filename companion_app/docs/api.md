@@ -16,7 +16,12 @@ Errors are `{"code": "...", "message": "...", "request_id": "..."}`, as elsewher
 | `POST /mailboxes/{id}/messages` | `messages` (1 to 10) | `accepted`, `matched`, `duplicates` |
 | `POST /mailboxes/{id}/sync/finish` | `sent`, `matched`, `failed`, `duration_ms` | 204 |
 | `POST /logs` | `entries` (1 to 100): `level`, `event`, `detail`, `at` | 204 |
-| `GET /version` (Part 4, not built) | | `version`, `files: [{platform, name, sha256, signature}]` |
+| `GET /version` | | `version`, `files: [{platform, kind, name, sha256, signature}]`, `platforms` (see below); 204 with no release |
+| `GET /files/{name}` | | the installer; 404 for a name the release does not list |
+
+`platforms` is the form Tauri's updater reads: `{"windows-x86_64": {"url", "signature"}, "linux-x86_64": {...}}`,
+holding only signed Windows installers and AppImages. A `.deb` cannot replace itself. The app puts its own server
+in front of the `url`'s path, so the address behind a proxy does not matter.
 
 One message:
 

@@ -77,6 +77,21 @@ pub struct Config {
     pub batch_limit: usize,
 }
 
+/// The released version, as far as the app needs it.
+#[derive(Debug, Deserialize)]
+pub struct Release {
+    pub version: String,
+    #[serde(default)]
+    platforms: std::collections::BTreeMap<String, Value>,
+}
+
+impl Release {
+    /// True when the server has a signed update for this system.
+    pub fn signed(&self, os: &str) -> bool {
+        self.platforms.contains_key(&format!("{os}-x86_64"))
+    }
+}
+
 #[derive(Debug, Default, Deserialize)]
 pub struct Received {
     pub accepted: u64,
@@ -207,6 +222,22 @@ impl Client {
 
     fn read<T: DeserializeOwned>(&self, method: Method, path: &str, body: Option<&Value>) -> Result<T, ApiError> {
         self.call(method, path, body)?.json().map_err(network)
+    }
+
+    /// Needs no sign-in, so a signed-out app can still say it is old.
+    pub fn version(&self) -> Result<Option<Release>, ApiError> {
+        let response = self.http.get(format!("{}/version", self.base)).send().map_err(network)?;
+        match response.status().as_u16() {
+            200 => response.json().map(Some).map_err(network),
+            204 => Ok(None),
+            _ => Err(refused(response)),
+        }
+    }
+
+    /// An access token that works now, for the updater's own requests.
+    pub fn fresh_access(&self) -> Result<String, ApiError> {
+        self.mailboxes()?; // renews an expired one
+        self.access(None)
     }
 
     /// Ends the session here whether or not the server can be told.

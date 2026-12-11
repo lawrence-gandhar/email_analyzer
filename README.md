@@ -34,13 +34,58 @@ cd companion_app
 ./dev.sh sh -c 'cd src-tauri && cargo tauri build --bundles deb,appimage'
 ```
 
-They appear under `companion_app/target/release/bundle/`. On Ubuntu or Debian install the `.deb` with
+They appear under `companion_app/target/release/bundle/`. GitHub Actions
+([companion.yml](.github/workflows/companion.yml)) builds the Windows `.exe` as well as the Linux packages, on pull
+requests that touch the app, on `companion-v*` tags and from **Run workflow**. The Windows app has been built and unit-tested there, not yet installed and tried. On Ubuntu or Debian install the `.deb` with
 `sudo apt install "./companion_app/target/release/bundle/deb/Email Analyzer Companion_0.1.0_amd64.deb"`; elsewhere
 make the AppImage executable and run it. Then sign in with your server address and Staff account, pick the Local
 mailbox and your Thunderbird account, and tick the folders it may read, each as Inbox or Sent. It sends mail only
 while it is open, at the interval you set on **Home**; rules are changed in the web app. The sign-in is kept in the
-system keychain (without one you sign in each time). Windows installers, downloads from the web app and update
-checks are not built yet.
+system keychain (without one you sign in each time). It checks for a new version at start and once a day, or with
+**Check for updates** on Settings, and does nothing until you click **Update**. Windows and AppImage copies replace
+themselves after verifying the signature; a `.deb`, or a build or release without a signature, opens the web
+download instead.
+
+**Downloads from the web.** Put the installers in `app_downloads/`, then list them:
+
+```bash
+python3 scripts/companion_manifest.py app_downloads --version 0.1.0
+```
+
+A Local mailbox then offers the installer for the browser's system, on its form and under **Companion app**; the
+`<name>.sig` file beside an installer is its update signature. No restart is needed. The folder is mounted
+read-only into the web container and the built files are not committed. The app asks the server
+which version is current (`/api/companion/v1/version`) and fetches the files with its own sign-in.
+
+**Signing updates (once).** The app installs an update only if it is signed with your key. Create it with a password,
+outside the repository, and keep both safe: without them installed copies can no longer update themselves.
+
+```bash
+mkdir -p ~/.tauri
+docker run --rm -it --user "$(id -u):$(id -g)" -v ~/.tauri:/keys email-analyzer/companion-build \
+  cargo tauri signer generate -w /keys/email-analyzer.key
+```
+
+Put the contents of `~/.tauri/email-analyzer.key.pub` in `plugins.updater.pubkey` of
+[tauri.conf.json](companion_app/src-tauri/tauri.conf.json) and commit it. Give GitHub Actions the private half:
+
+```bash
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/email-analyzer.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # asks for the password
+```
+
+**Releasing.** Set the new version in `tauri.conf.json` and both `Cargo.toml` files, merge, push a tag
+`companion-v<version>`, then:
+
+```bash
+rm -f app_downloads/*
+gh run download <run id> --dir /tmp/companion
+find /tmp/companion -type f -exec cp {} app_downloads/ \;
+python3 scripts/companion_manifest.py app_downloads --version <version>
+```
+
+(`.gitkeep` is not matched by `app_downloads/*`.) Without a code-signing certificate Windows warns that the publisher
+is unknown.
 
 Tests: `companion_app/dev.sh cargo test`. To try it with made-up mail, `python scripts/e2e/make_profile.py <folder>`
 writes a Thunderbird profile; run the app with `HOME=<folder>`.

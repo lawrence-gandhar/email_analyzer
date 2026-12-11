@@ -2,7 +2,7 @@
 
 from litestar import Controller, Request, get, post
 from litestar.exceptions import NotFoundException
-from litestar.response import Template
+from litestar.response import File, Template
 from service_kit.auth.guards import require
 from service_kit.columns import now
 from service_kit.web import app_page, page, when
@@ -13,6 +13,7 @@ from app.companion.models import CompanionDevice, CompanionLog
 
 TONES = {"info": "neutral", "warning": "warning", "error": "danger"}
 LOG_PATH = "/companion-log"
+DOWNLOAD_PATH = "/companion-download"
 ADMIN_ENTRIES = 200
 
 
@@ -38,13 +39,17 @@ def computers(mailbox_id: str, devices: list[CompanionDevice]) -> Table:
                  "No computer is signed in.")
 
 
+def download_offer(request: Request) -> dict:
+    return request.app.state.download_offer(request.headers.get("user-agent", ""))
+
+
 async def _panel(request: Request, mailbox_id: str) -> Template:
     actor = await current_actor(request)
     if await request.app.state.companion_mailboxes.get(actor.name, mailbox_id) is None:
         raise NotFoundException()
     devices = await request.app.state.companion_repository.signed_in(actor.name, now())
     entries = await request.app.state.companion_log.recent(actor.name)
-    return page(request, "companion_panel.html", computers=computers(mailbox_id, devices),
+    return page(request, "companion_panel.html", download=download_offer(request), computers=computers(mailbox_id, devices),
                 log=log_table(entries, owners=False))
 
 
@@ -67,6 +72,29 @@ class CompanionPanelController(Controller):
         await request.app.state.audit.record(actor.name, "companion.revoked", device.name, "success")
         await request.app.state.companion_log.record(actor.name, device_id, "info", "revoked")
         return await _panel(request, mailbox_id)
+
+
+class CompanionDownloadController(Controller):
+    path = DOWNLOAD_PATH
+    guards = [require("use_mailboxes", "mailboxes")]
+
+    @get()
+    async def index(self, request: Request) -> Template:
+        """Also where the app sends someone whose package cannot update itself."""
+        return app_page(request, "companion_download_page.html", "/mailboxes", title="Companion app",
+                        download=download_offer(request))
+
+    @get("/{name:str}")
+    async def download(self, request: Request, name: str) -> File:
+        releases = request.app.state.releases
+        path = releases.path(name)
+        if path is None:
+            raise NotFoundException()
+        actor = await current_actor(request)
+        file = next(row for row in releases.current().files if row.name == name)
+        await request.app.state.companion_log.record(actor.name, "", "info", "download", {
+            "kind": file.kind, "platform": file.platform, "version": releases.current().version})
+        return File(path=path, filename=name, media_type="application/octet-stream")
 
 
 class CompanionLogController(Controller):

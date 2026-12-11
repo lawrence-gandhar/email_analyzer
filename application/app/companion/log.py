@@ -15,7 +15,7 @@ from app.companion.repository import CompanionRepository
 
 logger = logging.getLogger("app.companion")
 
-TEXT_KEYS = ("error", "version", "platform")
+TEXT_KEYS = ("error", "version", "platform", "kind")
 CODE = re.compile(r"[A-Za-z0-9_.:\-]{1,100}")  # a code, never a sentence out of an email
 LEVELS = {"info": logging.INFO, "warning": logging.WARNING, "error": logging.ERROR}
 

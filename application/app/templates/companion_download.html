@@ -1,0 +1,23 @@
+{# The companion app's installers. `download` comes from app.companion.releases.offer. #}
+{% macro installers(files) %}
+<ul class="list-unstyled mb-2">
+  {% for file in files %}
+  <li class="mb-2">
+    <a class="btn btn-sm btn-outline-primary" href="/companion-download/{{ file.name | urlencode }}" download><i class="las la-download"></i> {{ file.label }}</a>
+    <div class="small text-break">{{ file.name }}, {{ file.size }}</div>
+    <div class="text-body-secondary small text-break">SHA-256 {{ file.sha256 }}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+<section class="mb-4">
+  <h3 class="h6">Companion app</h3>
+  {% if not download.version %}
+    <p>No installer is available yet. Ask your administrator.</p>
+  {% else %}
+    <p>Install it on the computer that holds your mail. Version {{ download.version }}.</p>
+    {% if not download.system %}<p>The app is not available for this device. It runs on Windows and Linux.</p>{% endif %}
+    {{ installers(download.mine) }}
+    {% if download.others %}<details><summary>Other versions</summary>{{ installers(download.others) }}</details>{% endif %}
+  {% endif %}
+</section>

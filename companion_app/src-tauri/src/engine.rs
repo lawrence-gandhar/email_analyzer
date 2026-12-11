@@ -2,12 +2,13 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use companion_core::api::{ApiError, Client, Rule, TokenStore};
 use companion_core::message::Folder;
 use companion_core::state::{self, Selected, State};
 use companion_core::thunderbird::{self, Account};
+use companion_core::update::{self, Method};
 use companion_core::{applog::LogEntry, sync};
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +16,15 @@ use crate::keychain::Keychain;
 use crate::schedule::Schedule;
 
 const BUSY: &str = "Wait for the sync to finish, then try again.";
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// A newer version, and how this copy can get it.
+#[derive(Clone, Serialize)]
+pub struct Offer {
+    pub version: String,
+    pub method: Method,
+}
 
 #[derive(Deserialize)]
 pub struct Chosen {
@@ -36,6 +46,7 @@ pub struct Status {
     remembered: bool, // false: no keychain, so sign-in is lost when the app closes
     folders: Vec<(PathBuf, Folder)>,
     version: &'static str,
+    update: Option<Offer>,
 }
 
 impl Status {
@@ -50,12 +61,16 @@ struct Inner {
     schedule: Schedule,
     problem: String,
     remembered: bool,
+    update: Option<Offer>,
+    checked: Option<SystemTime>, // when a newer version was last asked about
+    notes: Vec<LogEntry>,        // logged while a sync worked on its own copy of the state
 }
 
 pub struct Engine {
     dir: PathBuf,
     home: PathBuf,
     appdata: Option<PathBuf>,
+    key: bool, // built with a public key, so an update can be verified
     inner: Mutex<Inner>,
 }
 
@@ -64,12 +79,13 @@ fn client(server: &str) -> Result<Client, ApiError> {
 }
 
 impl Engine {
-    pub fn new(dir: PathBuf, home: PathBuf, appdata: Option<PathBuf>) -> Self {
+    pub fn new(dir: PathBuf, home: PathBuf, appdata: Option<PathBuf>, key: bool) -> Self {
         let state = state::load(&dir);
         let signed_in = !state.server.is_empty() && Keychain::new(&state.server).load().is_some();
         let client = signed_in.then(|| client(&state.server).ok()).flatten().map(Arc::new);
-        let inner = Inner { state, client, schedule: Schedule::default(), problem: String::new(), remembered: true };
-        Self { dir, home, appdata, inner: Mutex::new(inner) }
+        let inner = Inner { state, client, schedule: Schedule::default(), problem: String::new(), remembered: true,
+                            update: None, checked: None, notes: Vec::new() };
+        Self { dir, home, appdata, key, inner: Mutex::new(inner) }
     }
 
     fn inner(&self) -> MutexGuard<'_, Inner> {
@@ -114,7 +130,8 @@ impl Engine {
             problem: inner.problem.clone(),
             remembered: inner.remembered,
             folders: state.folders.iter().map(|f| (f.path.clone(), f.kind)).collect(),
-            version: env!("CARGO_PKG_VERSION"),
+            version: VERSION,
+            update: inner.update.clone(),
         }
     }
 
@@ -130,6 +147,7 @@ impl Engine {
             // Another server: its mailboxes and rules are not these.
             inner.state = State { interval_minutes: inner.state.interval_minutes, ..State::default() };
             inner.state.server = server.to_string();
+            (inner.update, inner.checked) = (None, None);
         }
         inner.state.keep_only(&own);
         inner.client = Some(Arc::new(client));
@@ -213,6 +231,7 @@ impl Engine {
         let result = sync::run(&client, &mut working, &self.dir, SystemTime::now());
         let mut inner = self.inner();
         working.interval_minutes = inner.state.interval_minutes; // may have changed meanwhile
+        working.pending.append(&mut inner.notes);
         inner.state = working;
         inner.schedule.finish(SystemTime::now());
         inner.problem = match result {
@@ -226,6 +245,78 @@ impl Engine {
             }
         };
         let _ = self.save(&inner);
+    }
+
+    /// Adds to the log, also while a sync is running.
+    pub fn note(&self, entry: LogEntry) {
+        let mut scratch = State::default();
+        companion_core::applog::record(&self.dir, &mut scratch, entry);
+        let mut inner = self.inner();
+        if inner.schedule.running {
+            inner.notes.append(&mut scratch.pending);
+        } else {
+            inner.state.pending.append(&mut scratch.pending);
+            let _ = self.save(&inner);
+        }
+    }
+
+    /// At start, then once a day.
+    pub fn update_due(&self) -> bool {
+        let inner = self.inner();
+        let old = inner.checked.map_or(true, |at| at.elapsed().map_or(true, |since| since >= DAY));
+        !inner.state.server.is_empty() && old
+    }
+
+    pub fn check_updates(&self) -> Result<(), String> {
+        let server = {
+            let mut inner = self.inner();
+            inner.checked = Some(SystemTime::now());
+            inner.state.server.clone()
+        };
+        let release = client(&server).and_then(|client| client.version()).map_err(|error| {
+            self.note(LogEntry::new("warning", "update_check_failed").with("error", error.code()));
+            error.to_string()
+        })?;
+        let offer = release.filter(|release| update::available(VERSION, &release.version)).map(|release| {
+            let os = std::env::consts::OS;
+            let appimage = std::env::var_os("APPIMAGE").is_some();
+            let method = update::method(os, appimage, self.key, release.signed(os));
+            Offer { version: release.version, method }
+        });
+        let found = offer.as_ref().map_or(VERSION, |offer| offer.version.as_str()).to_string();
+        self.inner().update = offer;
+        self.note(LogEntry::new("info", "update_check").with("version", found));
+        Ok(())
+    }
+
+    pub fn offer(&self) -> Option<Offer> {
+        self.inner().update.clone()
+    }
+
+    /// Waits for a running sync, and lets no other start until `release`.
+    pub fn hold(&self) {
+        while !self.inner().schedule.begin() {
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    }
+
+    pub fn release(&self) {
+        let mut inner = self.inner();
+        inner.schedule.release();
+        let notes = std::mem::take(&mut inner.notes);
+        inner.state.pending.extend(notes);
+        let _ = self.save(&inner);
+    }
+
+    /// The server signed in to, and a token the updater can fetch the installer with.
+    pub fn update_access(&self) -> Result<(String, String), String> {
+        let server = self.inner().state.server.clone();
+        let token = self.client()?.fresh_access().map_err(|error| self.failed(error))?;
+        Ok((server, token))
+    }
+
+    pub fn download_url(&self) -> String {
+        format!("{}/companion-download", self.inner().state.server)
     }
 
     /// The newest entries of the local log, newest first.

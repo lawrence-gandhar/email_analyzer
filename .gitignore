@@ -224,3 +224,7 @@ __marimo__/
 
 extra_docs/
 full_project_plan/
+
+# Built companion app installers (see README); only the folder itself is committed.
+app_downloads/*
+!app_downloads/.gitkeep

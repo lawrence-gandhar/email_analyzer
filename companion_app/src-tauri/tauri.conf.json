@@ -10,9 +10,12 @@
     "windows": [{ "title": "Email Analyzer Companion", "width": 640, "height": 600, "minWidth": 460, "minHeight": 480 }],
     "security": { "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost" }
   },
+  "plugins": {
+    "updater": { "pubkey": "", "endpoints": [], "dangerousInsecureTransportProtocol": true }
+  },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
+    "targets": ["deb", "appimage", "nsis"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
     "category": "Productivity",
     "shortDescription": "Sends mail from this computer to Email Analyzer"

@@ -7,6 +7,7 @@ let tab = "home";
 let changing = false; // the folder screen, opened again from Settings
 let shown = "";
 let status = {};
+let updateProblem = ""; // kept in the notice, where the Home screen's own messages cannot replace it
 
 const element = (tag, text, attributes = {}) =>
   Object.assign(document.createElement(tag), { textContent: text, ...attributes });
@@ -89,7 +90,9 @@ async function drawRules() {
 }
 
 const EVENTS = { sync: "Synced", sync_failed: "Sync failed", folder_unreadable: "A folder could not be read",
-                 message_refused: "The server refused an email" };
+                 message_refused: "The server refused an email", update_check: "Checked for updates",
+                 update_check_failed: "Could not check for updates", update_installed: "Installing an update",
+                 update_failed: "The update could not be installed" };
 const REASONS = { network: "the server could not be reached", signed_out: "sign in again", refused: "the server refused" };
 
 async function drawActivity() {
@@ -121,6 +124,15 @@ async function refresh() {
     else button.removeAttribute("aria-current");
   }
   const entered = screen !== shown;
+  const offer = ["signin", "setup", "home"].includes(screen) && status.update;
+  $("update").hidden = !offer;
+  if (offer) {
+    // Fetching the installer needs a sign-in; opening the download page in the browser does not.
+    const waits = screen === "signin" && offer.method === "install";
+    $("update-now").hidden = waits;
+    $("update-text").textContent = updateProblem || `Version ${offer.version} is available.` +
+      (waits ? " Sign in to update." : offer.method === "download" ? " Update opens the download in your browser." : "");
+  }
   shown = screen;
   if (entered) {
     note("");
@@ -167,10 +179,25 @@ $("sync").onclick = () => run(() => invoke("sync_now"));
 $("pause").onclick = () => run(() => invoke("pause", { paused: !status.paused }));
 $("interval").onchange = (event) => run(() => invoke("set_interval", { minutes: Number(event.target.value) || 15 }));
 $("edit-rules").onclick = () => run(() => invoke("edit_rules"));
+$("update-now").onclick = async () => {
+  $("update-now").disabled = true;
+  updateProblem = "";
+  await invoke("install_update").catch((error) => { updateProblem = String(error); });
+  $("update-now").disabled = false;
+  await refresh();
+};
+$("check-updates").onclick = () => run(async () => {
+  $("newest").hidden = true;
+  await invoke("check_updates");
+  status = await invoke("status");
+  $("newest").hidden = Boolean(status.update);
+  if (status.update) tab = "home";
+});
 $("disconnect").onclick = () => run(async () => {
   await invoke("disconnect");
   tab = "home";
 });
 
 refresh();
-setInterval(() => { if (shown === "home") refresh(); }, 1000);
+// A screen is drawn when it is entered; this keeps the countdown and the update notice current.
+setInterval(refresh, 1000);

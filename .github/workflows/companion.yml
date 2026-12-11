@@ -1,0 +1,58 @@
+# Builds the companion app's installers. Download them from the run's page, or with `gh run download`.
+name: companion app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["companion-v*"]
+  pull_request:
+    paths: ["companion_app/**", ".github/workflows/companion.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, runner: windows-latest, bundles: nsis }
+          - { system: linux, runner: ubuntu-22.04, bundles: "deb,appimage" }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: companion_app
+    env:
+      # Both empty unless the repository's secrets are set; pull requests from forks never get them.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux packages
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
+            librsvg2-dev libayatana-appindicator3-dev patchelf xdg-utils
+      - name: Test
+        run: cargo test
+      - name: Build installers
+        working-directory: companion_app/src-tauri
+        run: |
+          signing=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then signing=(--config updater.conf.json); fi
+          npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundles }} "${signing[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-${{ matrix.system }}
+          if-no-files-found: error
+          path: |
+            companion_app/target/release/bundle/nsis/*.exe
+            companion_app/target/release/bundle/nsis/*.sig
+            companion_app/target/release/bundle/deb/*.deb
+            companion_app/target/release/bundle/deb/*.sig
+            companion_app/target/release/bundle/appimage/*.AppImage
+            companion_app/target/release/bundle/appimage/*.sig
