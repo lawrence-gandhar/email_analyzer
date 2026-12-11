@@ -19,6 +19,11 @@ docker compose up --build
 The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default (navy, one shade for every panel, with a blue accent and blue-tinted borders), with a light theme behind the sun or moon button in the top bar. Style and
 script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
 
+## Client management
+
+Being built ([phase 12](docs/phases/12-client-management/design.md)): each Staff user will keep a list of clients by
+name and email address that decides what is read before the mailbox's rules do. Migration 0033 adds its tables.
+
 ## Local mailboxes
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no

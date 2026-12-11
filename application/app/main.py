@@ -30,6 +30,9 @@ from app.contacts.service import ContactService
 from app.team.controller import TeamController, TeamInsightController
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
+from app.clients.repository import ClientRepository
+from app.clients.service import ClientService
+from app.rekey import Rekey
 from app.offboarding import Offboarding
 from app.companion.controller import CompanionController
 from app.companion.intake import Intake
@@ -143,7 +146,9 @@ def create_app(
         await runs_queue.enqueue(jobs.KIND, mailbox_id)
 
     releases = Releases(settings.app_downloads_dir)
+    clients = ClientService(ClientRepository(resources.sessions), resources.audit, Rekey(resources.sessions))
     state = {
+        "client_service": clients,
         "companion_mailboxes": companion_mailboxes,
         "releases": releases,
         # The mailbox pages never import the companion package: they are handed the installers to show.
