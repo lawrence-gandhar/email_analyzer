@@ -6,5 +6,5 @@ Design: [design.md](design.md). Detailed steps: [task plan](../../superpowers/pl
 - `[x]` 2. The gate: pipeline, mail ledger, companion intake
 - `[x]` 3. History moves under the client name
 - `[x]` 4. Deactivate, remove, restore, permanent delete, scheduled purge
-- `[ ]` 5. Clients page
+- `[x]` 5. Clients page
 - `[ ]` 6. Docs and end-to-end check

@@ -9,12 +9,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
 from service_kit.columns import new_id, now
 from sqlalchemy import DateTime, Float, Numeric, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.accounts.service import Busy
 from app.actions.models import Action
 from app.clearing import Clearing, _usage
 from app.clients.models import ACTIVE, INACTIVE, PURGED, REMOVED, Client, ClientEmail, ClientTrash
@@ -36,8 +36,14 @@ HELD = {model.__tablename__: model for model in (
 SPENT = ClearedUsage.__tablename__  # held only as the ids of the cost rows to take back
 
 
-class TooLate(Exception):
-    """The retention period has ended."""
+class Busy(Rejected):
+    def __init__(self) -> None:
+        super().__init__("A mailbox of yours is being analyzed. Try again when the run has finished.")
+
+
+class TooLate(Rejected):
+    def __init__(self) -> None:
+        super().__init__("The retention period has ended, so this client can no longer be restored.")
 
 
 def _aware(moment: datetime) -> datetime:
@@ -107,7 +113,7 @@ class Retention:
         async with self._sessions.begin() as session:
             client = await self._client(session, owner, client_id, REMOVED)
             if _aware(client.purge_at) <= self._clock():
-                raise TooLate(client.name)
+                raise TooLate
             boxes = await self._free_boxes(session, owner)
             await self._put_back(session, client, {box.uuid for box in boxes})
             self._catch_up(client, boxes)
@@ -159,7 +165,7 @@ class Retention:
     async def _free_boxes(self, session: AsyncSession, owner: str) -> list[Mailbox]:
         boxes = await self._boxes(session, owner)
         if any(in_progress(box.last_status, box.last_run_at) for box in boxes):
-            raise Busy(owner)
+            raise Busy
         return boxes
 
     @staticmethod

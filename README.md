@@ -21,12 +21,24 @@ script addresses carry a fingerprint of their content, so after an upgrade a nor
 
 ## Client management
 
-Being built ([phase 12](docs/phases/12-client-management/design.md)): each Staff user will keep a list of clients by
-name and email address that decides what is read before the mailbox's rules do. Migration 0033 adds its tables.
-A listed address of an active client is always read; a client who is off is never read, even when a rule matches,
-by runs, the mail history and the companion app's batches. Adding a client moves its history under its name.
-Removing one moves everything analyzed about it aside for the client's retention period (checked every minute by
-`beat`, so restart `worker` and `beat` after upgrading), then deletes it.
+On **Clients**, each Staff user keeps their own list of clients: a name, one or more email addresses and how long the
+data is kept after removal (minutes, hours or days; 20 days unless changed). The list decides before the mailbox rules
+do, in all of that person's mailboxes: an active client's mail is always read, even with no rule; mail of a client who
+is off is never read, recorded or accepted from the companion app, even when a rule matches. Only the exact addresses
+listed count. Adding a client files its history under the name.
+
+| Action | What happens |
+|---|---|
+| **Deactivate** | Data stays visible; nothing new is read or written about the client |
+| **Remove** | Everything analyzed about the client leaves every page and is held for its period, then deleted |
+| **Restore** (before the period ends) | The data comes back, and mail from the meantime is read |
+| **Delete permanently** | After a warning, the data is deleted at once; only the name and addresses stay, blocked, until **Add again** |
+
+Times show as DD/MM/YYYY HH:MM in the time zone on **Settings**. Briefing lines, AI narratives and saved run logs that
+mention a removed client are deleted at once and can be written again; costs stay counted. Mail servers are never
+touched. A client's own reply target stays under the old name when its history is filed under a new one. Sent mail
+analyzed before this version, in a mailbox with tracking off, does not say who it went to and is not removed with its
+client. `beat` purges what is due every minute, so restart `worker` and `beat` after upgrading (migration 0033).
 
 ## Local mailboxes
 

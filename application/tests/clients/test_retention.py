@@ -6,7 +6,6 @@ from decimal import Decimal
 
 import pytest
 
-from app.accounts.service import Busy
 from app.actions.models import Action
 from app.clients.models import Client, ClientTrash
 from app.companion.models import CompanionMessage
@@ -17,7 +16,7 @@ from app.mailboxes.models import Mailbox
 from app.observations.models import Observation
 from app.opportunities.models import OpportunityDecision
 from app.pipeline.models import ClearedUsage, PipelineResult
-from app.retention import Retention, TooLate
+from app.retention import Busy, Retention, TooLate
 from app.runstate import RUNNING
 from tests.clients.helpers import add_client, all_of, db, run, store
 from tests.clients.test_rekey import history
