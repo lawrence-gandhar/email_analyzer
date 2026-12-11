@@ -6,3 +6,4 @@ pub mod applog;
 pub mod state;
 pub mod api;
 pub mod sync;
+pub mod update;

@@ -12,8 +12,10 @@ use std::time::Duration;
 use companion_core::api::{Mailbox, Rule};
 use companion_core::applog::LogEntry;
 use companion_core::thunderbird::Account;
-use tauri::{Manager, State, WindowEvent};
+use companion_core::update::{local_url, Method};
+use tauri::{AppHandle, Manager, State, Url, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_updater::UpdaterExt;
 
 use engine::{Chosen, Engine, Status};
 
@@ -80,6 +82,58 @@ fn disconnect(app: App) -> Result<(), String> {
     app.disconnect()
 }
 
+const NOT_UPDATED: &str = "The update could not be installed. Try again, or download it from the web app.";
+
+#[tauri::command(async)]
+fn check_updates(app: App) -> Result<(), String> {
+    app.check_updates()
+}
+
+#[tauri::command]
+async fn install_update(handle: AppHandle, app: App<'_>) -> Result<(), String> {
+    let engine = app.inner().clone();
+    let Some(offer) = engine.offer() else { return Ok(()) };
+    if offer.method == Method::Download {
+        return open::that(engine.download_url()).map_err(|_| "The browser could not be opened.".to_string());
+    }
+    let held = engine.clone();
+    tauri::async_runtime::spawn_blocking(move || held.hold()).await.map_err(|_| NOT_UPDATED.to_string())?;
+    match install(&handle, &engine).await {
+        Ok(()) => handle.restart(),
+        Err(problem) => {
+            engine.note(LogEntry::new("error", "update_failed"));
+            engine.release();
+            Err(problem)
+        }
+    }
+}
+
+/// Fetches from the server signed in to; the updater refuses a file whose signature does not verify.
+async fn install(handle: &AppHandle, engine: &Arc<Engine>) -> Result<(), String> {
+    let failed = |_| NOT_UPDATED.to_string();
+    let access = engine.clone();
+    let (server, token) = tauri::async_runtime::spawn_blocking(move || access.update_access())
+        .await
+        .map_err(|_| NOT_UPDATED.to_string())??;
+    let endpoint = Url::parse(&format!("{server}/api/companion/v1/version")).map_err(|_| NOT_UPDATED.to_string())?;
+    let updater = handle
+        .updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(failed)?
+        .header("Authorization", format!("Bearer {token}"))
+        .map_err(failed)?
+        .build()
+        .map_err(failed)?;
+    let mut update = updater.check().await.map_err(failed)?.ok_or(NOT_UPDATED)?;
+    update.download_url = local_url(&server, update.download_url.as_str())
+        .and_then(|url| Url::parse(&url).ok())
+        .ok_or(NOT_UPDATED)?;
+    let installer = update.download(|_, _| {}, || {}).await.map_err(failed)?;
+    // Logged first: on Windows the installer closes the app.
+    engine.note(LogEntry::new("info", "update_installed").with("version", update.version.clone()));
+    update.install(installer).map_err(failed)
+}
+
 fn main() {
     tauri::Builder::default()
         // First, so a second copy only brings the first one forward.
@@ -90,12 +144,19 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let paths = app.path();
             let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
-            let engine = Arc::new(Engine::new(paths.app_data_dir()?, paths.home_dir()?, appdata));
+            let key = app.config().plugins.0.get("updater")
+                .and_then(|updater| updater["pubkey"].as_str())
+                .is_some_and(|key| !key.is_empty());
+            let engine = Arc::new(Engine::new(paths.app_data_dir()?, paths.home_dir()?, appdata, key));
             app.manage(engine.clone());
             std::thread::spawn(move || loop {
+                if engine.update_due() {
+                    let _ = engine.check_updates(); // logged; asked again tomorrow
+                }
                 if engine.due() {
                     engine.sync();
                 }
@@ -122,7 +183,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             status, sign_in, mailboxes, rules, accounts, choose, set_interval, pause, sync_now, activity, edit_rules,
-            disconnect
+            disconnect, check_updates, install_update
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

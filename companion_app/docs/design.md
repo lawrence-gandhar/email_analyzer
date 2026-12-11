@@ -1,7 +1,7 @@
 # Companion app design
 
 Built with Tauri (Rust core, HTML/CSS interface) for Windows and Linux. Part of
-[phase 11](../../docs/phases/11-local-mail-companion/design.md). Built, except what is under **Updates**.
+[phase 11](../../docs/phases/11-local-mail-companion/design.md). Built.
 
 ## Screens
 
@@ -22,7 +22,7 @@ Built with Tauri (Rust core, HTML/CSS interface) for Windows and Linux. Part of
 | Home | Connection, last and next sync, Sync now, Pause, the interval (1 to 1440 minutes, default 15) |
 | Rules | The mailbox's rules, read only, with **Edit in web app** |
 | Activity | The local log: each sync with counts and errors |
-| Settings | Change folders, Disconnect, version. Check for updates comes with Part 4 |
+| Settings | Change folders, Disconnect, version, Check for updates |
 
 Closing the window quits and says syncing will stop. Only one copy runs.
 
@@ -52,5 +52,8 @@ A network failure is logged, shown on Home and retried at the next interval, or 
 
 ## Updates
 
-Not built yet (Part 4). Checked at start and once a day. The user clicks Update; the download's signature is verified first. Where a package
-type cannot update itself, the new installer is downloaded for the user to run.
+Checked at start and once a day, and with **Check for updates** on Settings. A newer version is shown on Home with
+**Update**; nothing is installed without it. On Windows and as an AppImage the app fetches the installer from the
+server it is signed in to, verifies its signature, waits for a running sync, installs and restarts. A `.deb`, a build
+without a public key or a release without a signature opens `<server>/companion-download` in the browser instead.
+Checks and installs are logged.

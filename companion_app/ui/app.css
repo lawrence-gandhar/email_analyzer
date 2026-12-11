@@ -38,6 +38,8 @@ fieldset { border: 1px solid var(--line); border-radius: 6px; background: var(--
 #folders label { display: flex; align-items: center; gap: 8px; margin: 6px 0; overflow-wrap: anywhere; }
 #folders label input { display: inline; width: auto; margin: 0; }
 #folders select { padding: 3px 8px; }
+#update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 24px 0;
+          padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface); }
 #headline { font-size: 17px; margin-top: 24px; }
 /* The one flourish: how far the wait for the next sync has run. */
 #track { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }

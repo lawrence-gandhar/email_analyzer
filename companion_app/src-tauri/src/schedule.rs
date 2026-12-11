@@ -20,6 +20,11 @@ impl Schedule {
         !std::mem::replace(&mut self.running, true)
     }
 
+    /// Ends a hold taken with `begin` that was not a sync.
+    pub fn release(&mut self) {
+        self.running = false;
+    }
+
     pub fn finish(&mut self, now: SystemTime) {
         self.running = false;
         self.last = Some(now);
@@ -54,6 +59,15 @@ mod tests {
         assert!(schedule.begin());
         assert!(!schedule.begin());
         schedule.finish(UNIX_EPOCH);
+        assert!(schedule.begin());
+    }
+
+    #[test]
+    fn giving_up_a_hold_does_not_count_as_a_sync() {
+        let mut schedule = Schedule::default();
+        assert!(schedule.begin());
+        schedule.release();
+        assert_eq!(schedule.next(15, UNIX_EPOCH), Some(UNIX_EPOCH), "still due");
         assert!(schedule.begin());
     }
 }

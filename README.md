@@ -39,7 +39,10 @@ They appear under `companion_app/target/release/bundle/`. On Ubuntu or Debian in
 make the AppImage executable and run it. Then sign in with your server address and Staff account, pick the Local
 mailbox and your Thunderbird account, and tick the folders it may read, each as Inbox or Sent. It sends mail only
 while it is open, at the interval you set on **Home**; rules are changed in the web app. The sign-in is kept in the
-system keychain (without one you sign in each time). Update checks are not built yet.
+system keychain (without one you sign in each time). It checks for a new version at start and once a day, or with
+**Check for updates** on Settings, and does nothing until you click **Update**. Windows and AppImage copies replace
+themselves after verifying the signature; a `.deb`, or a build or release without a signature, opens the web
+download instead.
 
 **Downloads from the web.** Put the installers in `app_downloads/`, then list them:
 

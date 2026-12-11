@@ -89,7 +89,9 @@ async function drawRules() {
 }
 
 const EVENTS = { sync: "Synced", sync_failed: "Sync failed", folder_unreadable: "A folder could not be read",
-                 message_refused: "The server refused an email" };
+                 message_refused: "The server refused an email", update_check: "Checked for updates",
+                 update_check_failed: "Could not check for updates", update_installed: "Installing an update",
+                 update_failed: "The update could not be installed" };
 const REASONS = { network: "the server could not be reached", signed_out: "sign in again", refused: "the server refused" };
 
 async function drawActivity() {
@@ -121,6 +123,12 @@ async function refresh() {
     else button.removeAttribute("aria-current");
   }
   const entered = screen !== shown;
+  const offer = (screen === "home" || screen === "signin") && status.update;
+  $("update").hidden = !offer;
+  if (offer) {
+    $("update-text").textContent = `Version ${offer.version} is available.` +
+      (offer.method === "download" ? " Update opens the download in your browser." : "");
+  }
   shown = screen;
   if (entered) {
     note("");
@@ -167,6 +175,17 @@ $("sync").onclick = () => run(() => invoke("sync_now"));
 $("pause").onclick = () => run(() => invoke("pause", { paused: !status.paused }));
 $("interval").onchange = (event) => run(() => invoke("set_interval", { minutes: Number(event.target.value) || 15 }));
 $("edit-rules").onclick = () => run(() => invoke("edit_rules"));
+$("update-now").onclick = () => {
+  $("update-now").disabled = true;
+  run(() => invoke("install_update")).finally(() => { $("update-now").disabled = false; });
+};
+$("check-updates").onclick = () => run(async () => {
+  $("newest").hidden = true;
+  await invoke("check_updates");
+  status = await invoke("status");
+  $("newest").hidden = Boolean(status.update);
+  if (status.update) tab = "home";
+});
 $("disconnect").onclick = () => run(async () => {
   await invoke("disconnect");
   tab = "home";

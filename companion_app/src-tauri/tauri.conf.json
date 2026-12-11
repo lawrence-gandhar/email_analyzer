@@ -10,6 +10,9 @@
     "windows": [{ "title": "Email Analyzer Companion", "width": 640, "height": 600, "minWidth": 460, "minHeight": 480 }],
     "security": { "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost" }
   },
+  "plugins": {
+    "updater": { "pubkey": "", "endpoints": [], "dangerousInsecureTransportProtocol": true }
+  },
   "bundle": {
     "active": true,
     "targets": ["deb", "appimage"],
