@@ -80,8 +80,12 @@ services:
   web:
     <<: *app
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      APP_DOWNLOADS_DIR: /srv/app_downloads
     extra_hosts: *hosts
+    volumes:
+      - ./app_downloads:/srv/app_downloads:ro
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8000}:8000"
     depends_on:

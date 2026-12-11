@@ -1,5 +1,6 @@
 {% from "table/table.html" import table %}
 <h2 id="panel-title" class="offcanvas-title ui-offcanvas__title" hx-swap-oob="true">Companion app</h2>
+{% include "companion_download.html" %}
 <h3 class="h6">Signed-in computers</h3>
 {{ table(computers) }}
 <h3 class="h6 mt-4">Recent activity</h3>

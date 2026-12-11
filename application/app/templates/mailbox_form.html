@@ -6,6 +6,7 @@
     {% if problem %}<div class="alert alert-danger" role="alert"><i class="las la-exclamation-triangle"></i> {{ problem }}</div>{% endif %}
     {# Choosing another protocol loads its fields; only these two typed values travel, never the password. #}
     <div hx-get="/mailboxes/form{% if editing %}?mailbox={{ editing }}{% endif %}" hx-trigger="change from:#mailbox-form select[name=provider_kind]" hx-include="#mailbox-form" hx-params="provider_kind,name,username" hx-target="#mailbox-form" hx-swap="outerHTML"></div>
+    {% if download is defined and download %}{% include "companion_download.html" %}{% endif %}
     {% call form_section("Connection") %}
       {% for field in fields %}{{ form_field(field) }}{% endfor %}
     {% endcall %}

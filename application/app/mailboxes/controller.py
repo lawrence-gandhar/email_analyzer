@@ -12,6 +12,7 @@ from service_kit.web import FormData, app_page, page, redirect, refused
 from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 
 from app.auth import current_actor
+from app.companion.page import download_offer
 from app.mailboxes.models import Mailbox
 from app.mailboxes.service import CONNECTION_WORKS, LOCAL, MailboxService
 from app.runstate import in_progress
@@ -142,6 +143,11 @@ def table(rows: list[Mailbox]) -> Table:
                  "No mailboxes yet. Use Add a mailbox to connect your first one.")
 
 
+def download_for(request: Request, provider_kind: str) -> dict | None:
+    """The companion app's installers, only beside a Local mailbox."""
+    return download_offer(request) if provider_kind == LOCAL else None
+
+
 def redirect_to_list() -> Redirect:
     """The edit form only exists inside the side panel; opened as a page it goes back to the list."""
     return Redirect(PATH, status_code=303)
@@ -171,6 +177,7 @@ class MailboxController(Controller):
             await service(request).add(await current_actor(request), **values(data))
         except Rejected as refusal:
             return page(request, "mailbox_form.html", fields=form_fields(data, refusal.errors), action=PATH,
+                        download=download_for(request, data.get("provider_kind", "")),
                         problem=refusal.errors.get("connection", ""))
         return redirect(PATH)
 
@@ -184,7 +191,8 @@ class MailboxController(Controller):
         data = {"provider_kind": provider_kind, "name": name, "username": username, "port": port,
                 "security": "ssl", "interval_minutes": "15"}
         return page(request, "mailbox_form.html", fields=form_fields(data, editing=bool(mailbox)),
-                    action=f"{PATH}/{mailbox}" if mailbox else PATH, editing=mailbox, problem="")
+                    action=f"{PATH}/{mailbox}" if mailbox else PATH, editing=mailbox, problem="",
+                    download=download_for(request, provider_kind))
 
     @get("/{mailbox_id:str}")
     async def edit(self, request: Request, mailbox_id: str) -> Template | Redirect:

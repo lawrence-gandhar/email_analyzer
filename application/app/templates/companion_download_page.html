@@ -1,0 +1,6 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% block content %}
+{{ page_header("Companion app", "It sends mail from your computer to your Local mailbox.") }}
+{% include "companion_download.html" %}
+{% endblock %}

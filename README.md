@@ -39,8 +39,17 @@ They appear under `companion_app/target/release/bundle/`. On Ubuntu or Debian in
 make the AppImage executable and run it. Then sign in with your server address and Staff account, pick the Local
 mailbox and your Thunderbird account, and tick the folders it may read, each as Inbox or Sent. It sends mail only
 while it is open, at the interval you set on **Home**; rules are changed in the web app. The sign-in is kept in the
-system keychain (without one you sign in each time). Windows installers, downloads from the web app and update
-checks are not built yet.
+system keychain (without one you sign in each time). Update checks are not built yet.
+
+**Downloads from the web.** Put the installers in `app_downloads/`, then list them:
+
+```bash
+python3 scripts/companion_manifest.py app_downloads --version 0.1.0
+```
+
+A Local mailbox then offers the installer for the browser's system, on its form and under **Companion app**; the
+`<name>.sig` file beside an installer is its update signature. No restart is needed. The folder is mounted
+read-only into the web container and the built files are not committed.
 
 Tests: `companion_app/dev.sh cargo test`. To try it with made-up mail, `python scripts/e2e/make_profile.py <folder>`
 writes a Thunderbird profile; run the app with `HOME=<folder>`.

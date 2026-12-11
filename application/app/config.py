@@ -15,6 +15,7 @@ class Settings(AISettings):
     encryption_key_id: str
     # Comma separated. Empty allows any public host; private and loopback addresses need to be listed.
     allowed_mail_hosts: str = ""
+    app_downloads_dir: str = "app_downloads"  # the companion app's installers and their manifest
 
     @field_validator("encryption_key", "encryption_key_id")
     @classmethod
