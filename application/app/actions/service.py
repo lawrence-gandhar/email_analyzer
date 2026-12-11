@@ -15,10 +15,13 @@ class ActionService:
     def __init__(self, repository: ActionRepository, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._repository, self._clock = repository, clock
 
-    async def refresh(self, mailbox_id: str, owner: str, found: Mapping[str, list[Raised]]) -> int:
-        """`found` is what the rules raise today, by client. Gives back how many actions are new."""
+    async def refresh(self, mailbox_id: str, owner: str, found: Mapping[str, list[Raised]],
+                      held: frozenset[str] | set[str] = frozenset()) -> int:
+        """`found` is what the rules raise today, by client. The clients in `held` are left as they are. Gives back
+        how many actions are new."""
         now = self._clock()
-        wanted = {(client, item.rule.key): item for client, items in found.items() for item in items}
+        wanted = {(client, item.rule.key): item for client, items in found.items() if client not in held
+                  for item in items}
         open_ones, finished = {}, {}
         for row in await self._repository.of([mailbox_id]):
             if row.status == OPEN:
@@ -27,7 +30,7 @@ class ActionService:
                 key = row.client, row.rule
                 finished[key] = max(aware(row.evidence_at), finished.get(key, aware(row.evidence_at)))
         for key, row in open_ones.items():
-            if key not in wanted:
+            if key not in wanted and row.client not in held:
                 await self._repository.change(Action, row.uuid, status=CLEARED, closed_at=now)
         created = 0
         for (client, rule), item in wanted.items():

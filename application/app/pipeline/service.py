@@ -137,6 +137,10 @@ def _ours(mail: RawEmail, row: Any) -> bool:
     return address_of(mail.sender) == row.username.strip().lower()
 
 
+def _recipients(mail: RawEmail) -> str:
+    return " ".join(dict.fromkeys(filter(None, map(address_of, (*mail.to, *mail.cc)))))
+
+
 def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
@@ -331,6 +335,8 @@ class PipelineService:
                 return
             await log("fetch", "done", f"Found “{mail.subject or '(no subject)'}”.")
             records = await self._analyze(row.uuid, [mail], log, run_id, total=1, reuse=False)  # asked for: a real run
+            if _ours(mail, row):
+                records = [record | {"recipients": _recipients(mail)} for record in records]
             stage = "store"
             if not await self._results.existing_ids(row.uuid, [message_id]):  # deleted while the model worked
                 await self._end(run_id, "failed", "The email has been deleted.")
@@ -429,7 +435,8 @@ class PipelineService:
             records = []
             for tasks, group in groups.items():
                 found = await self._analyze(row.uuid, group, log, run_id, total=len(group), sent=True, tasks=tasks)
-                records += [record | {"promised": "promises" in tasks} for record in found]
+                records += [record | {"promised": "promises" in tasks,
+                                      "recipients": _recipients(mails[record["message_id"]])} for record in found]
             await self._results.store([self._row(row.uuid, record, run_id) for record in records])
             if fetched:
                 await self._sources.record(row.uuid, last_sent_uid=max(mail.uid for mail in fetched))
@@ -512,6 +519,7 @@ class PipelineService:
             sender=record["sender"], received_at=record.get("date"), sentiment_label=sentiment.get("label", ""),
             sentiment_score=sentiment.get("score"), category=category.get("category", ""),
             confidence=category.get("confidence"), status=record["status"], failure_code=record["code"],
+            recipients=record.get("recipients", ""),
             run_id=run_id or None, uid=record.get("uid"), body=record.get("body", ""), quoted=record.get("quoted", ""),
             body_hash=record.get("body_hash", ""), summary=record.get("summary", ""),
             sentiment_reason=sentiment.get("reason", ""), sentiment_evidence=json.dumps(sentiment.get("evidence") or []),

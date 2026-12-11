@@ -51,6 +51,10 @@ list each Staff user manages, which overrides the mailbox's filter rules, plus r
 | `client` | owner, name, status `active/inactive/removed/purged`, retention amount and unit, removed_at, purge_at, mailbox bookmarks at the moment it went off |
 | `client_email` | client, owner, address; unique per (owner, address) |
 | `client_trash` | client, mailbox, table name, the row as JSON |
+| `pipeline_result.recipients` | for mail we sent: who it went to, so it can be found when that client is removed |
+
+Sent mail analyzed before this has no recipients. It is found through the mail history; in a mailbox with tracking
+off it cannot be, and stays until its results are deleted by hand.
 
 ### New package `application/app/clients/`
 - `book.py` (pure): for one owner, `name_of(address)` and `verdict(mail)` → `client` / `blocked` / `None`.

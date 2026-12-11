@@ -28,6 +28,8 @@ from app.notifications.repository import NotificationRepository
 from app.observations.repository import ObservationRepository
 from app.observations.service import ObservationService
 from app.pipeline import jobs
+from app.retention import Retention
+from app.runs.store import RunStore
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
 from app.prompts.repository import PromptRepository
@@ -127,6 +129,14 @@ async def _build_briefings() -> int:
         await resources.close()
 
 
+async def _purge_clients() -> int:
+    resources = build_resources(settings)
+    try:
+        return await Retention(resources.sessions, RunStore(resources.redis), resources.audit).purge_due()
+    finally:
+        await resources.close()
+
+
 @celery_app.task(name=TASK_NAME)
 def deliver(kind: str, item_id: str) -> None:
     asyncio.run(_run(kind, item_id))
@@ -140,6 +150,11 @@ def schedule_due() -> int:
 @celery_app.task(name=jobs.ACTIONS_TASK)
 def refresh_actions() -> int:
     return asyncio.run(_refresh_actions())
+
+
+@celery_app.task(name=jobs.CLIENTS_TASK)
+def purge_clients() -> int:
+    return asyncio.run(_purge_clients())
 
 
 @celery_app.task(name=schedule.TASK)

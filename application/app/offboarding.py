@@ -10,6 +10,7 @@ from app.accounts.models import Staff
 from app.accounts.service import Busy
 from app.actions.models import Action
 from app.clearing import Clearing
+from app.clients.models import Client, ClientEmail, ClientTrash
 from app.companion.models import CompanionDevice, CompanionLog, CompanionMessage
 from app.dashboards.models import Briefing
 from app.filters.models import FilterRule
@@ -67,6 +68,10 @@ class Offboarding:
             for model in (ClearedUsage, PipelineRun, FilterRule, PromptVersion, OpenLoop, Action,
                           OpportunityDecision, CompanionMessage):
                 await session.execute(delete(model).where(model.mailbox_id.in_(mailbox_ids)))
+            theirs = select(Client.uuid).where(Client.owner_username == name)
+            for model in (ClientTrash, ClientEmail):
+                await session.execute(delete(model).where(model.client_id.in_(theirs)))
+            await session.execute(delete(Client).where(Client.owner_username == name))
             await session.execute(delete(Mailbox).where(Mailbox.uuid.in_(mailbox_ids)))
             for model in (Notification, Briefing, Narrative, CompanionDevice, CompanionLog):
                 await session.execute(delete(model).where(model.owner_username == name))

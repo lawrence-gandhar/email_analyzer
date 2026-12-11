@@ -33,6 +33,7 @@ from app.clearing import Clearing
 from app.clients.repository import ClientRepository
 from app.clients.service import ClientService
 from app.rekey import Rekey
+from app.retention import Retention
 from app.offboarding import Offboarding
 from app.companion.controller import CompanionController
 from app.companion.intake import Intake
@@ -149,6 +150,7 @@ def create_app(
     clients = ClientService(ClientRepository(resources.sessions), resources.audit, Rekey(resources.sessions))
     state = {
         "client_service": clients,
+        "retention": Retention(resources.sessions, runs, resources.audit),
         "companion_mailboxes": companion_mailboxes,
         "releases": releases,
         # The mailbox pages never import the companion package: they are handed the installers to show.

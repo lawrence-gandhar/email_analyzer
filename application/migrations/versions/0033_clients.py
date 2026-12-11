@@ -46,8 +46,10 @@ def upgrade() -> None:
     op.create_table("client_trash", *_own("client_trash"), *_of_client("client_trash"), _text("mailbox_id"),
                     _text("table_name"), _text("row"))
     op.create_index("ix_client_trash_client_id", "client_trash", ["client_id"])
+    op.add_column("pipeline_result", sa.Column("recipients", sa.Text(), nullable=False, server_default=""))
 
 
 def downgrade() -> None:
+    op.drop_column("pipeline_result", "recipients")
     for table in ("client_trash", "client_email", "client"):
         op.drop_table(table)

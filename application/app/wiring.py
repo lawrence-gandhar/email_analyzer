@@ -721,6 +721,7 @@ def action_facts_reader(sessions, settings_service) -> Callable:
 def action_refresher(sessions, settings_service, actions: ActionService, notify: Callable) -> Callable:
     """Bring the actions of these mailboxes up to date and tell each owner once about the new ones."""
     facts = action_facts_reader(sessions, settings_service)
+    clients = ClientService(ClientRepository(sessions), None, None)
 
     async def refresh(mailboxes: list) -> int:
         created: dict[str, dict[str, int]] = {}
@@ -729,7 +730,8 @@ def action_refresher(sessions, settings_service, actions: ActionService, notify:
                 continue
             now = datetime.now(UTC)
             new = await actions.refresh(row.uuid, row.owner_username, {
-                known.client: raised(known, now) for known in await facts([row.uuid], row.owner_username)})
+                known.client: raised(known, now) for known in await facts([row.uuid], row.owner_username)},
+                held=await clients.off_names(row.owner_username))
             if new:
                 created.setdefault(row.owner_username, {})[row.name] = new
         for owner, named in created.items():

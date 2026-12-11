@@ -25,6 +25,8 @@ Being built ([phase 12](docs/phases/12-client-management/design.md)): each Staff
 name and email address that decides what is read before the mailbox's rules do. Migration 0033 adds its tables.
 A listed address of an active client is always read; a client who is off is never read, even when a rule matches,
 by runs, the mail history and the companion app's batches. Adding a client moves its history under its name.
+Removing one moves everything analyzed about it aside for the client's retention period (checked every minute by
+`beat`, so restart `worker` and `beat` after upgrading), then deletes it.
 
 ## Local mailboxes
 

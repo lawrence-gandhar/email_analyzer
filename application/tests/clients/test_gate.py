@@ -91,3 +91,17 @@ def test_a_companion_batch_reads_an_active_client_with_no_rules(web, queue):
     assert app.config()["accepting"] is True
     assert app.send(other()).json()["matched"] == 1
     assert app.rows()[0]["body_text"] == "secret words"
+
+
+def test_what_the_rules_raise_is_left_alone_for_a_client_who_is_off(web):
+    from datetime import UTC, datetime
+
+    from app.actions.models import Action
+    from tests.clients.helpers import store
+    from tests.clients.test_rekey import history
+
+    box = history(web)
+    held = {"acme.com"}
+    run_ = web.blocking_portal.call
+    run_(lambda: web.app.state.action_service.refresh(box, "alice", {}, held=held))
+    assert [row.status for row in all_of(web, Action)] == ["open"]

@@ -13,6 +13,7 @@ from sqlalchemy import delete, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.actions.models import Action
+from app.clients.models import ClientTrash
 from app.companion.models import CompanionMessage
 from app.contacts.models import Contact
 from app.dashboards.models import Briefing
@@ -49,6 +50,8 @@ class Clearing:
                 wanted = None if emails is None else {message for box, message in emails if box == mailbox_id}
                 cleared[mailbox_id] = await self._database(session, mailbox_id, wanted)
             await self._contacts(session)
+            if emails is None:  # what a removed client is holding of these mailboxes goes too
+                await session.execute(delete(ClientTrash).where(ClientTrash.mailbox_id.in_(mailbox_ids)))
             await self._briefings(session, {box for box, ids in cleared.items() if ids or emails is None})
             await self._narratives(session, cleared, emails is None)
         # After the commit: a failure above leaves the logs of emails that are still there.
