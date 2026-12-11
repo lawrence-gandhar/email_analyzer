@@ -40,6 +40,7 @@ class RawEmail:
     references: tuple[str, ...] = ()
     attachments: tuple[str, ...] = ()  # file names, only when the whole message was read
     automated: bool = False  # a mailing list or an auto-reply, by its own headers
+    quote: bool | None = None  # whether it sends a quote, where that was decided before the names were dropped
 
 
 def thread_headers(value: Callable[[str], str]) -> dict:

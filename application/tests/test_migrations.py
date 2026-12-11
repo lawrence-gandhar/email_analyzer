@@ -22,6 +22,7 @@ def upgraded(tmp_path, monkeypatch):
 
 def test_every_model_table_exists_with_its_columns(upgraded):
     import app.accounts.models  # noqa: F401  registers tables
+    import app.companion.models  # noqa: F401
     import app.filters.models  # noqa: F401
     import app.ledger.models  # noqa: F401
     import app.loops.models  # noqa: F401
@@ -33,6 +34,35 @@ def test_every_model_table_exists_with_its_columns(upgraded):
     for name, table in Base.metadata.tables.items():
         assert upgraded.has_table(name), name
         assert {c["name"] for c in upgraded.get_columns(name)} == {c.name for c in table.columns}, name
+
+
+def test_the_companion_tables_come_and_go(tmp_path, monkeypatch):
+    url = f"sqlite:///{tmp_path}/companion.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(APPLICATION / "alembic.ini"))
+    command.upgrade(config, "0032")
+    tables = {"companion_device", "companion_message", "companion_log"}
+    assert tables <= set(inspect(create_engine(url)).get_table_names())
+    command.downgrade(config, "0031")
+    inspector = inspect(create_engine(url))
+    assert not tables & set(inspector.get_table_names())
+    assert "last_sent_uid" not in {c["name"] for c in inspector.get_columns("mailbox")}
+
+
+def test_an_uploaded_message_never_gets_a_used_number_again(tmp_path, monkeypatch):
+    """The number is the message's UID: reusing one would hide the message behind the mailbox's bookmark."""
+    url = f"sqlite:///{tmp_path}/numbers.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(APPLICATION / "alembic.ini")), "head")
+    insert = ("INSERT INTO companion_message (uuid, mailbox_id, folder, message_id, subject, sender, recipients_to, "
+              "recipients_cc, in_reply_to, reference_ids, attachments, automated, carries_quote, body_text, "
+              "body_html, matched, created_at) VALUES (:id, 'm', 'inbox', :id, '', '', '[]', '[]', '', '[]', '[]', "
+              "0, 0, '', '', 0, '2026-01-01')")
+    with create_engine(url).begin() as connection:
+        connection.execute(text(insert), {"id": "a"})
+        connection.execute(text("DELETE FROM companion_message"))
+        connection.execute(text(insert), {"id": "b"})
+        assert connection.execute(text("SELECT id FROM companion_message")).scalar_one() == 2
 
 
 def test_staff_usernames_are_unique(upgraded):

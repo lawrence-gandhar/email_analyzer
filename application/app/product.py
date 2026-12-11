@@ -6,6 +6,8 @@ from ui_kit import Brand, Step
 STEPS = (("connect", "Connect"), ("filter", "Filter"), ("analyze", "Analyze"), ("results", "Results"))
 AUDIT_ACTIONS = {
     "staff.added": "Added a Staff account",
+    "companion.logout": "Signed a companion computer out",
+    "companion.revoked": "Revoked a companion computer",
     "staff.deleted": "Deleted a Staff account",
     "staff.enabled": "Enabled a Staff account",
     "staff.disabled": "Disabled a Staff account",
@@ -52,6 +54,7 @@ def build_product() -> Product:
             ("Dashboard", "/", "la-th-large", ""),
             ("Staff", "/staff", "la-users", "Administration"),
             ("Audit log", "/audit", "la-history", "Administration"),
+            ("Companion log", "/companion-log", "la-laptop", "Administration"),
             ("System prompts", "/system-prompts", "la-comment-dots", "Administration"),
             ("Settings", "/settings", "la-cog", "Administration"),
         ),

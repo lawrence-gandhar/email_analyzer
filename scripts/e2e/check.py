@@ -115,7 +115,43 @@ def main() -> None:
         check_refetch(staff, mailbox)
         check_dashboards(admin, staff, f"m{suffix}")
         check_narratives(staff)
+        check_local(staff, name)
         check_offboarding(admin, staff, name)  # last: it deletes every account
+
+
+def check_local(staff: httpx.Client, name: str) -> None:
+    """A Local mailbox: the companion app's requests, with nothing pressed in the web application."""
+    assert post(staff, "/mailboxes", {"provider_kind": "local", "name": "My computer",
+                                      "username": "reader@example.com"}).status_code == 204, "FAIL: no local mailbox"
+    row = next(r for r in staff.get("/mailboxes").text.split("<tr>") if "My computer" in r)
+    mailbox = re.search(r"/mailboxes/([0-9a-f]{32})", row).group(1)
+    post(staff, f"/mailboxes/{mailbox}/filters", {"field": "subject", "match": "contains", "value": "refund"})
+    received = {"folder": "inbox", "message_id": "<local-1@home.test>", "subject": "Refund from my computer",
+                "sender": "ann@home.test", "to": ["reader@example.com"], "date": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+                "text": "I want my money back."}
+    sent = received | {"folder": "sent", "message_id": "<local-2@home.test>", "subject": "Lunch",
+                       "sender": "reader@example.com", "to": ["ann@home.test"], "text": "Unmatched words."}
+    with httpx.Client(base_url=f"{BASE}/api/companion/v1", timeout=30) as app:
+        tokens = app.post("/login", json={"username": name, "password": "e2e-password-long",
+                                          "device_name": "E2E laptop", "platform": "linux"}).json()
+        app.headers["Authorization"] = f"Bearer {tokens['access_token']}"
+        assert "My computer" in app.get("/mailboxes").text, "FAIL: the app does not see the mailbox"
+        reply = app.post(f"/mailboxes/{mailbox}/messages", json={"messages": [received, sent]})
+        assert reply.json() == {"accepted": 2, "matched": 1, "duplicates": 0}, f"FAIL: {reply.text}"
+        assert app.post(f"/mailboxes/{mailbox}/sync/finish", json={"sent": 2, "matched": 1}).status_code == 204
+        for _ in range(60):
+            page = staff.get("/results").text
+            if "Refund from my computer" in page:
+                break
+            time.sleep(2)
+        else:
+            sys.exit("FAIL: the uploaded email was not analyzed")
+        panel = staff.get(f"/mailboxes/{mailbox}/companion").text
+        assert "E2E laptop" in panel and "batch" in panel, "FAIL: the computer or its log is missing"
+        revoke = re.search(rf"/mailboxes/{mailbox}/companion/[0-9a-f]{{32}}/revoke", panel).group(0)
+        assert post(staff, revoke, {}).status_code == 200, "FAIL: not revoked"
+        assert app.get("/mailboxes").status_code == 401, "FAIL: a revoked computer still gets in"
+    print("OK: a Local mailbox's mail was analyzed on arrival, logged, and the computer revoked.")
 
 
 def check_offboarding(admin: httpx.Client, staff: httpx.Client, name: str) -> None:

@@ -4,12 +4,14 @@
   <div class="offcanvas-body">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
     {% if problem %}<div class="alert alert-danger" role="alert"><i class="las la-exclamation-triangle"></i> {{ problem }}</div>{% endif %}
+    {# Choosing another protocol loads its fields; only these two typed values travel, never the password. #}
+    <div hx-get="/mailboxes/form{% if editing %}?mailbox={{ editing }}{% endif %}" hx-trigger="change from:#mailbox-form select[name=provider_kind]" hx-include="#mailbox-form" hx-params="provider_kind,name,username" hx-target="#mailbox-form" hx-swap="outerHTML"></div>
     {% call form_section("Connection") %}
       {% for field in fields %}{{ form_field(field) }}{% endfor %}
     {% endcall %}
   </div>
   <div class="offcanvas-footer">
     <button type="button" class="btn btn-light" data-bs-dismiss="offcanvas">Cancel</button>
-    <button class="btn btn-primary" type="submit">Test and save</button>
+    <button class="btn btn-primary" type="submit">{{ 'Save' if fields | selectattr('name', 'equalto', 'host') | list | length == 0 else 'Test and save' }}</button>
   </div>
 </form>

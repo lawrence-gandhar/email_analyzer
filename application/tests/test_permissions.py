@@ -10,8 +10,8 @@ ADMIN = Actor("admin", is_admin=True)
 STAFF = Actor("sam", staff=True, role="staff")
 MANAGEMENT = Actor("mia", staff=True, role="management")
 
-ADMIN_PAGES = ("/audit", "/staff", "/settings", "/system-prompts")
-OWN_WORK_PAGES = ("/mailboxes", "/results", "/loops", "/delivery", "/opportunities", "/actions", "/team", "/briefing", "/clients", "/prepare", "/prompts", "/notifications", "/notifications/count")
+ADMIN_PAGES = ("/audit", "/companion-log", "/staff", "/settings", "/system-prompts")
+OWN_WORK_PAGES = ("/mailboxes", "/mailboxes/form", "/results", "/loops", "/delivery", "/opportunities", "/actions", "/team", "/briefing", "/clients", "/prepare", "/prompts", "/notifications", "/notifications/count")
 SHARED_PAGES = ("/",)
 MANAGEMENT_PAGES = ("/insights/clients", "/insights/prepare", "/insights/delivery", "/insights/opportunities", "/insights/actions", "/insights/team", "/insights/briefing", "/insights/dashboard", "/insights/kpis")
 OPEN_PAGES = ("/login", "/health")
@@ -24,7 +24,8 @@ def test_only_management_uses_insights(actor, allowed):
 
 def test_every_page_is_in_the_table(web):
     pages = {route.path for route in web.app.routes
-             if "GET" in getattr(route, "methods", ()) and "{" not in route.path}
+             if "GET" in getattr(route, "methods", ()) and "{" not in route.path
+             and not route.path.startswith("/api/")}  # the APIs have token sign-in and tests of their own
     assert pages == set(ADMIN_PAGES + OWN_WORK_PAGES + SHARED_PAGES + OPEN_PAGES + MANAGEMENT_PAGES)
 
 

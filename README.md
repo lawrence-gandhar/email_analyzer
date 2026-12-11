@@ -6,6 +6,8 @@ matching email in parallel.
 Design: [docs/superpowers/specs/2026-12-09-email-analyzer-portal-design.md](docs/superpowers/specs/2026-12-09-email-analyzer-portal-design.md)
 Plan: [docs/superpowers/plans/2026-12-09-email-analyzer-portal.md](docs/superpowers/plans/2026-12-09-email-analyzer-portal.md)
 Roadmap and status by phase: [docs/phases/README.md](docs/phases/README.md)
+Planned, not built yet: a desktop companion app for mail kept only on a computer
+([phase 11](docs/phases/11-local-mail-companion/design.md)).
 
 ## Setup
 
@@ -16,6 +18,27 @@ docker compose up --build
 
 The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default (navy, one shade for every panel, with a blue accent and blue-tinted borders), with a light theme behind the sun or moon button in the top bar. Style and
 script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
+
+## Local mailboxes (being built)
+
+For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
+server or password, and the application never polls it. A desktop companion app will send its mail; the app is not
+built yet. It signs in with a Staff account (the API is in
+[companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling
+the account or changing its role ends it at once. Mail arrives at most 10 at a time. The
+mailbox's rules are applied on arrival: an email that matches none keeps no subject, text or file name (only who, when
+and which conversation, and nothing with **Track open loops and clients** off). The exception is your reply in a
+conversation whose incoming email matched, whose text is kept to find promises.
+
+Each batch with matching mail is analyzed at once by the same pipeline, oldest first, 50 emails a run, one run at a
+time; more runs follow until nothing waits. Successful runs add no notification: one is added when the app finishes a
+sync. Failures are reported as usual. **Deleting** a Local mailbox's results also deletes the uploaded copy, and
+because the app does not send it again, deleted emails do not come back (unless the rules change, which makes the app
+send the last 12 months again). **Clear all** therefore also empties its client history until then.
+
+Sign-ins, batches, syncs, refused requests, errors and what the app saw while it was offline are logged, with counts
+and codes only, never email content or passwords. **Companion app** on a Local mailbox lists your signed-in computers,
+with **Revoke**, and their recent log; the Admin reads everyone's under **Companion log**. Upgrading adds migration 0032, which `docker compose up --build` applies.
 
 ## Roles
 
@@ -282,7 +305,7 @@ uv venv --python 3.12 .venv
 Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
 checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
 prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
-and a reply filed in Sent closes it. At the end it asks the test stack's worker, through `docker compose`, to build the
+and a reply filed in Sent closes it. It also adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
 briefings. To keep a stack you already run untouched, give this one its own project name and port first:
 `export COMPOSE_PROJECT_NAME=ea-e2e WEB_PORT=8010 E2E_BASE=http://127.0.0.1:8010`:
 

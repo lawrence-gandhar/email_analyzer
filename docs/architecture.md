@@ -22,6 +22,7 @@ application/app/
   actions/    early warnings and the eight next-best-action rules (pure), the stored actions and their pages
   contacts/   the people at a client and dependency risk (pure), the roles set by hand
   team/       communication figures (pure) and their pages
+  companion/  the companion app's API: JWT sessions, batch intake, the Local mail provider and its log
   mail_providers/   the provider seam (base.py, imap.py, pop3.py)
   mailrules.py      client, direction, automated mail and quote rules, shared
   scope.py          which mailboxes a page is about: own, or all visible to Management
@@ -77,6 +78,8 @@ parent graph (one run of one mailbox)
 - Three kinds of sign-in: Admin, Staff, and Staff with the Management role. Only Management holds `use_insights`;
   the Admin is refused it. Management reads across mailboxes except those their owner marked private, every
   email opened is audited (ids only, no subject or text), and a private or unknown email is the same 404.
+- The companion API takes a bearer token only (no session, no CSRF token). Access lasts 15 minutes, the refresh token
+  30 days and works once; the session row and the account are checked on every request.
 - Mailbox passwords and the gateway key are sealed with AES-GCM bound to their record, and never rendered,
   logged or audited. Another Staff member's mailbox or result is a 404.
 - IMAP is opened read-only and nothing is marked as read. POP3 only retrieves; nothing is deleted from the server.
@@ -90,6 +93,14 @@ parent graph (one run of one mailbox)
 - POP3 has no UIDs, so `last_uid` is the message's number in the maildrop. If another mail program deletes mail
   from the server, numbers shift: a maildrop smaller than `last_uid` is re-read from the newest messages, but a
   partial shift can skip new mail. IMAP is the better choice when the provider offers it.
+
+## Local mailboxes
+
+A Local mailbox has no server. The companion app posts mail to `/api/companion/v1`; `companion/intake.py` applies the
+rules and stores it in `companion_message`, whose `id` is the message's UID. `companion/provider.py` reads that table
+as a mail provider, so the pipeline and the ledger are unchanged. It is opened by `PipelineSources.uploaded`, not by
+`build_provider`. Runs are queued by arriving batches, by a finished sync and by a run that left mail waiting; the
+scheduler skips these mailboxes. Uploaded matching mail is held **unencrypted** in Postgres, like analyzed bodies.
 
 ## Adding Gmail or Microsoft 365
 

@@ -31,6 +31,13 @@ from app.team.controller import TeamController, TeamInsightController
 from app.auth import STAFF_ALLOWED, RoleChecker, StaffAdminAuthenticator
 from app.clearing import Clearing
 from app.offboarding import Offboarding
+from app.companion.controller import CompanionController
+from app.companion.intake import Intake
+from app.companion.log import CompanionLogger
+from app.companion.page import CompanionLogController, CompanionPanelController
+from app.companion.repository import CompanionRepository
+from app.companion.sessions import CompanionSessions
+from app.companion.tokens import signing_key
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
 from app.dashboards.controller import (BriefingController, BriefingInsightController, DashboardInsightController,
@@ -60,7 +67,8 @@ from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from app.celery_app import create_celery_app
 from app.health.controller import ClientInsightController, ClientPageController
-from app.wiring import (client_growth, communication_reader, contact_reader, delivery_report, evidence_reader,
+from app.pipeline import jobs
+from app.wiring import (CompanionMailboxes, client_growth, local_pending, notifier, communication_reader, contact_reader, delivery_report, evidence_reader,
                         health_service, kpi_reader, left_out_reader, leak_days, missing_reader, opportunity_reader, overview_reader,
                         people_reader,
                         narrative_facts_reader, settings_defaults, usage_reader)
@@ -126,7 +134,23 @@ def create_app(
         return (await prompt_service.in_force())[task]
 
     clearing = Clearing(resources.sessions, runs, resources.audit)
+    staff_accounts = StaffAuthenticator(staff_repository)
+    runs_queue = queue or CeleryQueue(create_celery_app(settings))
+    companion_mailboxes = CompanionMailboxes(resources.sessions)
+
+    async def queue_run(mailbox_id: str) -> None:
+        await runs_queue.enqueue(jobs.KIND, mailbox_id)
+
     state = {
+        "companion_mailboxes": companion_mailboxes,
+        "companion_repository": CompanionRepository(resources.sessions),
+        "companion_log": CompanionLogger(CompanionRepository(resources.sessions)),
+        "companion_intake": Intake(CompanionRepository(resources.sessions), companion_mailboxes, queue_run,
+                                   local_pending(resources.sessions),
+                                   notifier(NotificationRepository(resources.sessions))),
+        # Staff only: the companion app sends one's own mail, and the Admin has none.
+        "companion_sessions": CompanionSessions(CompanionRepository(resources.sessions), staff_accounts,
+                                                signing_key(settings.secret_key.get_secret_value())),
         "narrative_service": NarrativeService(NarrativeRepository(resources.sessions), model_for=narrative_model,
                                               limits=narrative_limits, prompt=narrative_prompt),
         "narrative_facts": narrative_facts_reader(resources.sessions, settings_service, actions),
@@ -161,7 +185,7 @@ def create_app(
         "clearing": clearing,
         "offboarding": Offboarding(resources.sessions, clearing, resources.audit),
         "run_repository": RunRepository(resources.sessions),
-        "queue": queue or CeleryQueue(create_celery_app(settings)),
+        "queue": runs_queue,
         # The filters package never imports mailboxes: it is handed the ownership check.
         "filter_service": FilterService(FilterRepository(resources.sessions), resources.audit,
                                         mailboxes.get_for_staff),
@@ -169,7 +193,7 @@ def create_app(
     }
     return create_web_app(
         settings, resources, build_product(),
-        authenticator=StaffAdminAuthenticator(admin, StaffAuthenticator(staff_repository)),
+        authenticator=StaffAdminAuthenticator(admin, staff_accounts),
         permissions=RoleChecker(STAFF_ALLOWED),
         template_dirs=[APP_DIR / "templates"],
         vendor_dir=APP_DIR / "vendor",
@@ -181,7 +205,8 @@ def create_app(
                   ActionController, ActionInsightController,
                   ContactController, TeamController, TeamInsightController, BriefingController,
                   BriefingInsightController, DashboardInsightController, KpiController,
-                  PrepareController, PrepareInsightController],
+                  PrepareController, PrepareInsightController,
+                  CompanionController, CompanionPanelController, CompanionLogController],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
     )
 

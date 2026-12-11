@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from service_kit.db import Base, create_engine_and_sessions
 from service_kit.permissions import Actor
 from sqlalchemy import create_engine, text
 
+from app.wiring import PipelineSources
 from app.mailboxes.repository import MailboxRepository
 from app.mailboxes.service import MailboxService
 from tests.fakes import PUBLIC, FakeProviders, resolver
@@ -206,3 +208,49 @@ def test_an_unknown_protocol_is_refused(parts):
     with pytest.raises(Rejected) as refused:
         run(service.add(ALICE, **FORM | {"provider_kind": "smtp"}))
     assert "provider_kind" in refused.value.errors and providers.tested == []
+
+
+LOCAL = dict(name="My computer", host="", port=0, security="", username="me@company.com", secret="",
+             provider_kind="local")
+
+
+def test_a_local_mailbox_needs_only_a_name_and_an_address_and_connects_to_nothing(parts):
+    service, providers, _, _ = parts
+    row = run(service.add(ALICE, **LOCAL))
+    assert (row.provider_kind, row.host, row.port, row.security, row.username) == \
+        ("local", "", 0, "none", "me@company.com")
+    connection = run(service.connection_for(row))
+    assert connection.secret == "" and providers.tested == []
+
+
+@pytest.mark.parametrize("address", ["me", "", "me@", "a b@company.com"])
+def test_a_local_mailbox_needs_an_email_address(parts, address):
+    service, _, url, _ = parts
+    with pytest.raises(Rejected) as refused:
+        run(service.add(ALICE, **{**LOCAL, "username": address}))
+    assert list(refused.value.errors) == ["username"] and count(url) == 0
+
+
+def test_a_local_mailbox_is_edited_and_tested_without_connecting(parts):
+    service, providers, _, _ = parts
+    row = run(service.add(ALICE, **LOCAL))
+    run(service.update(ALICE, row.uuid, **{**LOCAL, "name": "Laptop"}))
+    run(service.test(ALICE, row.uuid))
+    assert run(service.get_for_staff(ALICE, row.uuid)).name == "Laptop" and providers.tested == []
+
+
+def test_changing_a_local_mailbox_to_imap_needs_a_password(parts):
+    service, *_ = parts
+    row = run(service.add(ALICE, **LOCAL))
+    with pytest.raises(Rejected) as refused:
+        run(service.update(ALICE, row.uuid, **{**FORM, "secret": ""}))
+    assert "secret" in refused.value.errors
+
+
+def test_the_scheduler_never_picks_up_a_local_mailbox(parts):
+    service, *_ = parts
+    imap = run(service.add(ALICE, **FORM))
+    run(service.add(ALICE, **LOCAL))
+    sources = PipelineSources.__new__(PipelineSources)  # due() reads only the mailboxes
+    sources._mailboxes = service._repository
+    assert [m.uuid for m in run(sources.due(datetime.now(UTC)))] == [imap.uuid]

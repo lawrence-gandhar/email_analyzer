@@ -13,6 +13,7 @@ from sqlalchemy import delete, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.actions.models import Action
+from app.companion.models import CompanionMessage
 from app.contacts.models import Contact
 from app.dashboards.models import Briefing
 from app.ledger.models import MailMessage
@@ -73,6 +74,8 @@ class Clearing:
                 await session.execute(query)
             else:
                 await session.execute(query.where(model.message_id.in_(ids)))
+        uploaded = delete(CompanionMessage).where(CompanionMessage.mailbox_id == mailbox_id)  # its words too
+        await session.execute(uploaded if wanted is None else uploaded.where(CompanionMessage.message_id.in_(ids)))
         await self._decisions(session, mailbox_id, wanted is None)
         await self._actions(session, mailbox_id, None if wanted is None else ids, {row.uuid for row in rows})
         await self._saved_runs(session, mailbox_id, rows, [r for r in stored if r.message_id not in ids],

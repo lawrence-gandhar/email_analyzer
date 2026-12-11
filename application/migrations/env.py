@@ -4,6 +4,7 @@ from service_kit.migrations import run_migrations
 
 from app.accounts import models as account_models  # noqa: F401
 from app.actions import models as action_models  # noqa: F401
+from app.companion import models as companion_models  # noqa: F401
 from app.contacts import models as contact_models  # noqa: F401
 from app.dashboards import models as dashboard_models  # noqa: F401
 from app.filters import models as filter_models  # noqa: F401
