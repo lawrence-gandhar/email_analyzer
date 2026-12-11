@@ -22,7 +22,9 @@ Detailed steps: [app plan](../../superpowers/plans/2026-12-11-local-mail-compani
 
 ## Part 3: sent mail analysis (`feature/sent-analysis`)
 
-- `[ ]` Rules matched against recipients, sentiment, category and summary, client figures kept to received mail,
+Detailed steps: [sent mail plan](../../superpowers/plans/2026-12-11-local-mail-companion-sent.md).
+
+- `[x]` Rules matched against recipients, sentiment, category and summary, client figures kept to received mail,
   Results filter
 
 ## Part 4: download and updates (`feature/companion-download`)

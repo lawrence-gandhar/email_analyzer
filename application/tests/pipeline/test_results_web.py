@@ -156,3 +156,39 @@ def test_the_admin_sets_a_price_per_million_tokens(web):
     page = get(web, "/settings").text
     assert "Price per 1 million input tokens" in page and "0.15" in page
     assert "Enter a price of 0 or more" in post(web, "/settings", form | {"price_input": "-1"}).text
+
+
+def alice_with_both(web):
+    mailbox, _ = alice_with_result(web)  # received: "Refund please"
+    add_result(web, mailbox, "<2@x>", "Our refund offer", direction="out")
+    return mailbox
+
+
+def test_results_list_sent_mail_marked_as_sent(web):
+    alice_with_both(web)
+    page = get(web, "/results").text
+    assert "Refund please" in page and "Our refund offer" in page
+    assert page.count("Sent · bob@example.com") == 1 and ">Date<" in page
+
+
+def test_results_can_show_received_or_sent_only(web):
+    alice_with_both(web)
+    sent, received = get(web, "/results?show=out").text, get(web, "/results?show=in").text
+    assert "Our refund offer" in sent and "Refund please" not in sent
+    assert "Refund please" in received and "Our refund offer" not in received
+    assert 'href="/results?show=out"' in sent
+    assert "Our refund offer" in get(web, "/results?show=anything").text
+
+
+def test_paging_keeps_what_is_shown(web):
+    mailbox, _ = alice_with_result(web)
+    for number in range(30):
+        add_result(web, mailbox, f"<s{number}@x>", f"Offer {number}", direction="out")
+    assert "show=out&amp;page=2" in get(web, "/results?show=out").text
+
+
+def test_another_persons_sent_results_are_not_listed(web):
+    alice_with_both(web)
+    sign_out(web)
+    sign_in(web, "bob", STAFF_PASSWORD)
+    assert "Our refund offer" not in get(web, "/results?show=out").text

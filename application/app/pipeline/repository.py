@@ -53,9 +53,10 @@ class ResultRepository(Repository):
         return await self.find(PipelineResult, PipelineResult.mailbox_id == mailbox_id,
                                PipelineResult.message_id == message_id, order=PipelineResult.created_at.desc())
 
-    async def for_mailboxes(self, mailbox_ids: list[str]) -> list[PipelineResult]:
+    async def for_mailboxes(self, mailbox_ids: list[str], direction: str = "") -> list[PipelineResult]:
         if not mailbox_ids:
             return []
         return await self.find(PipelineResult, PipelineResult.mailbox_id.in_(mailbox_ids),
-                               PipelineResult.superseded.is_(False), PipelineResult.direction == "in",
+                               PipelineResult.superseded.is_(False),
+                               *([PipelineResult.direction == direction] if direction else []),
                                order=PipelineResult.created_at.desc())

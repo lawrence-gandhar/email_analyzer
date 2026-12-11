@@ -4,11 +4,13 @@
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
 {% from "pagination/pagination.html" import pagination %}
+{% from "view_tabs/view_tabs.html" import view_tabs %}
 {% block content %}
 {% call page_header("Results", "Every email read from your mailboxes, with its sentiment and category.") %}
   <button type="button" class="btn btn-primary" hx-post="/results/analyze" hx-target="#panel-body" hx-swap="innerHTML" hx-disabled-elt="this"><i class="las la-bolt"></i> Analyze Now</button>
 {% endcall %}
 {% call page_stack() %}
+  {{ view_tabs(tabs) }}
   <div id="result-list" hx-get="{{ refresh }}" hx-trigger="refresh-list from:body{% if running %}, every 4s{% endif %}" hx-select="#result-list" hx-target="#result-list" hx-swap="outerHTML" hx-disinherit="*">
     {% call card("Analyzed emails") %}
     {% if any_results %}

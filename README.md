@@ -50,7 +50,7 @@ writes a Thunderbird profile; run the app with `HOME=<folder>`.
 Sent mail is matched against the rules too: a **From** rule is checked against who it was sent to (To and Cc), as
 the sender is always you. Sent mail that matches gets sentiment, category and summary, up to 50 a run; it is never
 asked for escalations or observations. A mailbox without a Sent folder (POP3) has none. Client health, contacts, dashboards and the sentiment and
-category charts count received mail only; the Usage page's spend includes sent mail, its emails processed do not.
+category charts count received mail only; the Usage page's spend includes sent mail, its emails processed do not. **Results** shows **All**, **Received** or **Sent**.
 
 It signs in with a Staff account (the API is in
 [companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling
@@ -334,7 +334,7 @@ uv venv --python 3.12 .venv
 Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
 checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
 prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
-and a reply filed in Sent closes it. It also adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
+and a reply filed in Sent closes it and is listed under Sent. It also adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
 briefings. To keep a stack you already run untouched, give this one its own project name and port first:
 `export COMPOSE_PROJECT_NAME=ea-e2e WEB_PORT=8010 E2E_BASE=http://127.0.0.1:8010`:
 

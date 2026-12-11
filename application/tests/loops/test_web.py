@@ -57,12 +57,12 @@ def test_the_result_page_shows_what_needs_attention(web):
     assert '<mark class="ui-hl__mark ui-hl__mark--signal">we will cancel</mark>' in text
 
 
-def test_a_reply_we_sent_has_a_page_but_is_not_listed_or_analyzed_again(web):
+def test_a_reply_we_sent_has_a_page_and_is_listed_but_not_analyzed_again(web):
     mailbox, _ = alice_with_result(web)
     reply = add_result(web, mailbox, message_id="<mine@x>", subject="Re: dates", direction="out", body="Friday.")
     text = get(web, f"/results/{reply}").text
     assert "A reply you sent" in text and "Analyze again" not in text
-    assert "Re: dates" not in get(web, "/results").text
+    assert "Re: dates" in get(web, "/results").text
     assert "read once" in post(web, f"/results/{reply}/reanalyze", {}).text
 
 

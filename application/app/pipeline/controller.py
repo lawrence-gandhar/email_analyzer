@@ -9,7 +9,7 @@ from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import link, paged
 from service_kit.web import app_page, page, redirect, refused, when
-from ui_kit import Action, Actions, Badge, Check, Column, Stacked, Table
+from ui_kit import Action, Actions, Badge, Check, Column, Stacked, Table, ViewTab
 
 from app.auth import current_actor
 from app.evidence import highlights, quotes
@@ -87,13 +87,18 @@ def result_actions(row: PipelineResult, busy: bool = False) -> list[Action]:
 
 
 def result_table(rows: list[PipelineResult], names: dict[str, str], busy: bool = False) -> Table:
-    out = [{"select": Check("ids", row.uuid, f"Select {row.subject or '(no subject)'}", disabled=busy), "subject": Stacked(row.subject or "(no subject)", row.sender), "mailbox": names.get(row.mailbox_id, ""),
+    out = [{"select": Check("ids", row.uuid, f"Select {row.subject or '(no subject)'}", disabled=busy), "subject": Stacked(row.subject or "(no subject)", f"Sent · {row.sender}" if row.direction == "out" else row.sender), "mailbox": names.get(row.mailbox_id, ""),
             "sentiment": sentiment_badge(row), "category": category_badge(row), "received": when(row.received_at),
             "detail": Actions(result_actions(row, busy))}
            for row in rows]
     return Table("results", [Column("select", "", select_all=True), Column("subject", "Email"), Column("mailbox", "Mailbox"), Column("sentiment", "Sentiment"),
-                             Column("category", "Category"), Column("received", "Received"), Column("detail", "")],
+                             Column("category", "Category"), Column("received", "Date"), Column("detail", "")],
                  out, "No emails analyzed yet. Add a rule to a mailbox and press Run now.")
+
+
+# What the Results page can show: the query value -> (name, hint, icon).
+SHOWN = {"": ("All", "Received and sent", "la-envelope"), "in": ("Received", "What arrived", "la-inbox"),
+         "out": ("Sent", "What you sent", "la-paper-plane")}
 
 
 async def open_runs(request: Request, rows: list, *, kind: str = KIND_MAILBOX, target: str = "") -> Response | Template:
@@ -125,14 +130,20 @@ class ResultsController(Controller):
     guards = [require(USE, "results")]
 
     @get("/results")
-    async def index(self, request: Request, page_number: Annotated[int, Parameter(query="page")] = 1) -> Template:
+    async def index(self, request: Request, page_number: Annotated[int, Parameter(query="page")] = 1,
+                    show: str = "") -> Template:
+        show = show if show in SHOWN else ""
         mailboxes = await own_mailboxes(request)
-        rows = await results(request).for_mailboxes([m.uuid for m in mailboxes])
-        shown, pages = paged(rows, page_number, "/results")
+        owned = [m.uuid for m in mailboxes]
+        rows = await results(request).for_mailboxes(owned, show)
+        shown, pages = paged(rows, page_number, link("/results", show=show))
+        tabs = [ViewTab(*named, link("/results", show=key), key == show) for key, named in SHOWN.items()]
+        anything = bool(rows) or bool(show and await results(request).for_mailboxes(owned))  # what Clear all takes
         running = any(in_progress(m.last_status, m.last_run_at) for m in mailboxes)
         return app_page(request, "results.html", "/results", title="Results",
                         result_table=result_table(shown, {m.uuid: m.name for m in mailboxes}, running), pages=pages,
-                        refresh=link("/results", page=page_number), running=running, any_results=bool(rows))
+                        refresh=link("/results", show=show, page=page_number), running=running, any_results=anything,
+                        tabs=tabs)
 
     @get("/results/{result_id:str}")
     async def detail(self, request: Request, result_id: str) -> Template:
