@@ -7,15 +7,14 @@
   color-scheme: dark;
   --ui-bg: #09101a;
   --ui-glow: none;
-  --ui-surface: #101926;
+  --ui-surface: #1d222f;
   --ui-surface-sheen: none;
   --ui-sidebar: #070b14;
   --ui-topbar: #0f1826;
-  --ui-solid: #101926;
-  --ui-band: #1d222f;
+  --ui-solid: #1d222f;
   --ui-raised: rgba(255, 255, 255, 0.025);
   --ui-hover: #16263e;
-  --ui-track: #1a2738;
+  --ui-track: #2c3444;
   --ui-border: rgba(99, 161, 251, 0.42);
   --ui-border-strong: rgba(99, 161, 251, 0.68);
   --ui-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
@@ -67,7 +66,6 @@
   --ui-sidebar: #ffffff;
   --ui-topbar: #ffffff;
   --ui-solid: #ffffff;
-  --ui-band: #ffffff;
   --ui-raised: rgba(24, 34, 58, 0.028);
   --ui-hover: #e8f0fe;
   --ui-track: #e2e8f0;

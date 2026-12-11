@@ -1,5 +1,5 @@
 /* Figures in one band, split by hairlines; a coloured figure has something in it that wants a look. */
-.ui-band { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--ui-surface-sheen), var(--ui-band); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); }
+.ui-band { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--ui-surface-sheen), var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); }
 .ui-band__cell { min-width: 0; padding: 0.85rem 0.9rem; }
 .ui-band__cell + .ui-band__cell { border-left: 1px solid var(--ui-border); }
 .ui-band__label { display: flex; align-items: center; gap: 0.35rem; color: var(--ui-muted); font-size: 0.8125rem; line-height: 1.25; }
