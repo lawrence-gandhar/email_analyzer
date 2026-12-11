@@ -2,31 +2,131 @@
 @font-face { font-family: "Plex"; font-weight: 500; font-display: swap; src: url("/static/vendor/plex/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Plex"; font-weight: 600; font-display: swap; src: url("/static/vendor/plex/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
 
+/* Dark is the default. Light overrides the colours only; everything else is shared. */
 :root {
-  --ui-bg: #f3f5f9;
-  --ui-surface: #ffffff;
-  --ui-border: #dfe4ee;
-  --ui-text: #18223a;
-  --ui-muted: #5b6784;
-  --ui-accent: #2b55d9;
-  --ui-accent-strong: #1f42b0;
-  --ui-accent-soft: #e8eefd;
-  --ui-success: #0b7261;
-  --ui-success-soft: #e0f3ee;
-  --ui-danger: #b42d25;
-  --ui-danger-soft: #fdeceb;
-  --ui-warning: #945206;
-  --ui-warning-soft: #fdf0da;
-  --ui-rail: #132247;
-  --ui-rail-text: #b9c4e0;
-  --ui-scroll-thumb: rgba(185, 196, 224, 0.28);
-  --ui-scroll-thumb-hover: rgba(185, 196, 224, 0.5);
+  color-scheme: dark;
+  --ui-bg: #09101a;
+  --ui-glow: none;
+  --ui-surface: #1d222f;
+  --ui-surface-sheen: none;
+  --ui-sidebar: #070b14;
+  --ui-topbar: #0f1826;
+  --ui-solid: #1d222f;
+  --ui-raised: rgba(255, 255, 255, 0.025);
+  --ui-hover: #16263e;
+  --ui-track: #2c3444;
+  --ui-border: rgba(99, 161, 251, 0.42);
+  --ui-border-strong: rgba(99, 161, 251, 0.68);
+  --ui-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  --ui-text: #f1f5f9;
+  --ui-muted: #8a99ac;
+  --ui-accent: #63a1fb;
+  --ui-accent-fill: #2563eb;
+  --ui-accent-strong: #1d4ed8;
+  --ui-accent-soft: #16263e;
+  --ui-link: #63a1fb;
+  --ui-success: #55da86;
+  --ui-success-soft: rgba(85, 218, 134, 0.14);
+  --ui-danger: #f87572;
+  --ui-danger-soft: rgba(248, 117, 114, 0.15);
+  --ui-warning: #fdbd3b;
+  --ui-warning-soft: #33260e;
+  --ui-neutral: #65748b;
+  --ui-neutral-soft: #1a2738;
+  /* Chart series, in fixed order; checked for colour blindness on both surfaces. */
+  --ui-series-1: #4d8fea;
+  --ui-series-2: #1f9e89;
+  --ui-series-3: #b7791f;
+  --ui-series-4: #c2559e;
+  --ui-mark-sentiment: rgba(229, 161, 58, 0.38);
+  --ui-mark-category: rgba(99, 161, 251, 0.36);
+  --ui-mark-signal: rgba(239, 107, 117, 0.34);
+  --ui-scroll-thumb: #223148;
+  --ui-scroll-thumb-hover: #31435e;
+  /* The sign-in story panel stays navy in both themes. */
+  --ui-rail: #070b14;
+  --ui-rail-text: #a7b4c6;
   --ui-space: 1rem;
-  --ui-radius: 0.625rem;
-  --ui-radius-small: 0.375rem;
+  --ui-gap: 10px;
+  --ui-radius: 0.875rem;
+  --ui-radius-small: 0.5rem;
   --ui-sidebar-width: 15.5rem;
+  --ui-sidebar-rail: 4.25rem;
   --ui-min-width: 1280px;
   --bs-body-font-family: "Plex", system-ui, sans-serif;
   --bs-body-font-size: 0.9375rem;
-  --bs-body-color: var(--ui-text);
 }
+
+[data-theme="light"] {
+  color-scheme: light;
+  --ui-bg: #eef2f7;
+  --ui-glow: none;
+  --ui-surface: #ffffff;
+  --ui-surface-sheen: none;
+  --ui-sidebar: #ffffff;
+  --ui-topbar: #ffffff;
+  --ui-solid: #ffffff;
+  --ui-raised: rgba(24, 34, 58, 0.028);
+  --ui-hover: #e8f0fe;
+  --ui-track: #e2e8f0;
+  --ui-border: rgba(37, 99, 235, 0.3);
+  --ui-border-strong: rgba(37, 99, 235, 0.55);
+  --ui-shadow: 0 6px 18px rgba(15, 30, 55, 0.06);
+  --ui-text: #0f1826;
+  --ui-muted: #53627a;
+  --ui-accent: #2563eb;
+  --ui-accent-fill: #2563eb;
+  --ui-accent-strong: #1d4ed8;
+  --ui-accent-soft: #e3edfd;
+  --ui-link: #1d4ed8;
+  --ui-success: #0b7261;
+  --ui-success-soft: rgba(11, 114, 97, 0.12);
+  --ui-danger: #b42d25;
+  --ui-danger-soft: rgba(180, 45, 37, 0.1);
+  --ui-warning: #945206;
+  --ui-warning-soft: rgba(184, 106, 10, 0.14);
+  --ui-neutral: #8791ae;
+  --ui-neutral-soft: rgba(88, 96, 128, 0.11);
+  --ui-series-1: #2563eb;
+  --ui-series-2: #0f8a73;
+  --ui-series-3: #a76a10;
+  --ui-series-4: #b0408a;
+  --ui-mark-sentiment: #ffe9a8;
+  --ui-mark-category: #bfe3ff;
+  --ui-mark-signal: #ffd0d0;
+  --ui-scroll-thumb: rgba(88, 96, 128, 0.28);
+  --ui-scroll-thumb-hover: rgba(88, 96, 128, 0.5);
+}
+
+/* Bootstrap's own surfaces, in the theme's colours. */
+:root, [data-bs-theme] {
+  --bs-body-color: var(--ui-text);
+  --bs-body-bg: var(--ui-solid);
+  --bs-emphasis-color: var(--ui-text);
+  --bs-secondary-color: var(--ui-muted);
+  --bs-tertiary-bg: var(--ui-raised);
+  --bs-border-color: var(--ui-border-strong);
+  --bs-border-color-translucent: var(--ui-border);
+  --bs-link-color: var(--ui-link);
+  --bs-link-hover-color: var(--ui-link);
+}
+.dropdown-menu { --bs-dropdown-bg: var(--ui-solid); --bs-dropdown-border-color: var(--ui-border-strong); --bs-dropdown-link-hover-bg: var(--ui-hover); box-shadow: var(--ui-shadow); }
+.modal { --bs-modal-bg: var(--ui-solid); --bs-modal-border-color: var(--ui-border-strong); }
+.offcanvas { --bs-offcanvas-bg: var(--ui-solid); --bs-offcanvas-border-color: var(--ui-border); }
+.toast { --bs-toast-bg: var(--ui-solid); --bs-toast-header-bg: var(--ui-solid); }
+.nav-pills { --bs-nav-pills-link-active-bg: var(--ui-accent-fill); --bs-nav-link-color: var(--ui-muted); --bs-nav-link-hover-color: var(--ui-text); }
+.alert-info { --bs-alert-bg: var(--ui-accent-soft); --bs-alert-color: var(--ui-text); --bs-alert-border-color: var(--ui-border); }
+.alert-warning { --bs-alert-bg: var(--ui-warning-soft); --bs-alert-color: var(--ui-text); --bs-alert-border-color: var(--ui-border); }
+.alert-success { --bs-alert-bg: var(--ui-success-soft); --bs-alert-color: var(--ui-text); --bs-alert-border-color: var(--ui-border); }
+.alert-danger { --bs-alert-bg: var(--ui-danger-soft); --bs-alert-color: var(--ui-text); --bs-alert-border-color: var(--ui-border); }
+.form-control, .form-select { background-color: var(--ui-raised); }
+
+/* A mark takes its colour from the tone named on it. */
+.ui-tone-success { --tone: var(--ui-success); }
+.ui-tone-warning { --tone: var(--ui-warning); }
+.ui-tone-danger { --tone: var(--ui-danger); }
+.ui-tone-neutral { --tone: var(--ui-neutral); }
+.ui-tone-series-1 { --tone: var(--ui-series-1); }
+.ui-tone-series-2 { --tone: var(--ui-series-2); }
+.ui-tone-series-3 { --tone: var(--ui-series-3); }
+.ui-tone-series-4 { --tone: var(--ui-series-4); }

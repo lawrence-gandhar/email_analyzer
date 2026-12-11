@@ -1,0 +1,17 @@
+{% macro donut_chart(data) %}
+{% if data.has_values %}
+<div class="ui-donut">
+  <svg class="ui-donut__ring" viewBox="0 0 160 160" role="img" aria-label="{{ data.title }}">
+    {% for arc in data.arcs() %}<circle class="ui-donut__arc ui-tone-{{ arc.slice.tone }}" cx="80" cy="80" r="{{ data.radius }}" stroke-dasharray="{{ arc.length }} {{ arc.rest }}" stroke-dashoffset="{{ arc.offset }}" transform="rotate(-90 80 80)"><title>{{ arc.slice.label }}: {{ arc.slice.value }}</title></circle>{% endfor %}
+    <text class="ui-donut__total" x="80" y="84" text-anchor="middle">{{ data.total }}</text>
+    <text class="ui-donut__caption" x="80" y="102" text-anchor="middle">{{ data.caption }}</text>
+  </svg>
+  <ul class="ui-donut__key">{% for slice in data.slices %}<li><span class="ui-donut__swatch ui-tone-{{ slice.tone }}"></span>{{ slice.label }}<strong>{{ slice.value }}</strong></li>{% endfor %}</ul>
+</div>
+{% else %}
+<div class="ui-donut">
+  <svg class="ui-donut__ring" viewBox="0 0 160 160" aria-hidden="true"><circle class="ui-donut__track" cx="80" cy="80" r="{{ data.radius }}"/></svg>
+  <p class="ui-donut__none">{{ data.empty }}</p>
+</div>
+{% endif %}
+{% endmacro %}

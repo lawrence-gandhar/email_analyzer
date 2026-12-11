@@ -2,8 +2,9 @@
 {% from "topbar/topbar.html" import topbar %}
 {% from "offcanvas/offcanvas.html" import offcanvas %}
 {% from "toast/toast.html" import toast_area, toast %}
+{% set theme = "light" if request and request.cookies.get("theme") == "light" else "dark" %}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme }}" data-bs-theme="{{ theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "selfRequestsOnly": true}'>
@@ -15,7 +16,7 @@
   <link rel="stylesheet" href="/static/{{ sheet }}">
   {% endfor %}
 </head>
-<body class="ui-layout" hx-headers='{"x-csrftoken": {{ (csrf_token or "") | tojson }}}'>
+<body class="ui-layout{% if not request or request.cookies.get('rail') != '0' %} ui-layout--rail{% endif %}" hx-headers='{"x-csrftoken": {{ (csrf_token or "") | tojson }}}'>
   {% block shell %}
   {{ sidebar(nav or [], brand) }}
   <div class="ui-layout__body">

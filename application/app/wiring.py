@@ -789,6 +789,11 @@ def communication_reader(sessions) -> Callable:
 MONTHS_SHOWN = 6
 
 
+# How a promise stands, as the delivery timeline marks it.
+PROMISE_MARKS = {"fulfilled": "done", "awaiting": "due", "unconfirmed": "unconfirmed", "overdue": "overdue",
+                 "lapsed": "overdue"}
+
+
 def overview_reader(sessions, settings_service) -> Callable:
     """What the dashboards and the briefing say about a set of mailboxes, each figure from the feature that counts
     it. `merged` is for reading across people: one opportunity for each client and service."""
@@ -797,6 +802,7 @@ def overview_reader(sessions, settings_service) -> Callable:
     delivered = delivery_report(sessions, settings_service)
     actions = ActionService(ActionRepository(sessions))
     mail = MailMessage
+    quiet_days = leak_days(settings_service)
 
     async def read(mailbox_ids: list[str], merged: bool, now: datetime) -> board.Overview:
         if not mailbox_ids:
@@ -836,6 +842,13 @@ def overview_reader(sessions, settings_service) -> Callable:
         items += [board.Item(board.GAP, g.client, (g.mailbox_id,), g.expected, g.date, g.expected_result, g.due)
                   for g in report.gaps if g.level == "High"]
 
+        today = now.date().isoformat()
+        dated = [board.Milestone(i.client, (i.mailbox_id,), i.note or i.quote, i.due, PROMISE_MARKS[i.state],
+                                 i.result_id) for i in report.promises if i.due and i.state in PROMISE_MARKS]
+        dated += [board.Milestone(r.client, (r.mailbox_id,), BY_KEY[r.rule].action, r.due,
+                                  "overdue" if r.due < today else "due")
+                  for r in (unique(todo) if merged else todo) if r.due and r.rule in BY_KEY]
+
         boxes: dict[tuple, set[str]] = {}
         for row in todo:
             boxes.setdefault((row.client, row.rule), set()).add(row.mailbox_id)
@@ -859,7 +872,8 @@ def overview_reader(sessions, settings_service) -> Callable:
             [board.Todo(r.client, tuple(sorted(boxes[r.client, r.rule])) if merged else (r.mailbox_id,),
                         BY_KEY[r.rule].action, r.due, r.owner, r.quotes[0].result_id if r.quotes else "")
              for r in (unique(todo) if merged else todo) if r.rule in BY_KEY],
-            feeling, [(month, sum(of_month(at) == month for at in sent)) for month in months])
+            feeling, [(month, sum(of_month(at) == month for at in sent)) for month in months],
+            dated, await quiet_days())
 
     return read
 
@@ -875,7 +889,8 @@ def _opportunity(o) -> board.Opportunity:
     return board.Opportunity(
         o.client, tuple(sorted({s.mailbox_id for s in o.signals})), o.service, o.stage, o.sale_type,
         min(_utc(s.at) for s in o.signals), o.owner, o.leak, o.expected,
-        _utc(o.closed_at) if o.closed_at else None, last.quote, last.result_id)
+        _utc(o.closed_at) if o.closed_at else None, last.quote, last.result_id,
+        max(_utc(s.at) for s in o.signals))
 
 
 def kpi_reader(sessions, settings_service) -> Callable:

@@ -35,6 +35,7 @@ class Opportunity:
     closed_at: datetime | None = None
     quote: str = ""
     result_id: str = ""
+    last_seen: datetime | None = None  # the newest sign of it in the mail
 
     @property
     def open(self) -> bool:
@@ -75,6 +76,18 @@ class Todo:
     result_id: str = ""
 
 
+@dataclass(frozen=True)
+class Milestone:
+    """A promise or an action with a date on it."""
+
+    client: str
+    mailboxes: tuple[str, ...]
+    what: str
+    due: str  # YYYY-MM-DD
+    state: str  # done | due | unconfirmed | overdue
+    result_id: str = ""
+
+
 @dataclass
 class Overview:
     clients: list[Client] = field(default_factory=list)
@@ -84,6 +97,8 @@ class Overview:
     todos: list[Todo] = field(default_factory=list)
     feeling: list[tuple[str, float | None]] = field(default_factory=list)  # (month, mean score)
     traffic: list[tuple[str, int]] = field(default_factory=list)  # (month, messages)
+    milestones: list[Milestone] = field(default_factory=list)
+    quiet_after: int = 14  # days without a sign before an opportunity is going quiet
 
     def of(self, kind: str) -> list[Item]:
         return [item for item in self.items if item.kind == kind]

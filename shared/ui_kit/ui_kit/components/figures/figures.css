@@ -1,0 +1,7 @@
+.ui-figures { padding: 0 1rem 0.75rem; }
+.ui-figures summary { color: var(--ui-muted); font-size: 0.8125rem; cursor: pointer; }
+.ui-figures .table { --bs-table-bg: transparent; margin-top: 0.4rem; font-size: 0.8125rem; }
+.ui-panel-empty { margin: 0; padding: 0.5rem 1rem 1rem; color: var(--ui-muted); }
+.ui-panel-note { margin: 0; padding: 0 1rem 0.5rem; color: var(--ui-muted); font-size: 0.8125rem; }
+.ui-svg { display: block; width: 100%; height: auto; padding: 0 0.75rem 0.5rem; }
+.ui-svg text { fill: var(--ui-muted); font-size: 12px; }

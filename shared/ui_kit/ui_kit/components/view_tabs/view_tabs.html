@@ -1,0 +1,7 @@
+{# The views of one page. tabs: ViewTab models. #}
+{% macro view_tabs(tabs) %}
+<nav class="ui-view-tabs" aria-label="Views">
+  {% for tab in tabs %}<a class="ui-view-tabs__tab{% if tab.active %} ui-view-tabs__tab--active{% endif %}" href="{{ tab.href }}"{% if tab.active %} aria-current="page"{% endif %}>
+    <i class="las {{ tab.icon }}"></i><span><strong>{{ tab.label }}</strong><small>{{ tab.hint }}</small></span></a>{% endfor %}
+</nav>
+{% endmacro %}

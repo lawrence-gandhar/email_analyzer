@@ -1,0 +1,8 @@
+{# One panel of figures side by side. tiles: Tile models. #}
+{% macro stat_band(tiles, label="Figures") %}
+<section class="ui-band" aria-label="{{ label }}">
+  {% for data in tiles %}<div class="ui-band__cell ui-band__cell--{{ data.tone }}">
+    <div class="ui-band__label"><i class="las {{ data.icon }}"></i>{{ data.label }}</div><div class="ui-band__value">{{ data.value }}</div>
+  </div>{% endfor %}
+</section>
+{% endmacro %}

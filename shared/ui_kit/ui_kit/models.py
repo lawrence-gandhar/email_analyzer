@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,17 @@ class Tile:
     value: str
     icon: str = "la-cube"
     tone: str = "neutral"  # neutral, success, danger, warning
+
+
+@dataclass(frozen=True)
+class ViewTab:
+    """One view of a page: its name and, under it, what it holds."""
+
+    label: str
+    hint: str
+    icon: str
+    href: str
+    active: bool = False
 
 
 @dataclass(frozen=True)
@@ -402,8 +414,17 @@ class ChartLine:
 
 
 @dataclass(frozen=True)
+class ChartArea:
+    line: str
+    shape: str
+    last_x: float
+    last_y: float
+
+
+@dataclass(frozen=True)
 class ColumnChart:
-    """One series of columns. `top` is the value the highest gridline stands for, with its label and the middle's."""
+    """One series of columns, or a filled line with style "area". `top` is the value the highest gridline stands for,
+    with its label and the middle's."""
 
     title: str
     points: Sequence[ChartPoint]
@@ -415,9 +436,20 @@ class ColumnChart:
     width: int = 960
     height: int = 220
     left: int = 72  # room for the value labels
-    headroom: int = 8
+    headroom: int = 18  # room for the top label, set large in a narrow column
     footer: int = 24  # room for the labels under the columns
     max_ticks: int = 10
+    style: str = "columns"  # columns | area
+    kind: ClassVar[str] = "columns"
+
+    def area(self) -> ChartArea:
+        """The line through each column's middle, and the same shape closed on the baseline."""
+        slot = (self.width - self.left) / max(len(self.points), 1)
+        full = self.baseline - self.headroom
+        at = [(round(self.left + (i + 0.5) * slot, 1), round(self.baseline - full * p.value / self.top, 1))
+              for i, p in enumerate(self.points)]
+        line = "M" + " L".join(f"{x},{y:g}" for x, y in at)
+        return ChartArea(line, f"{line} L{at[-1][0]},{self.baseline} L{at[0][0]},{self.baseline} Z", *at[-1])
 
     @property
     def baseline(self) -> int:

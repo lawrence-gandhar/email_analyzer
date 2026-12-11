@@ -1,6 +1,6 @@
-{% macro card(title="", link_label="", link_href="") %}
+{% macro card(title="", link_label="", link_href="", subtitle="") %}
 <section class="ui-card">
-  {% if title %}<header class="ui-card__header"><h2 class="ui-card__title">{{ title }}</h2>{% if link_href %}<a href="{{ link_href }}">{{ link_label }}</a>{% endif %}</header>{% endif %}
+  {% if title %}<header class="ui-card__header"><div><h2 class="ui-card__title">{{ title }}</h2>{% if subtitle %}<p class="ui-card__subtitle">{{ subtitle }}</p>{% endif %}</div>{% if link_href %}<a href="{{ link_href }}">{{ link_label }}</a>{% endif %}</header>{% endif %}
   <div class="ui-card__body">{{ caller() }}</div>
 </section>
 {% endmacro %}

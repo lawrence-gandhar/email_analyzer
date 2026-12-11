@@ -1,6 +1,6 @@
 .ui-progress-block { display: flex; flex-direction: column; gap: 0.3rem; }
-.ui-progress { appearance: none; -webkit-appearance: none; width: 100%; height: 0.6rem; border: 0; border-radius: var(--ui-radius); background: var(--ui-border); color: var(--ui-accent); overflow: hidden; }
-.ui-progress::-webkit-progress-bar { background: var(--ui-border); border-radius: var(--ui-radius); }
+.ui-progress { appearance: none; -webkit-appearance: none; width: 100%; height: 0.4rem; border: 0; border-radius: var(--ui-radius); background: var(--ui-track); color: var(--ui-accent); overflow: hidden; }
+.ui-progress::-webkit-progress-bar { background: var(--ui-track); border-radius: var(--ui-radius); }
 .ui-progress::-webkit-progress-value { background: var(--ui-accent); border-radius: var(--ui-radius); }
 .ui-progress::-moz-progress-bar { background: var(--ui-accent); border-radius: var(--ui-radius); }
 .ui-progress__caption { color: var(--ui-muted); font-size: 0.8125rem; }

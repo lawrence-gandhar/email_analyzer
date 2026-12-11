@@ -31,6 +31,7 @@ from service_kit.health import health
 from service_kit.logs import RequestIdMiddleware
 from service_kit.permissions import AdminOnlyChecker, PermissionChecker
 from ui_kit import COMPONENT_DIR, TEMPLATE_DIR, TOKEN_DIR, Brand, Step, component_scripts, component_stylesheets
+from ui_kit.assets import content_version
 
 KIT_TEMPLATES = Path(__file__).parent / "templates"
 SESSION_SECONDS = 8 * 60 * 60
@@ -168,7 +169,8 @@ def create_web_app(
             directory=[*template_dirs, KIT_TEMPLATES, TEMPLATE_DIR],
             engine=JinjaTemplateEngine,
             engine_callback=lambda e: e.engine.globals.update(
-                component_stylesheets=component_stylesheets, component_scripts=component_scripts),
+                component_stylesheets=component_stylesheets, component_scripts=component_scripts,
+                content_version=content_version),
         ),
         response_headers=[ResponseHeader(name=k, value=v) for k, v in SECURITY_HEADERS.items()]
         + [ResponseHeader(name="cache-control", value="no-store")],

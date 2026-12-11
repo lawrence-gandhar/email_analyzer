@@ -1,4 +1,17 @@
-.ui-page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ui-space); margin-bottom: 1.5rem; }
-.ui-page-header__title { margin: 0; font-size: 1.625rem; font-weight: 600; letter-spacing: -0.015em; }
-.ui-page-header__summary { max-width: 42rem; margin: 0.3rem 0 0; color: var(--ui-muted); }
+.ui-page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ui-space); margin: 0.15rem 0 var(--ui-gap); padding: 0 0.15rem; }
+.ui-page-header__title { margin: 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; }
+.ui-page-header__summary { max-width: 42rem; margin: 0.1rem 0 0; font-size: 0.875rem; color: var(--ui-muted); }
 .ui-page-header__actions { display: flex; align-items: center; gap: 0.75rem; }
+.ui-hero { padding: 0.9rem 0.15rem 0.5rem; }
+.ui-hero__title { margin: 0; font-size: 2.25rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; }
+.ui-hero__summary { margin: 0.35rem 0 0; color: var(--ui-muted); font-size: 1rem; }
+/* A heading with its controls at the other end. */
+.ui-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space); }
+/* A line that explains the figures near it, and a heading between groups of panels. */
+.ui-note { margin: 0; padding: 0 0.25rem; color: var(--ui-muted); font-size: 0.8125rem; }
+.ui-note--warning { color: var(--ui-warning); }
+.ui-heading { margin: 0.35rem 0 0; padding: 0 0.15rem; font-size: 1rem; font-weight: 600; }
+.ui-tabs { gap: 0.25rem; justify-self: start; padding: 0.25rem; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
+.ui-tabs .nav-link { padding: 0.35rem 1rem; border-radius: var(--ui-radius-small); }
+[data-theme="light"] .ui-tabs .nav-link.active { background: var(--ui-text); color: white; }
+.ui-layout .ui-tabs .nav-link.active { color: white; text-decoration: none; }

@@ -3,9 +3,12 @@
 .ui-chart__grid { stroke: var(--ui-border); stroke-width: 1; }
 .ui-chart__axis { fill: var(--ui-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ui-chart__bar { fill: var(--ui-accent); }
+.ui-chart__fill { fill: var(--ui-accent); opacity: 0.18; }
+.ui-chart__line { fill: none; stroke: var(--ui-accent); stroke-width: 2; stroke-linejoin: round; }
+.ui-chart__end { fill: var(--ui-accent); stroke: var(--ui-solid); stroke-width: 2; }
 .ui-chart__hit { fill: transparent; }
 .ui-chart__column:hover .ui-chart__bar { fill: var(--ui-accent-strong); }
-.ui-chart__column:hover .ui-chart__hit { fill: var(--ui-accent-soft); }
+.ui-chart__column:hover .ui-chart__hit { fill: var(--ui-hover); }
 .ui-chart__data { margin-top: 0.5rem; }
 .ui-chart__data summary { color: var(--ui-muted); font-size: 0.8125rem; }
 .ui-chart__empty { margin: 0; padding: 1rem 1.25rem; color: var(--ui-muted); }

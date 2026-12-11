@@ -1,0 +1,23 @@
+{% from "figures/figures.html" import figures %}
+{% macro momentum_chart(data) %}
+{% if data.has_values %}
+{% set floor = data.height - 28 %}
+<svg class="ui-svg ui-momentum" viewBox="0 0 {{ data.width }} {{ data.height }}" role="img" aria-label="{{ data.title }}">
+  <rect class="ui-momentum__quiet" x="{{ data.quiet_x }}" y="0" width="{{ data.width - data.quiet_x }}" height="{{ floor }}"/>
+  <text class="ui-momentum__warn" x="{{ data.width - 8 }}" y="14" text-anchor="end">Going quiet</text>
+  {% for lane in data.lanes %}
+  <line class="ui-momentum__rule" x1="0" x2="{{ data.width }}" y1="{{ loop.index * data.lane_height }}" y2="{{ loop.index * data.lane_height }}"/>
+  <text class="ui-momentum__lane" x="4" y="{{ loop.index0 * data.lane_height + data.lane_height / 2 + 4 }}">{{ lane }}</text>
+  {% endfor %}
+  {% for p in data.placed() %}
+  <g class="ui-momentum__bubble ui-tone-{{ p.bubble.tone }}"><title>{{ p.bubble.label }}: last sign {{ p.bubble.days }} days ago</title>
+    <circle cx="{{ p.x }}" cy="{{ p.y }}" r="14"/><text x="{{ p.x }}" y="{{ p.y + 4 }}" text-anchor="middle">{{ p.initials }}</text></g>
+  {% endfor %}
+  <text x="{{ data.x_of(0) }}" y="{{ data.height - 8 }}" text-anchor="middle">Today</text>
+  <text x="{{ data.quiet_x }}" y="{{ data.height - 8 }}" text-anchor="middle">{{ data.quiet_after }} days</text>
+  <text x="{{ data.width - 4 }}" y="{{ data.height - 8 }}" text-anchor="end">{{ data.span }} days</text>
+</svg>
+{% set rows = [] %}{% for b in data.bubbles %}{% set _ = rows.append([b.label, b.lane, b.days]) %}{% endfor %}
+{{ figures(["Opportunity", "Stage", "Days since last sign"], rows) }}
+{% else %}<p class="ui-panel-empty">{{ data.empty }}</p>{% endif %}
+{% endmacro %}

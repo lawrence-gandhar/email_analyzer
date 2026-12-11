@@ -1,6 +1,6 @@
 .ui-match__scroll { overflow-x: auto; }
 .ui-match-table { width: 100%; border-collapse: separate; border-spacing: 0; }
-.ui-match-table th, .ui-match-table td { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--ui-border); background: var(--ui-surface); vertical-align: middle; }
+.ui-match-table th, .ui-match-table td { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--ui-border); background: var(--ui-solid); vertical-align: middle; }
 .ui-match-table thead th { font-size: 0.8125rem; font-weight: 600; text-align: center; white-space: nowrap; }
 .ui-match__label { display: block; max-width: 9rem; margin: 0 auto; overflow: hidden; text-overflow: ellipsis; }
 .ui-match__dot { text-align: center; }

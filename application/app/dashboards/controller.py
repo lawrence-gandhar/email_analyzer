@@ -12,7 +12,7 @@ from service_kit.web import app_page
 from app.auth import current_actor
 from app.dashboards.builder import shown
 from app.dashboards.kpis import PERIODS, kpis
-from app.dashboards.page import VIEWS, dashboard_of
+from app.dashboards.page import VIEWS, dashboard_of, summed_up, view_tabs
 from app.scope import own_mailboxes, visible_mailboxes
 
 USE = "use_insights"
@@ -71,8 +71,12 @@ class DashboardInsightController(Controller):
         left_out = await seen(request, "insight.dashboard_viewed", view)
         now = datetime.now(UTC)
         overview = await request.app.state.overview(await shared_boxes(request), True, now)
-        return app_page(request, "dashboards.html", self.path, title="Dashboards", path=self.path, views=VIEWS,
-                        choice=view, left_out=left_out, **dashboard_of(view, overview, now, "/insights/email"))
+        parts = dashboard_of(view, overview, now, "/insights/email")
+        headline, lead = {"leadership": ("Clients at a glance.", "Needs attention"),
+                          "business": ("The pipeline.", "In the pipeline"),
+                          "delivery": ("Delivery.", "To deliver")}[view]
+        return app_page(request, "dashboards.html", self.path, title="Dashboards", tabs=view_tabs(view, self.path),
+                        headline=headline, summary=summed_up(lead, parts["tiles"]), left_out=left_out, **parts)
 
 
 class KpiController(Controller):

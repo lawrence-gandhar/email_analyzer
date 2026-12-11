@@ -1,3 +1,11 @@
+{# The large opening of a dashboard: a headline and one line that sums up the figures below. #}
+{% macro page_hero(headline, summary="") %}
+<div class="ui-hero">
+  <h1 class="ui-hero__title">{{ headline }}</h1>
+  {% if summary %}<p class="ui-hero__summary">{{ summary }}</p>{% endif %}
+</div>
+{% endmacro %}
+
 {% macro page_header(title, summary="") %}
 <div class="ui-page-header">
   <div><h1 class="ui-page-header__title">{{ title }}</h1>{% if summary %}<p class="ui-page-header__summary">{{ summary }}</p>{% endif %}</div>

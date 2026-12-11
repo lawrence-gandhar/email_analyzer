@@ -14,6 +14,9 @@ python3 scripts/init_env.py      # creates .env with random secrets; the admin l
 docker compose up --build
 ```
 
+The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default (navy, one shade for every panel, with a blue accent and blue-tinted borders), with a light theme behind the sun or moon button in the top bar. Style and
+script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
+
 ## Roles
 
 - **Admin**: the login in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Adds Staff (passwords of 4 to 200 characters) and
@@ -122,12 +125,15 @@ shows when each client was last heard from, how often they usually write, and yo
 days against the year before. **Gone quiet** means quiet for longer than 90% of that client's own past gaps, and at
 least a week. **Replies slowing** means your middle reply time rose by more than half, with at least 5 replies in each
 period. Nothing is claimed for a client with fewer than 15 messages or one you never write to, so a POP3 mailbox, which
-has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** shows the counts of open loops,
-escalations and clients gone quiet. Below them are emails
-processed, tokens and cost over 7, 30 or 90 days or all time, then the person's own client feeling and message volume
-by month, clients to watch and open escalations, then their email analysis over the same period: spend and emails per
-day, sentiment, categories, and figures by mailbox, model and task. The bar charts, and the Clients to watch and Open escalations lists, sit two to a row, one on a narrow screen. Analyzed mail with no entry in the client history (for example from your own company's
-domain) is left out of the client figures, and the page says how much.
+has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** opens with three tabs, a
+headline and one line naming what is waiting. **Overview**: a band of what is waiting, then emails processed, tokens and cost over 7, 30 or 90 days or all time, clients to
+watch and open escalations, client feeling, message volume and client health, then spend and emails per day, sentiment,
+categories, and figures by mailbox, model and task. **Pipeline**: a flow of opportunities from kind of sale to stage to
+outcome, and a momentum chart that shows which open ones are going quiet (after the leak days set in Settings).
+**Delivery**: a client health map, a timeline of promises and actions by due date, and the delivery lists. Management's
+shared **Dashboards** have the same three tabs. Every chart can show its figures as a table. Analyzed mail with no entry
+in the client history (for example from your own company's domain) is left out of the client figures, and the page says
+how much.
 
 **Delivery.** From dates and directions only, over the last 90 days: client mail with no reply past the reply
 target, replies that took longer than it, and conversations where the client wrote twice or more before you answered. A

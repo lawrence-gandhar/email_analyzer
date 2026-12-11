@@ -1,0 +1,11 @@
+.ui-runway__tick { stroke: var(--ui-border); }
+.ui-runway__tick--today { stroke: var(--ui-accent); stroke-width: 1.5; }
+.ui-runway__line { stroke: var(--ui-track); stroke-width: 4; stroke-linecap: round; }
+.ui-svg .ui-runway__name { fill: var(--ui-text); }
+.ui-runway__mark { stroke: var(--ui-solid); stroke-width: 1.5; }
+.ui-runway__mark--done { fill: var(--ui-success); }
+.ui-runway__mark--due { fill: var(--ui-series-1); }
+.ui-runway__mark--unconfirmed { fill: var(--ui-warning); }
+.ui-runway__mark--overdue { fill: var(--ui-danger); }
+.ui-runway__key { display: flex; gap: 1rem; margin: 0; padding: 0 1rem 0.5rem; color: var(--ui-muted); font-size: 0.8125rem; }
+.ui-runway__key span::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; background: var(--tone); transform: rotate(45deg); }

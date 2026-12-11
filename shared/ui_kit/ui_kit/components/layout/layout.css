@@ -1,6 +1,7 @@
 /* Desktop only: narrower windows scroll instead of reflowing. */
-.ui-layout { display: flex; min-width: var(--ui-min-width); min-height: 100vh; margin: 0; background: var(--ui-bg); color: var(--ui-text); }
+.ui-layout { display: flex; min-width: var(--ui-min-width); min-height: 100vh; margin: 0; background: var(--ui-glow), var(--ui-bg); background-attachment: fixed; color: var(--ui-text); font-variant-numeric: tabular-nums; }
 .ui-layout__body { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.ui-layout__content { width: 100%; max-width: 90rem; padding: 2rem 2.5rem 3rem; }
-.ui-layout a:where(:not(.btn)) { color: var(--ui-accent); text-underline-offset: 0.15em; }
+.ui-layout__content { width: 100%; padding: var(--ui-gap); }
+.ui-layout a:where(:not(.btn)) { color: var(--ui-link); text-underline-offset: 0.15em; text-decoration: none; }
+.ui-layout a:where(:not(.btn)):hover { text-decoration: underline; }
 .ui-layout :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }

@@ -1,0 +1,4 @@
+.ui-flow__band { fill: var(--tone); opacity: 0.38; }
+.ui-flow__band:hover { opacity: 0.65; }
+.ui-flow__node { fill: var(--ui-text); opacity: 0.75; }
+.ui-svg .ui-flow__name { fill: var(--ui-text); paint-order: stroke; stroke: var(--ui-solid); stroke-width: 3px; }
