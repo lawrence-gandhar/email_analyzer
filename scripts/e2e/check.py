@@ -105,6 +105,7 @@ def main() -> None:
         assert "Newsletter" not in page, "FAIL: a non-matching email was read"
         assert "billing" in page and "negative" in page and "Failed" in page, "FAIL: badges missing"
         print("OK: 4 matching emails read (3 analyzed, 1 failed), 1 skipped by the rule.")
+        check_failure_shown(staff)
         check_actions(staff)
         check_versions_and_usage(admin, staff, mailbox, name)
         check_observations(staff, mailbox)
@@ -120,6 +121,19 @@ def main() -> None:
         check_client_list(staff, mailbox)
         check_local(staff, name)
         check_offboarding(admin, staff, name)  # last: it deletes every account
+
+
+def check_failure_shown(staff: httpx.Client) -> None:
+    """The failed step is told in the bell, its cause is in the run's log, and each email has its status."""
+    page = staff.get("/results").text
+    assert "ui-status--done" in page and "ui-status--failed" in page, "FAIL: no status icons"
+    menu = staff.get("/notifications").text
+    assert "Run finished with problems" in menu and "Sentiment failed for 1 email" in menu, "FAIL: not told"
+    run_id = re.search(r"/results\?run=([0-9a-f]{32})", menu).group(1)
+    assert f"/runs/{run_id}" in staff.get(f"/results?run={run_id}").text, "FAIL: the link does not open the run"
+    log = staff.get(f"/runs/{run_id}/stream").text
+    assert "the model server answered HTTP 500" in log, "FAIL: the cause is not in the log"
+    print("OK: the failed step is notified, linked and explained.")
 
 
 def run_to_the_end(staff: httpx.Client, mailbox: str) -> None:
