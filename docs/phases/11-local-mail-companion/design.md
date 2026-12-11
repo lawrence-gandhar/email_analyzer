@@ -67,7 +67,8 @@ role change take effect at once. Signed with a key derived from `SECRET_KEY`.
 
 ### Privacy
 
-- Mail that matches no rule reaches the server. Its subject, text and file names are not stored or sent to the AI.
+- Mail that matches no rule reaches the server. Its subject, text and file names are not stored or sent to the AI,
+  except for a sent reply in a conversation whose incoming email was analyzed.
 - With **Track open loops and clients** off, unmatched mail is not stored at all.
 - Attachment contents are never uploaded.
 - Logs never hold passwords, tokens, subjects, senders or text.
@@ -80,7 +81,7 @@ does so must keep to `direction == "in"`, with a test for each.
 
 ## Open questions
 
-1. **Promises in replies that match no rule.** Today a reply in a tracked conversation is read for promises whether or
-   not it matches a rule. With rules applied on arrival and unmatched text dropped, such a reply would have no text.
-   Proposed: also keep the text of a sent reply whose conversation has an analyzed incoming email, as today. Without
-   it, those promises are missed. **Needed before task 4.**
+None.
+
+**Decided (2026-12-11):** a sent reply keeps its text, although it matches no rule, when the incoming email in that
+conversation was analyzed, so promises in it are still found.
