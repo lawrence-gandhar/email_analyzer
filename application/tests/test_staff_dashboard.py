@@ -52,3 +52,12 @@ def test_the_charts_and_client_lists_sit_two_to_a_row(web):
                                   ("Sentiment of processed emails", "Categories of processed emails"))):
         first, second = (row.index(title) for title in titles)
         assert first < second
+
+
+def test_the_usage_totals_sit_above_the_clients(web):
+    alice_with_result(web)
+    page = get(web, "/").text
+    clients = page.index("Your clients")
+    for total in ("30 days", "Emails processed", "Total spend", "Spend per email"):
+        assert page.index(total) < clients
+    assert clients < page.index("Spend per day")
