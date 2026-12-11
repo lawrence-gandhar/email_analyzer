@@ -1,0 +1,48 @@
+/* The web app's colours, light or dark as the computer is. */
+:root {
+  --bg: #eef2f7; --surface: #fff; --text: #14202f; --muted: #546377; --line: #cfd8e5;
+  --accent: #2563eb; --link: #1d4ed8; --soft: #e3edfd; --bad: #b42318;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #09101a; --surface: #111c2b; --text: #e6edf6; --muted: #97a6ba; --line: #28374b;
+          --link: #63a1fb; --soft: #16263e; --bad: #ff9b91; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+nav { display: flex; gap: 4px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav button { border: 0; background: none; color: var(--muted); }
+nav button[aria-current="page"] { background: var(--soft); color: var(--link); font-weight: 600; }
+main { padding: 24px; max-width: 560px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 8px; overflow-wrap: anywhere; }
+h2 { font-size: 16px; margin: 24px 0 8px; }
+p { margin: 8px 0; }
+.hint { color: var(--muted); }
+#notice { margin: 16px 24px 0; padding: 8px 12px; border-left: 3px solid var(--bad); background: var(--surface); }
+label { display: block; margin: 16px 0; font-weight: 600; }
+label input, label select { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
+label.inline, #folders label { font-weight: 400; }
+label.inline input { display: inline-block; width: 6em; margin: 0 4px; }
+input, select, button {
+  font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 7px 12px;
+}
+button { cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.actions { display: flex; gap: 8px; margin: 16px 0; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); margin: 16px 0; }
+#folders div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#folders label { display: flex; align-items: center; gap: 8px; margin: 6px 0; overflow-wrap: anywhere; }
+#folders label input { display: inline; width: auto; margin: 0; }
+#folders select { padding: 3px 8px; }
+#headline { font-size: 17px; margin-top: 24px; }
+/* The one flourish: how far the wait for the next sync has run. */
+#track { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+#fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
+@media (prefers-reduced-motion: reduce) { #fill { transition: none; } }
+ul { list-style: none; padding: 0; }
+li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+li.error { color: var(--bad); }
