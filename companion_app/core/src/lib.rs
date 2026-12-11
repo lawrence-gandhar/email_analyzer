@@ -5,3 +5,4 @@ pub mod thunderbird;
 pub mod applog;
 pub mod state;
 pub mod api;
+pub mod sync;
