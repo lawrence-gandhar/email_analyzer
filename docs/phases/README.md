@@ -34,6 +34,7 @@ Marks: `[x]` done, `[~]` partly done, `[ ]` to do.
 | [08 Dashboards and briefings](08-dashboards-and-briefings/design.md) | `[x]` | 03 to 07 |
 | [09 AI narratives](09-ai-narratives/design.md) | `[~]` summary, briefing and follow-up drafts done | 02 to 07 |
 | [10 Ask your business intelligence](10-ask-business-intelligence/design.md) | `[ ]` | all of the above |
+| [11 Local mail companion](11-local-mail-companion/design.md) | `[ ]` | 01 |
 
 ## Where each item of the project plan is built
 

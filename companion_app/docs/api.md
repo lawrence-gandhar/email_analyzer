@@ -1,0 +1,30 @@
+# Companion API contract
+
+Base path `/api/companion/v1`. JSON in and out. All but `login`, `refresh` and `version` need
+`Authorization: Bearer <access token>`.
+
+Errors are `{"error": {"code": "...", "message": "..."}}`: 400 invalid, 401 not signed in (refresh, or sign in again),
+404 not your mailbox, 413 batch too large, 429 too many attempts.
+
+| Method and path | Request | Reply |
+|---|---|---|
+| `POST /login` | `username`, `password`, `device_name`, `platform`, `app_version` | `access_token`, `expires_in` (900), `refresh_token` |
+| `POST /refresh` | `refresh_token` | the same three, with a new refresh token |
+| `POST /logout` | | 204 |
+| `GET /mailboxes` | | `[{id, name, address}]`, Local mailboxes of this person |
+| `GET /mailboxes/{id}/config` | | `rules: [{field, match, value}]`, `rules_version`, `accepting`, `history_days` (365), `batch_limit` (10) |
+| `POST /mailboxes/{id}/messages` | `messages` (1 to 10) | `accepted`, `matched`, `duplicates` |
+| `POST /mailboxes/{id}/sync/finish` | `sent`, `matched`, `failed`, `duration_ms` | 204 |
+| `POST /logs` | `entries` (1 to 100): `level`, `event`, `detail`, `at` | 204 |
+| `GET /version` | | `version`, `files: [{platform, name, sha256, signature}]` |
+
+One message:
+
+```json
+{"folder": "inbox", "message_id": "<a@example.com>", "subject": "Quote", "sender": "Ann <ann@example.com>",
+ "to": ["me@company.com"], "cc": [], "date": "2026-12-10T09:30:00+05:30", "in_reply_to": "", "references": [],
+ "attachments": ["quote.pdf"], "automated": false, "text": "...", "html": null}
+```
+
+`folder` is `inbox` or `sent`. A message without a Message-ID is given `<sha256 of date, sender and subject@local>`
+by the app. A batch body is at most 10 MiB; `text` and `html` are each cut to 1,000,000 characters by the app.
