@@ -39,3 +39,15 @@ def test_nobody_sees_another_persons_figures(web):
     sign_in(web, "bob", STAFF_PASSWORD)
     page = get(web, "/").text
     assert "Support inbox" not in page and "Billing" not in page and LEFT_OUT not in page
+
+
+def test_the_bar_charts_sit_two_to_a_row(web):
+    alice_with_result(web)
+    page = get(web, "/").text
+    rows = page.split('<div class="ui-pair">')[1:]
+    assert len(rows) == 3
+    for row, titles in zip(rows, (("Client feeling by month", "Messages by month"),
+                                  ("Spend per day", "Emails processed per day"),
+                                  ("Sentiment of processed emails", "Categories of processed emails"))):
+        first, second = (row.index(title) for title in titles)
+        assert first < second

@@ -126,7 +126,7 @@ has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard
 escalations and clients gone quiet. Below them are the
 person's own client feeling and message volume by month, clients to watch and open escalations, then their email
 analysis: emails processed, tokens and cost over 7, 30 or 90 days or all time, sentiment, categories, and figures by
-mailbox, model and task. Analyzed mail with no entry in the client history (for example from your own company's
+mailbox, model and task. The bar charts sit two to a row, one on a narrow screen. Analyzed mail with no entry in the client history (for example from your own company's
 domain) is left out of the client figures, and the page says how much.
 
 **Delivery.** From dates and directions only, over the last 90 days: client mail with no reply past the reply
