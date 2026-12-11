@@ -32,9 +32,9 @@ def env(name: str) -> str:
     sys.exit(f"{name} is not set")
 
 
-def send(subject: str, body: str) -> str:
+def send(subject: str, body: str, sender: str = "bob@customer.test") -> str:
     message = EmailMessage()
-    message["From"], message["To"], message["Subject"] = "bob@customer.test", "reader@example.com", subject
+    message["From"], message["To"], message["Subject"] = sender, "reader@example.com", subject
     message["Message-ID"] = make_msgid()  # without one an email cannot be fetched again by Analyze again
     message["Date"] = formatdate(localtime=True)  # the mail ledger skips undated mail
     message.set_content(body)
@@ -117,8 +117,47 @@ def main() -> None:
         check_refetch(staff, mailbox)
         check_dashboards(admin, staff, f"m{suffix}")
         check_narratives(staff)
+        check_client_list(staff, mailbox)
         check_local(staff, name)
         check_offboarding(admin, staff, name)  # last: it deletes every account
+
+
+def run_to_the_end(staff: httpx.Client, mailbox: str) -> None:
+    assert post(staff, f"/mailboxes/{mailbox}/run", {}).status_code == 200
+    for _ in range(60):
+        time.sleep(2)
+        page = staff.get("/mailboxes").text
+        if "Queued…" not in page and "Running…" not in page:
+            return
+    sys.exit("FAIL: the run did not end")
+
+
+def check_client_list(staff: httpx.Client, mailbox: str) -> None:
+    """A listed address is read with no rule for it, never while removed, and again once restored."""
+    first, meanwhile, after = "Hello from the VIP", "VIP wrote while removed", "VIP wrote after deletion"
+    reply = post(staff, "/client-list", {"name": "VIP Ltd", "emails": "carol@vip.test", "amount": "10",
+                                         "unit": "minutes"})
+    assert reply.status_code == 204, "FAIL: the client was not added"
+    send(first, "Could you send us the figures?", "carol@vip.test")
+    run_to_the_end(staff, mailbox)
+    assert first in staff.get("/results").text, "FAIL: an active client's mail was not read"
+    listed = re.search(r"/client-list/([0-9a-f]{32})/remove", staff.get("/clients").text).group(1)
+    assert post(staff, f"/client-list/{listed}/remove", {}).status_code == 204, "FAIL: remove"
+    assert first not in staff.get("/results").text, "FAIL: a removed client's result is still shown"
+    assert "Permanent delete " in staff.get("/clients").text, "FAIL: no timeline"
+    send(meanwhile, "Are you there?", "carol@vip.test")
+    run_to_the_end(staff, mailbox)
+    assert meanwhile not in staff.get("/results").text, "FAIL: a removed client's mail was read"
+    assert post(staff, f"/client-list/{listed}/restore", {}).status_code == 204, "FAIL: restore"
+    assert first in staff.get("/results").text, "FAIL: the result did not come back"
+    run_to_the_end(staff, mailbox)
+    assert meanwhile in staff.get("/results").text, "FAIL: mail from the meantime was not caught up"
+    assert post(staff, f"/client-list/{listed}/delete", {}).status_code == 204, "FAIL: delete"
+    send(after, "Still us.", "carol@vip.test")
+    run_to_the_end(staff, mailbox)
+    page = staff.get("/results").text
+    assert not any(subject in page for subject in (first, meanwhile, after)), "FAIL: deleted data is back"
+    print("OK: a client is read by address, removed, restored with what was missed, and deleted for good.")
 
 
 def check_download(staff: httpx.Client, mailbox: str) -> None:

@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+from app.clientbook import Book
 from app.mail_providers.base import Connection, ProviderError, RawEmail
 from app.filters.rules import matches
 from app.pipeline.service import RuleSet
@@ -25,6 +26,10 @@ class FakeSources:
             if rules is None else rules
         self.prompt_set = built_in()
         self.sent, self.tracked, self.records, self.seen = [], 0, [], []
+        self.client_book = Book()
+
+    async def book(self, row) -> Book:
+        return self.client_book
 
     async def found(self, row, records) -> None:
         self.records += records

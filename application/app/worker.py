@@ -28,6 +28,8 @@ from app.notifications.repository import NotificationRepository
 from app.observations.repository import ObservationRepository
 from app.observations.service import ObservationService
 from app.pipeline import jobs
+from app.retention import Retention
+from app.runs.store import RunStore
 from app.pipeline.repository import ResultRepository
 from app.pipeline.service import PipelineService
 from app.prompts.repository import PromptRepository
@@ -36,7 +38,8 @@ from app.settings.service import SettingsService
 from app.companion.repository import CompanionRepository
 from app.mailboxes.models import Mailbox
 from app import schedule
-from app.wiring import (PipelineSources, action_refresher, analyzed_threads, briefing_builder, local_follow_up, notifier,
+from app.wiring import (PipelineSources, action_refresher, analyzed_threads, briefing_builder, client_books,
+                        local_follow_up, notifier,
                         pipeline_categories, run_tracker, settings_defaults)
 
 settings = load_settings()
@@ -76,7 +79,8 @@ async def _service() -> AsyncIterator[PipelineService]:
                                   LoopService(LoopRepository(resources.sessions)),
                                   ObservationService(ObservationRepository(resources.sessions)),
                                   analyzed_threads(resources.sessions), live.own_domains,
-                                  uploads=CompanionRepository(resources.sessions))
+                                  uploads=CompanionRepository(resources.sessions),
+                                  books=client_books(resources.sessions))
         database_url = settings.database_url.get_secret_value()
         yield PipelineService(
             sources, ResultRepository(resources.sessions), build_provider, LiveGatewayClient(lambda: _gateway(live)),
@@ -125,6 +129,14 @@ async def _build_briefings() -> int:
         await resources.close()
 
 
+async def _purge_clients() -> int:
+    resources = build_resources(settings)
+    try:
+        return await Retention(resources.sessions, RunStore(resources.redis), resources.audit).purge_due()
+    finally:
+        await resources.close()
+
+
 @celery_app.task(name=TASK_NAME)
 def deliver(kind: str, item_id: str) -> None:
     asyncio.run(_run(kind, item_id))
@@ -138,6 +150,11 @@ def schedule_due() -> int:
 @celery_app.task(name=jobs.ACTIONS_TASK)
 def refresh_actions() -> int:
     return asyncio.run(_refresh_actions())
+
+
+@celery_app.task(name=jobs.CLIENTS_TASK)
+def purge_clients() -> int:
+    return asyncio.run(_purge_clients())
 
 
 @celery_app.task(name=schedule.TASK)

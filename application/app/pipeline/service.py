@@ -17,12 +17,14 @@ from ai_kit.jobs import STALE_AFTER
 from ai_kit.llm.base import LanguageModel
 from service_kit.columns import new_id
 
+from app.clientbook import BLOCKED, Book
 from app.mail_providers.base import Connection, ProviderError, RawEmail
 from app.pipeline.graph import build_parent_graph
 from app.pipeline.models import PipelineResult
 from app.pipeline.repository import ResultRepository
 from app.pipeline.subgraph import build_email_subgraph
 from app.promptspec import INBOUND_TASKS, RULES_VERSION, SENT_FULL, SENT_TASKS, Prompt, compose, digest
+from app.mailrules import address_of
 from app.money import cost_of
 from app.runstate import KIND_BACKFILL, KIND_EMAIL, KIND_MAILBOX, RUNNING, RunTracker
 
@@ -30,6 +32,7 @@ FETCH_LIMIT = 50
 BACKFILL_DAYS = 90  # how far back "Look back" reaches for mail that has no observations
 LOCAL = "local"  # the mailbox kind whose mail the companion app sends
 NO_RULES = "No filter rules are on, so nothing was read."
+CLIENT_OFF = "This client is not active, so their mail is not analyzed."
 RuleSet = Sequence[Any]
 # Tells a Staff member something: (username, title, text, tone).
 Notify = Callable[[str, str, str, str], Awaitable[None]]
@@ -51,6 +54,7 @@ class MailboxSources(Protocol):
     async def due(self, now: datetime) -> list[Any]: ...
     async def prompts(self, mailbox_id: str) -> dict[str, Prompt]: ...
     def matches(self, email: RawEmail, rules: RuleSet, sent: bool = False) -> bool: ...
+    async def book(self, row: Any) -> Book: ...
     async def track(self, row: Any, provider: Any) -> list: ...
     async def found(self, row: Any, records: list[dict]) -> None: ...
     async def noticed(self, row: Any, records: list[dict]) -> None: ...
@@ -128,6 +132,15 @@ class _Log:
             logger.exception("could not record run activity for %s", self._run_id)
 
 
+def _ours(mail: RawEmail, row: Any) -> bool:
+    """Whether this mailbox sent it."""
+    return address_of(mail.sender) == row.username.strip().lower()
+
+
+def _recipients(mail: RawEmail) -> str:
+    return " ".join(dict.fromkeys(filter(None, map(address_of, (*mail.to, *mail.cc)))))
+
+
 def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
@@ -161,7 +174,7 @@ class PipelineService:
             await self._abandon(row, supplied, "Another run of this mailbox is already in progress.")
             return summary
         rules = await self._sources.rules(mailbox_id)
-        if not any(rule.is_enabled for rule in rules):
+        if not any(rule.is_enabled for rule in rules) and not (await self._sources.book(row)).active:
             await self._sources.record(mailbox_id, last_status=NO_RULES, last_run_at=datetime.now(UTC))
             await self._abandon(row, supplied, NO_RULES)
             return summary
@@ -268,6 +281,8 @@ class PipelineService:
             mails = [mail for message_id in wanted
                      if (mail := await asyncio.to_thread(provider.find, message_id)) is not None]
             tally["gone"] += len(wanted) - len(mails)
+            book = await self._sources.book(row)
+            mails = [mail for mail in mails if book.verdict(mail) != BLOCKED]
             if not mails:
                 continue
             records = await self._analyze(row.uuid, mails, log, run_id, total=len(waiting), reuse=False)
@@ -314,8 +329,14 @@ class PipelineService:
                 await log("fetch", "failed", "The email is no longer on the mail server.")
                 await self._end(run_id, "failed", "The email is no longer on the mail server.")
                 return
+            if (await self._sources.book(row)).verdict(mail, sent=_ours(mail, row)) == BLOCKED:
+                await log("fetch", "failed", CLIENT_OFF)
+                await self._end(run_id, "failed", CLIENT_OFF)
+                return
             await log("fetch", "done", f"Found “{mail.subject or '(no subject)'}”.")
             records = await self._analyze(row.uuid, [mail], log, run_id, total=1, reuse=False)  # asked for: a real run
+            if _ours(mail, row):
+                records = [record | {"recipients": _recipients(mail)} for record in records]
             stage = "store"
             if not await self._results.existing_ids(row.uuid, [message_id]):  # deleted while the model worked
                 await self._end(run_id, "failed", "The email has been deleted.")
@@ -348,7 +369,8 @@ class PipelineService:
             await log("fetch", "done", f"Fetched {len(fetched)} email{'s' if len(fetched) != 1 else ''}.")
             stage = "filter"
             await log("filter", "running", f"Checking {len(fetched)} emails against your rules.")
-            wanted = [mail for mail in fetched if self._sources.matches(mail, rules)]
+            book = await self._sources.book(row)
+            wanted = [mail for mail in fetched if book.reads(mail, self._sources.matches(mail, rules))]
             summary.matched = len(wanted)
             await log("filter", "done", f"{len(wanted)} of {len(fetched)} match your rules.")
             stage = "dedupe"
@@ -402,15 +424,19 @@ class PipelineService:
             mails = {mail.message_id: mail for mail in fetched} | replies
             groups: dict[tuple[str, ...], list[RawEmail]] = {}
             known = await self._results.existing_ids(row.uuid, list(mails))
+            book = await self._sources.book(row)
             for message_id, mail in mails.items():
-                tasks = (SENT_FULL if self._sources.matches(mail, rules, True) else ()) \
+                if book.verdict(mail, sent=True) == BLOCKED:
+                    continue
+                tasks = (SENT_FULL if book.reads(mail, self._sources.matches(mail, rules, True), True) else ()) \
                     + (SENT_TASKS if message_id in replies else ())
                 if tasks and message_id not in known:
                     groups.setdefault(tasks, []).append(mail)
             records = []
             for tasks, group in groups.items():
                 found = await self._analyze(row.uuid, group, log, run_id, total=len(group), sent=True, tasks=tasks)
-                records += [record | {"promised": "promises" in tasks} for record in found]
+                records += [record | {"promised": "promises" in tasks,
+                                      "recipients": _recipients(mails[record["message_id"]])} for record in found]
             await self._results.store([self._row(row.uuid, record, run_id) for record in records])
             if fetched:
                 await self._sources.record(row.uuid, last_sent_uid=max(mail.uid for mail in fetched))
@@ -493,6 +519,7 @@ class PipelineService:
             sender=record["sender"], received_at=record.get("date"), sentiment_label=sentiment.get("label", ""),
             sentiment_score=sentiment.get("score"), category=category.get("category", ""),
             confidence=category.get("confidence"), status=record["status"], failure_code=record["code"],
+            recipients=record.get("recipients", ""),
             run_id=run_id or None, uid=record.get("uid"), body=record.get("body", ""), quoted=record.get("quoted", ""),
             body_hash=record.get("body_hash", ""), summary=record.get("summary", ""),
             sentiment_reason=sentiment.get("reason", ""), sentiment_evidence=json.dumps(sentiment.get("evidence") or []),

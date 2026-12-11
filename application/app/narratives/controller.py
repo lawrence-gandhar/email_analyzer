@@ -86,6 +86,8 @@ async def written(request: Request, mailboxes: list, client: str, view: str, bas
     if kind not in CARDS:
         raise NotFoundException()
     actor = await current_actor(request)
+    if client in await request.app.state.client_service.off_names(actor.name):
+        return refused(request, "This client is not active, so nothing new is written about them.")
     facts = await facts_of(request, mailboxes, client, view, kind)
     try:
         _, fresh = await service(request).write(actor=actor.name, kind=kind, view=view, client=client, facts=facts)

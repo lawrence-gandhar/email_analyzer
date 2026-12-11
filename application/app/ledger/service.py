@@ -6,10 +6,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.clientbook import BLOCKED, Book
 from app.ledger.models import MailMessage
 from app.ledger.repository import LedgerRepository
 from app.mail_providers.base import MailProvider, RawEmail
-from app.mailrules import address_of, carries_quote, client_of, is_automated, side
+from app.mailrules import address_of, carries_quote, is_automated, side
 
 HISTORY = timedelta(days=365)
 INBOX_BATCH = 500  # headers only
@@ -50,11 +51,17 @@ def _choose(uids: list[int], cursor: dict, limit: int) -> tuple[list[int], list[
     return new, older
 
 
-def _people(mail: RawEmail, client: str) -> dict[str, str]:
+def _listed(mail: RawEmail, direction: str, client: str, book: Book) -> str:
+    """The client's name when an address on the other side is on the list."""
+    others = (mail.sender,) if direction == "in" else (*mail.to, *mail.cc)
+    return book.named(map(address_of, others), client)
+
+
+def _people(mail: RawEmail, client: str, book: Book) -> dict[str, str]:
     """The client's own addresses on a message: who wrote, and who was in To or Cc."""
     sender = address_of(mail.sender)
-    others = (a for a in map(address_of, (*mail.to, *mail.cc)) if a and a != sender and client_of(a) == client)
-    return {"contact": sender if client_of(sender) == client else "", "recipients": " ".join(dict.fromkeys(others))}
+    others = (a for a in map(address_of, (*mail.to, *mail.cc)) if a and a != sender and book.client_of(a) == client)
+    return {"contact": sender if book.client_of(sender) == client else "", "recipients": " ".join(dict.fromkeys(others))}
 
 
 def _aware(moment: datetime) -> datetime:
@@ -67,9 +74,9 @@ class LedgerService:
         self._repository, self._batch = repository, {"inbox": inbox_batch, "sent": sent_batch}
 
     async def sync(self, mailbox: Any, provider: MailProvider, ours: frozenset[str],
-                   now: datetime | None = None) -> Synced:
+                   now: datetime | None = None, book: Book | None = None) -> Synced:
         """`mailbox` gives uuid, username and ledger_state. Cursors move only for mail that was recorded."""
-        now = now or datetime.now(UTC)
+        now, book = now or datetime.now(UTC), book or Book()
         state = json.loads(mailbox.ledger_state or "{}")
         result = Synced(state="")
         for folder in ("inbox", "sent"):
@@ -89,17 +96,18 @@ class LedgerService:
             if first:
                 cursor["people"] = "done"
             elif cursor.get("people") != "done":
-                await self._fill_people(mailbox, provider, folder, uids, cursor, ours)
+                await self._fill_people(mailbox, provider, folder, uids, cursor, ours, book)
             new, older = _choose(uids, cursor, self._batch[folder])
             mails = await asyncio.to_thread(provider.fetch_uids, folder, new + older, folder == "sent") \
                 if new or older else []
-            await self._record(mailbox, mails, ours, now, result, folder, set(new) if folder == "sent" else set())
+            await self._record(mailbox, mails, ours, now, result, folder, set(new) if folder == "sent" else set(),
+                               book)
             state[folder] = cursor
         result.state = json.dumps(state)
         return result
 
     async def _fill_people(self, mailbox: Any, provider: MailProvider, folder: str, uids: list[int], cursor: dict,
-                           ours: frozenset[str]) -> None:
+                           ours: frozenset[str], book: Book) -> None:
         """Mail recorded before addresses were kept has its headers read again, newest first, a batch each time."""
         waiting = [uid for uid in uids if uid < cursor.get("people", uids[-1] + 1)] if uids else []
         batch = waiting[-self._batch["inbox"]:]
@@ -109,12 +117,13 @@ class LedgerService:
             for mail in mails:
                 sides = side(mail.sender, (*mail.to, *mail.cc), mailbox.username, ours)
                 if sides:
-                    found[mail.message_id] = _people(mail, sides[1])
+                    found[mail.message_id] = _people(mail, _listed(mail, *sides, book), book)
             await self._repository.fill(mailbox.uuid, found, sent_here=folder == "sent")
         cursor["people"] = batch[0] if len(waiting) > len(batch) else "done"
 
     async def _record(self, mailbox: Any, mails: list[RawEmail], ours: frozenset[str], now: datetime,
-                      result: Synced, folder: str, new_sent: set[int]) -> None:
+                      result: Synced, folder: str, new_sent: set[int],
+                      book: Book) -> None:
         wanted = []
         for mail in sorted((m for m in mails if m.date), key=lambda m: _aware(m.date)):
             found = side(mail.sender, (*mail.to, *mail.cc), mailbox.username, ours)
@@ -122,7 +131,10 @@ class LedgerService:
                 continue
             if found[0] == "in" and is_automated(address_of(mail.sender), mail.automated):
                 continue
-            wanted.append((mail, *found))
+            direction, client = found
+            if book.verdict(mail, sent=direction == "out") == BLOCKED:
+                continue
+            wanted.append((mail, direction, _listed(mail, direction, client, book)))
         named = [i for mail, _, _ in wanted for i in (mail.message_id, mail.in_reply_to, *mail.references) if i]
         threads = await self._repository.threads(mailbox.uuid, list(dict.fromkeys(named)))
         rows, seen_again = [], []
@@ -139,7 +151,7 @@ class LedgerService:
                                     direction=direction, client=client, sent_at=_aware(mail.date).astimezone(UTC),
                                     carries_quote=out and (carries_quote(mail.subject, mail.attachments) if mail.quote is None
                                                            else mail.quote),
-                                    has_attachment=bool(mail.attachments), sent_here=folder == "sent", **_people(mail, client)))
+                                    has_attachment=bool(mail.attachments), sent_here=folder == "sent", **_people(mail, client, book)))
             if mail.uid in new_sent and out:
                 result.new_sent.append(Sent(mail, thread, client))
         await self._repository.add(rows)

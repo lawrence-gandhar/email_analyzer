@@ -76,4 +76,4 @@ class ClientController(Controller):
         mailboxes = [m.uuid for m in await own_mailboxes(request) if m.track_loops]
         standings = await request.app.state.health_service.clients(mailboxes)
         return app_page(request, "clients.html", PATH, title="Clients", pages=pages,
-                        client_table=client_table(shown, standings))
+                        client_table=client_table(shown, standings), **await request.app.state.client_panel(request))

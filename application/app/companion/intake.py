@@ -8,6 +8,7 @@ from typing import Any, Protocol
 
 from service_kit.columns import now
 
+from app.clientbook import BLOCKED, Book
 from app.companion.models import CompanionDevice, CompanionMessage
 from app.companion.repository import CompanionRepository
 from app.companion.schemas import BATCH_LIMIT, MAX_TEXT, Incoming, Received, SyncDone
@@ -26,12 +27,14 @@ class Mailboxes(Protocol):
     async def all(self, owner: str) -> list[Any]: ...
     async def get(self, owner: str, mailbox_id: str) -> Any | None: ...
     async def rules(self, mailbox_id: str) -> list[Any]: ...
+    async def book(self, owner: str) -> Book: ...
     def matches(self, email: RawEmail, rules: list[Any], sent: bool = False) -> bool: ...
 
 
-def rules_version(rules: list[Any]) -> str:
+def rules_version(rules: list[Any], book: Book) -> str:
     listed = sorted((rule.field, rule.match, rule.value) for rule in rules)
-    return hashlib.sha256(json.dumps([MATCHING, listed]).encode()).hexdigest()
+    clients = book.listed()  # left out when empty, so that nothing is sent again by an upgrade
+    return hashlib.sha256(json.dumps([MATCHING, listed, *([clients] if clients else [])]).encode()).hexdigest()
 
 
 def _clean(value: str) -> str:
@@ -84,19 +87,25 @@ class Intake:
 
     async def config(self, mailbox: Any) -> dict:
         rules = await self._mailboxes.rules(mailbox.uuid)
+        book = await self._mailboxes.book(mailbox.owner_username)
         return {"rules": [{"field": r.field, "match": r.match, "value": r.value} for r in rules],
-                "rules_version": rules_version(rules), "accepting": bool(mailbox.is_active and rules),
+                "rules_version": rules_version(rules, book),
+                "accepting": bool(mailbox.is_active and (rules or book.active)),
                 "history_days": HISTORY_DAYS, "batch_limit": BATCH_LIMIT}
 
     async def receive(self, mailbox: Any, device: CompanionDevice, messages: list[Incoming]) -> Received:
         rules = await self._mailboxes.rules(mailbox.uuid)
-        if not (mailbox.is_active and rules):
+        book = await self._mailboxes.book(mailbox.owner_username)
+        if not (mailbox.is_active and (rules or book.active)):
             return Received()  # a mailbox with no rules is not read at all
         accepted = matched = duplicates = 0
         analyze = False
         for mail in messages:  # in order: a reply may follow its question in the same batch
             row = _row(mailbox.uuid, mail)
-            row.matched = self._mailboxes.matches(as_email(row), rules, row.folder == "sent")
+            email, sent = as_email(row), row.folder == "sent"
+            if book.verdict(email, sent) == BLOCKED:
+                continue  # nothing of a client who is off is kept, not even that it arrived
+            row.matched = book.reads(email, self._mailboxes.matches(email, rules, sent), sent)
             keep = row.matched or (mailbox.track_loops and await self._answers_analyzed(row))
             if not keep:
                 _forget_words(row)

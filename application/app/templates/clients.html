@@ -5,10 +5,23 @@
 {% from "table/table.html" import table %}
 {% from "pagination/pagination.html" import pagination %}
 {% block content %}
-{{ page_header("Clients", "Who has gone quiet and where replies are slowing, each client against their own past.") }}
+{% call page_header("Clients", "Who has gone quiet and where replies are slowing, each client against their own past.") %}
+  <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#client-panel"><i class="las la-plus"></i> Add client</button>
+{% endcall %}
 {% call page_stack() %}
   <div class="alert alert-info mb-0">Email only: calls, chats and meetings are not seen. Times are calendar time, weekends included. Reply times compare the last 30 days with the year before them. Older mail is read a batch per run, so figures settle after several runs.</div>
+  {% call card("Your clients") %}
+  <p class="px-3 pt-3 mb-0 text-muted">An active client's mail is always read; a client who is off is never read, whatever the mailbox rules say. Times are in {{ zone }}.</p>
+  {{ table(listed) }}
+  {% endcall %}
   {% call card("Clients") %}{{ table(client_table) }}{% endcall %}
   {{ pagination(pages) }}
 {% endcall %}
+<div class="offcanvas offcanvas-end ui-offcanvas ui-offcanvas--form" tabindex="-1" id="client-panel" data-bs-backdrop="static" aria-labelledby="client-panel-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title ui-offcanvas__title" id="client-panel-title">Add client</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  {% include "client_form.html" %}
+</div>
 {% endblock %}

@@ -19,6 +19,27 @@ docker compose up --build
 The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default (navy, one shade for every panel, with a blue accent and blue-tinted borders), with a light theme behind the sun or moon button in the top bar. Style and
 script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
 
+## Client management
+
+On **Clients**, each Staff user keeps their own list of clients: a name, one or more email addresses and how long the
+data is kept after removal (minutes, hours or days; 20 days unless changed). The list decides before the mailbox rules
+do, in all of that person's mailboxes: an active client's mail is always read, even with no rule; mail of a client who
+is off is never read, recorded or accepted from the companion app, even when a rule matches. Only the exact addresses
+listed count. Adding a client files its history under the name.
+
+| Action | What happens |
+|---|---|
+| **Deactivate** | Data stays visible; nothing new is read or written about the client |
+| **Remove** | Everything analyzed about the client leaves every page and is held for its period, then deleted |
+| **Restore** (before the period ends) | The data comes back, and mail from the meantime is read |
+| **Delete permanently** | After a warning, the data is deleted at once; only the name and addresses stay, blocked, until **Add again** |
+
+Times show as DD/MM/YYYY HH:MM in the time zone on **Settings**. Briefing lines, AI narratives and saved run logs that
+mention a removed client are deleted at once and can be written again; costs stay counted. Mail servers are never
+touched. A client's own reply target stays under the old name when its history is filed under a new one. Sent mail
+analyzed before this version, in a mailbox with tracking off, does not say who it went to and is not removed with its
+client. `beat` purges what is due every minute, so restart `worker` and `beat` after upgrading (migration 0033).
+
 ## Local mailboxes
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
@@ -194,7 +215,7 @@ file name is stored.** Internal mail, mailing lists and no-reply senders are lef
 domains under **Our email domains** on **Settings** (needed when a mailbox's login is not an email address, or your
 replies are not recognised as yours). History is read 500 Inbox headers and 100 Sent messages per run, so
 a large mailbox takes several runs. The Sent folder is found by its IMAP `\Sent` flag or usual names; POP3 has none.
-Staff should be told that who they write to and when is recorded. A mailbox with no rules is still not read at all.
+Staff should be told that who they write to and when is recorded. A mailbox with no rules is read only when you have an active client.
 
 **Open loops.** Each matched email is also read for what needs acting on: a request for a manager, a threat to cancel, a
 formal complaint, a question waiting for an answer and a request about price or scope. A reply you send in one of those
@@ -379,7 +400,7 @@ uv venv --python 3.12 .venv
 Starts the whole stack with a throwaway mail server (GreenMail) and a stub AI gateway, sends four emails, and
 checks that Run now produces results (one analyzed, one failed, one skipped by the rule), then that prices, a mailbox
 prompt, Analyze again, the comparison and the usage pages work together, and that a threat to cancel tops the queue
-and a reply filed in Sent closes it and is listed under Sent. It also adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
+and a reply filed in Sent closes it and is listed under Sent. It adds a client and removes, restores and permanently deletes it, and adds a Local mailbox and sends it mail as the companion app would. At the end it asks the test stack's worker, through `docker compose`, to build the
 briefings. To keep a stack you already run untouched, give this one its own project name and port first:
 `export COMPOSE_PROJECT_NAME=ea-e2e WEB_PORT=8010 E2E_BASE=http://127.0.0.1:8010`:
 

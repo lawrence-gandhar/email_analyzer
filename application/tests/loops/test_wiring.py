@@ -32,7 +32,7 @@ class Ledger:
     def __init__(self, new_sent):
         self.new_sent = new_sent
 
-    async def sync(self, mailbox, provider, ours):
+    async def sync(self, mailbox, provider, ours, book=None):
         return Synced(state="{}", new_sent=self.new_sent)
 
 

@@ -49,6 +49,7 @@ class PipelineResult(Base):
     output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 8), nullable=True)  # at the price in force then
     reused_from: Mapped[str] = mapped_column(Text, default="")  # the result whose answers were copied
+    recipients: Mapped[str] = mapped_column(Text, default="", server_default="")  # of mail we sent: who it went to
     created_at: Mapped[datetime] = created()
     uid: Mapped[int | None] = mapped_column(Integer, nullable=True)  # its number on the mail server, to rewind to
 

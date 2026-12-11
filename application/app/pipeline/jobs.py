@@ -12,6 +12,8 @@ SCHEDULE_TASK = "pipeline.schedule_due"
 SCHEDULE_EVERY_SECONDS = 60
 ACTIONS_TASK = "actions.refresh_all"  # time alone changes what is due: a silence grows without any new mail
 ACTIONS_HOUR = 1  # UTC
+CLIENTS_TASK = "clients.purge_due"  # removed clients whose retention has ended
+CLIENTS_EVERY_SECONDS = 60  # a period may be as short as a minute
 
 
 async def handle(service: PipelineService, kind: str, item_id: str) -> None:
