@@ -23,7 +23,7 @@ script addresses carry a fingerprint of their content, so after an upgrade a nor
 
 For mail kept only on a computer, choose **Local** as the protocol. It needs a name and your email address: no
 server or password, and the application never polls it. A desktop companion app will send its mail; the app is not
-built yet. It signs in with a Staff account (the API is in
+built ([companion_app/](companion_app/); tests: `companion_app/dev.sh cargo test`, which needs only Docker). It signs in with a Staff account (the API is in
 [companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling
 the account or changing its role ends it at once. Mail arrives at most 10 at a time. The
 mailbox's rules are applied on arrival: an email that matches none keeps no subject, text or file name (only who, when
