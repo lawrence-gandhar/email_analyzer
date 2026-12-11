@@ -24,7 +24,8 @@ def test_only_management_uses_insights(actor, allowed):
 
 def test_every_page_is_in_the_table(web):
     pages = {route.path for route in web.app.routes
-             if "GET" in getattr(route, "methods", ()) and "{" not in route.path}
+             if "GET" in getattr(route, "methods", ()) and "{" not in route.path
+             and not route.path.startswith("/api/")}  # the APIs have token sign-in and tests of their own
     assert pages == set(ADMIN_PAGES + OWN_WORK_PAGES + SHARED_PAGES + OPEN_PAGES + MANAGEMENT_PAGES)
 
 

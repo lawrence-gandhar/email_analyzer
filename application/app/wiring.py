@@ -68,6 +68,26 @@ def _sales(item: dict) -> dict[str, str]:
     return {name: item.get(name, "") for name in ("sale_type", "interest", "expected")}
 
 
+class CompanionMailboxes:
+    """The Local mailboxes and their rules, as the companion package sees them."""
+
+    def __init__(self, sessions) -> None:
+        self._mailboxes, self._filters = MailboxRepository(sessions), FilterRepository(sessions)
+
+    async def all(self, owner: str) -> list:
+        return [row for row in await self._mailboxes.all_owned(owner) if row.provider_kind == LOCAL]
+
+    async def get(self, owner: str, mailbox_id: str):
+        row = await self._mailboxes.owned(owner, mailbox_id)
+        return row if row is not None and row.provider_kind == LOCAL else None
+
+    async def rules(self, mailbox_id: str) -> list:
+        return await self._filters.enabled_rules(mailbox_id)
+
+    def matches(self, email, rules) -> bool:
+        return matches(email, rules)
+
+
 class PipelineSources:
     def __init__(self, mailboxes: MailboxRepository, service: MailboxService, filters: FilterRepository,
                  prompts: PromptRepository, ledger: LedgerService, mail: LedgerRepository, loops: LoopService,

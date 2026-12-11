@@ -84,4 +84,5 @@ does so must keep to `direction == "in"`, with a test for each.
 None.
 
 **Decided (2026-12-11):** a sent reply keeps its text, although it matches no rule, when the incoming email in that
-conversation was analyzed, so promises in it are still found.
+conversation was analyzed, so promises in it are still found. In practice "analyzed" is judged on arrival: the
+conversation has an incoming email that matched a rule, which is analyzed from the queue.

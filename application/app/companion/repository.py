@@ -3,9 +3,9 @@
 from datetime import datetime
 
 from service_kit.repository import Repository
-from sqlalchemy import update
+from sqlalchemy import delete, select, update
 
-from app.companion.models import CompanionDevice
+from app.companion.models import CompanionDevice, CompanionMessage
 
 
 class CompanionRepository(Repository):
@@ -18,3 +18,21 @@ class CompanionRepository(Repository):
                 CompanionDevice.revoked_at.is_(None)
             ).values(refresh_hash=new_hash, expires_at=expires_at, last_seen_at=seen_at))
         return result.rowcount > 0
+
+    async def message(self, mailbox_id: str, folder: str, message_id: str) -> CompanionMessage | None:
+        found = await self.find(CompanionMessage, CompanionMessage.mailbox_id == mailbox_id,
+                                CompanionMessage.folder == folder, CompanionMessage.message_id == message_id)
+        return found[0] if found else None
+
+    async def store(self, row: CompanionMessage, replaces: CompanionMessage | None = None) -> None:
+        async with self._sessions.begin() as session:
+            if replaces is not None:
+                await session.execute(delete(CompanionMessage).where(CompanionMessage.id == replaces.id))
+            session.add(row)
+
+    async def matched_incoming(self, mailbox_id: str, message_ids: list[str]) -> bool:
+        query = select(CompanionMessage.id).where(
+            CompanionMessage.mailbox_id == mailbox_id, CompanionMessage.folder == "inbox",
+            CompanionMessage.matched.is_(True), CompanionMessage.message_id.in_(message_ids[-200:])).limit(1)
+        async with self._sessions() as session:
+            return await session.scalar(query) is not None

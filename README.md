@@ -25,7 +25,10 @@ For mail kept only on a computer, choose **Local** as the protocol. It needs a n
 server or password, and the application never polls it. A desktop companion app will send its mail; the app is not
 built yet. It signs in with a Staff account (the API is in
 [companion_app/docs/api.md](companion_app/docs/api.md)): access lasts 15 minutes and renews for 30 days; disabling
-the account or changing its role ends it at once. Upgrading adds migration 0032, which `docker compose up --build` applies.
+the account or changing its role ends it at once. Mail arrives at most 10 at a time. The
+mailbox's rules are applied on arrival: an email that matches none keeps no subject, text or file name (only who, when
+and which conversation, and nothing with **Track open loops and clients** off). The exception is your reply in a
+conversation whose incoming email matched, whose text is kept to find promises. Upgrading adds migration 0032, which `docker compose up --build` applies.
 
 ## Roles
 

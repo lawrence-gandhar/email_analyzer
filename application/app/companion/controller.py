@@ -1,10 +1,13 @@
 """The companion app's API. Token sign-in only: no browser session and so no CSRF token."""
 
 from dataclasses import dataclass
+from typing import Any
 
-from litestar import Controller, Request, Response, post
+from litestar import Controller, Request, get, post
 from service_kit.errors import AppError, ErrorCode
 
+from app.companion.intake import Intake
+from app.companion.schemas import BATCH_LIMIT, MAX_BATCH_BYTES, Batch, Received
 from app.companion.sessions import CompanionSessions, NotSignedIn, Tokens
 
 PATH = "/api/companion/v1"
@@ -42,6 +45,18 @@ async def signed_in(request: Request):
         return await sessions(request).actor(token.strip())
     except NotSignedIn:
         raise not_signed_in() from None
+
+
+async def own_mailbox(request: Request, actor, mailbox_id: str) -> Any:
+    """The signed-in person's Local mailbox; anything else is a 404, so nothing else is revealed."""
+    row = await request.app.state.companion_mailboxes.get(actor.name, mailbox_id)
+    if row is None:
+        raise AppError(ErrorCode.NOT_FOUND, "No such mailbox.", 404)
+    return row
+
+
+def intake(request: Request) -> Intake:
+    return request.app.state.companion_intake
 
 
 class CompanionController(Controller):
@@ -87,3 +102,22 @@ class CompanionController(Controller):
         actor, device = await signed_in(request)
         await sessions(request).revoke(actor.name, device.uuid)
         await request.app.state.audit.record(actor.name, "companion.logout", device.name, "success")
+
+    @get("/mailboxes")
+    async def mailboxes(self, request: Request) -> list[dict]:
+        actor, _ = await signed_in(request)
+        return [{"id": row.uuid, "name": row.name, "address": row.username}
+                for row in await request.app.state.companion_mailboxes.all(actor.name)]
+
+    @get("/mailboxes/{mailbox_id:str}/config")
+    async def config(self, request: Request, mailbox_id: str) -> dict:
+        actor, _ = await signed_in(request)
+        return await intake(request).config(await own_mailbox(request, actor, mailbox_id))
+
+    @post("/mailboxes/{mailbox_id:str}/messages", status_code=200, request_max_body_size=MAX_BATCH_BYTES)
+    async def messages(self, request: Request, mailbox_id: str, data: Batch) -> Received:
+        actor, device = await signed_in(request)
+        mailbox = await own_mailbox(request, actor, mailbox_id)
+        if len(data.messages) > BATCH_LIMIT:
+            raise AppError(ErrorCode.REQUEST_REJECTED, f"Send at most {BATCH_LIMIT} messages at a time.", 413)
+        return await intake(request).receive(mailbox, device, data.messages)
