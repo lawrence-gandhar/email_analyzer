@@ -1,3 +1,3 @@
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
-{% for part in clients.tables %}{% call card(part.title) %}{{ table(part.table) }}{% if part.more %}<p class="ui-panel-note">{{ part.more }}</p>{% endif %}{% endcall %}{% endfor %}
+{% for part in clients.tables %}{% call card(part.title, subtitle=part.about) %}{{ table(part.table) }}{% if part.more %}<p class="ui-panel-note">{{ part.more }}</p>{% endif %}{% endcall %}{% endfor %}

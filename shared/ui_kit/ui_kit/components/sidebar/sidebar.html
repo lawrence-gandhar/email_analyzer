@@ -8,7 +8,7 @@
   {% if loop.first or loop.previtem.group != item.group or not loop.previtem.menu_icon %}
   {% set open = items | selectattr("group", "equalto", item.group) | selectattr("active") | list | length > 0 %}
   <details class="ui-sidebar__menu"{% if open %} open{% endif %}>
-    <summary class="ui-sidebar__link"><i class="las {{ item.menu_icon }}"></i><span class="ui-sidebar__text">{{ item.group }}</span><i class="las la-angle-down ui-sidebar__chevron"></i></summary>
+    <summary class="ui-sidebar__link" title="{{ item.group }}"><i class="las {{ item.menu_icon }}"></i><span class="ui-sidebar__text">{{ item.group }}</span><i class="las la-angle-down ui-sidebar__chevron"></i></summary>
     <div class="ui-sidebar__sub">
   {% endif %}
       <a class="ui-sidebar__link ui-sidebar__link--sub{% if item.active %} ui-sidebar__link--active{% endif %}" href="{{ item.href }}" title="{{ item.label }}"
@@ -24,6 +24,6 @@
   {% endif %}
   {% endfor %}
   </div>
-  <button type="button" class="ui-sidebar__collapse" data-rail-switch aria-label="Collapse or expand the menu"><i class="las la-angle-double-left"></i><span class="ui-sidebar__text">Collapse</span></button>
+  <button type="button" class="ui-sidebar__collapse" data-rail-switch aria-label="Collapse or expand the menu" title="Collapse or expand the menu"><i class="las la-angle-double-left"></i><span class="ui-sidebar__text">Collapse</span></button>
 </nav>
 {% endmacro %}

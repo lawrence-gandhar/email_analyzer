@@ -54,4 +54,8 @@ switch, and four visual panels.
 - A closed opportunity keeps no earlier stage, so the flow shows it as "Closed" before Won or Lost.
 - "Going quiet" starts after the leak days set in Settings, counted from the newest sign of it in the mail.
 - Left out because nothing records them: money values, forecasts, team capacity and photos.
+- Second pass, after the owner compared it with the references: the menu starts as icons; the tabs, with an icon and a
+  line each, sit above a large headline and a sentence naming what is not zero; figures are one band per group instead
+  of boxed tiles; every Overview panel has a subtitle, and the month charts are two to a row.
+- The headline greets by name without a time of day: the server knows only UTC.
 - Top bar: theme switch, bell and account. No search and no "Ask AI".

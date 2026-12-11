@@ -58,7 +58,7 @@ def chart(title: str, report: Report, value: Callable, written: Callable[[float]
     points = [ChartPoint(f"{bucket.start:%b %Y}" if bucket.monthly else f"{bucket.start:%d %b}",
                          float(value(bucket)), written(value(bucket))) for bucket in report.buckets]
     top = nice(max((point.value for point in points), default=0), floor)
-    return ColumnChart(title, points, top, written(top), written(top / 2), written(0), empty, style="area")
+    return ColumnChart(title, points, top, written(top), written(top / 2), written(0), empty, style="area", height=300)
 
 
 def _dollars(value) -> str:

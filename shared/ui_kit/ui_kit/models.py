@@ -40,6 +40,17 @@ class Tile:
 
 
 @dataclass(frozen=True)
+class ViewTab:
+    """One view of a page: its name and, under it, what it holds."""
+
+    label: str
+    hint: str
+    icon: str
+    href: str
+    active: bool = False
+
+
+@dataclass(frozen=True)
 class ProgressCard:
     """One subject's progress: figures and the ratings over time (tenths, oldest first) as a small line."""
 

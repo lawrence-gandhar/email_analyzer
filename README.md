@@ -14,7 +14,7 @@ python3 scripts/init_env.py      # creates .env with random secrets; the admin l
 docker compose up --build
 ```
 
-The interface is dark by default, with a light theme behind the sun or moon button in the top bar. Style and
+The menu starts as icons (point at one for its name) and expands from the button at its foot. The interface is dark by default, with a light theme behind the sun or moon button in the top bar. Style and
 script addresses carry a fingerprint of their content, so after an upgrade a normal reload shows the new look.
 
 ## Roles
@@ -125,8 +125,8 @@ shows when each client was last heard from, how often they usually write, and yo
 days against the year before. **Gone quiet** means quiet for longer than 90% of that client's own past gaps, and at
 least a week. **Replies slowing** means your middle reply time rose by more than half, with at least 5 replies in each
 period. Nothing is claimed for a client with fewer than 15 messages or one you never write to, so a POP3 mailbox, which
-has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** shows the counts of what is
-waiting, then three tabs. **Overview**: emails processed, tokens and cost over 7, 30 or 90 days or all time, clients to
+has no Sent folder, flags nobody. Times are calendar time. The Staff **Dashboard** opens with three tabs, a
+headline and one line naming what is waiting. **Overview**: a band of what is waiting, then emails processed, tokens and cost over 7, 30 or 90 days or all time, clients to
 watch and open escalations, client feeling, message volume and client health, then spend and emails per day, sentiment,
 categories, and figures by mailbox, model and task. **Pipeline**: a flow of opportunities from kind of sale to stage to
 outcome, and a momentum chart that shows which open ones are going quiet (after the leak days set in Settings).

@@ -4,4 +4,21 @@
 {% from "momentum_chart/momentum_chart.html" import momentum_chart %}
 {% from "delivery_runway/delivery_runway.html" import delivery_runway %}
 {% from "card/card.html" import card %}
-{% macro panel(data) %}{% call card(data.title) %}{% if data.kind == "donut" %}{{ donut_chart(data) }}{% elif data.kind == "flow" %}{{ flow_chart(data) }}{% elif data.kind == "health" %}{{ health_map(data) }}{% elif data.kind == "momentum" %}{{ momentum_chart(data) }}{% else %}{{ delivery_runway(data) }}{% endif %}{% endcall %}{% endmacro %}
+{# What each panel shows, in a line under its title. #}
+{% set ABOUT = {
+  "Client health": "How your scored clients stand now",
+  "Client health map": "Healthier nearer the centre; a bigger dot has more waiting",
+  "Opportunity flow": "From the kind of sale to how it ended",
+  "Momentum": "Open opportunities by days since the last sign in their mail",
+  "Delivery timeline": "Dated promises and next actions, two weeks back to six ahead",
+  "Client feeling by month": "0 is very negative, 100 very positive",
+  "Messages by month": "Mail from and to clients",
+  "Sentiment of processed emails": "Finished analyses in the chosen period",
+  "Categories of processed emails": "What the processed mail was about",
+  "Spend per day": "What the analyses cost, by UTC date",
+  "Emails processed per day": "How much mail was analyzed, by UTC date",
+  "Tokens by task": "Which analysis steps used the tokens",
+  "By mailbox": "Volume and cost of each mailbox",
+  "By model": "Volume and cost of each AI model"} %}
+{% macro about(title) %}{{ ABOUT.get(title, "") }}{% endmacro %}
+{% macro panel(data) %}{% call card(data.title, subtitle=ABOUT.get(data.title, "")) %}{% if data.kind == "donut" %}{{ donut_chart(data) }}{% elif data.kind == "flow" %}{{ flow_chart(data) }}{% elif data.kind == "health" %}{{ health_map(data) }}{% elif data.kind == "momentum" %}{{ momentum_chart(data) }}{% else %}{{ delivery_runway(data) }}{% endif %}{% endcall %}{% endmacro %}

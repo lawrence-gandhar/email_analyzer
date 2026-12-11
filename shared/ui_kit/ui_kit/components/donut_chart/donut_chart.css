@@ -1,5 +1,7 @@
-.ui-donut { display: flex; align-items: center; gap: 1.25rem; padding: 0.25rem 1.1rem 1rem; }
-.ui-donut__ring { flex: none; width: 9.5rem; }
+.ui-donut { display: flex; align-items: center; gap: 2rem; padding: 0.5rem 1.35rem 1.35rem; }
+.ui-donut__ring { flex: none; width: 12rem; }
+.ui-donut__track { fill: none; stroke: var(--ui-track); stroke-width: 18; }
+.ui-donut__none { margin: 0; color: var(--ui-muted); }
 .ui-donut__arc { fill: none; stroke: var(--tone); stroke-width: 18; }
 .ui-donut__total { fill: var(--ui-text); font-size: 28px; font-weight: 600; }
 .ui-donut__caption { fill: var(--ui-muted); font-size: 11px; }

@@ -85,3 +85,11 @@ def test_a_ring_lists_its_numbers_beside_it_so_it_needs_no_second_table():
 def test_each_draws_without_inline_styles_and_offers_its_figures(chart):
     html = draw(chart)
     assert "<svg" in html and "Show the figures" in html and 'style="' not in html and "<b>x</b>" not in html
+
+
+def test_a_donut_with_nothing_in_it_still_draws_its_ring():
+    chart = DonutChart("Client health", [Slice("Healthy", 0, "success")], "clients", "No client has a score.")
+    env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=True)
+    html = env.from_string('{% from "donut_chart/donut_chart.html" import donut_chart %}{{ donut_chart(c) }}'
+                           ).render(c=chart)
+    assert "ui-donut__track" in html and "No client has a score." in html

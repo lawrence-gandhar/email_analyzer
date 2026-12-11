@@ -1,0 +1,10 @@
+/* Figures in one band, split by hairlines; a coloured figure has something in it that wants a look. */
+.ui-band { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--ui-surface-sheen), var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); }
+.ui-band__cell { min-width: 0; padding: 0.85rem 1.1rem; }
+.ui-band__cell + .ui-band__cell { border-left: 1px solid var(--ui-border); }
+.ui-band__label { display: flex; align-items: center; gap: 0.35rem; color: var(--ui-muted); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-band__label .las { color: var(--ui-accent); font-size: 1.05rem; }
+.ui-band__value { margin-top: 0.15rem; font-size: 1.625rem; font-weight: 600; letter-spacing: -0.015em; }
+.ui-band__cell--success .ui-band__label .las, .ui-band__cell--success .ui-band__value { color: var(--ui-success); }
+.ui-band__cell--danger .ui-band__label .las, .ui-band__cell--danger .ui-band__value { color: var(--ui-danger); }
+.ui-band__cell--warning .ui-band__label .las, .ui-band__cell--warning .ui-band__value { color: var(--ui-warning); }

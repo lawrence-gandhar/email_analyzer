@@ -1,15 +1,16 @@
 {% extends "layout/layout.html" %}
-{% from "page_header/page_header.html" import page_header %}
-{% from "page_grid/page_grid.html" import page_stack, page_pair, page_trio %}
+{% from "page_header/page_header.html" import page_header, page_hero %}
+{% from "page_grid/page_grid.html" import page_stack, page_pair %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
 {% from "bar_list/bar_list.html" import bar_list %}
-{% from "tile/tile.html" import tile_grid %}
+{% from "stat_band/stat_band.html" import stat_band %}
+{% from "view_tabs/view_tabs.html" import view_tabs %}
 {% from "column_chart/column_chart.html" import column_chart %}
-{% from "panels.html" import panel %}
+{% from "panels.html" import panel, ABOUT %}
 {% block content %}
-{{ page_header("Dashboard", "Welcome, " ~ actor_name ~ ".") }}
 {% if services %}
+{{ page_header("Dashboard", "Welcome, " ~ actor_name ~ ".") }}
 {% call page_stack() %}
   {% include "usage_overview.html" %}
   {% call card("Spend by Staff") %}{{ table(staff_table) }}{% endcall %}
@@ -25,29 +26,28 @@
 {% endcall %}
 {% else %}
 {% call page_stack() %}
-  {{ tile_grid(waiting) }}
-  <ul class="nav nav-pills ui-tabs">
-    {% for value, name in views %}<li class="nav-item"><a class="nav-link{% if value == choice_view %} active{% endif %}" href="/{% if not loop.first %}?view={{ value }}{% endif %}">{{ name }}</a></li>{% endfor %}
-  </ul>
+  {{ view_tabs(tabs) }}
+  {{ page_hero(headline, summary) }}
   {% if choice_view == "leadership" %}
-  {% if left_out %}<p class="ui-note">{{ left_out }} analyzed {{ "email has" if left_out == 1 else "emails have" }} no entry in your client history, usually because the sender is at your own company's domain, a mailing list or a no-reply address, or tracking started later. The client and open loop figures leave such mail out; the analysis figures include it.</p>{% endif %}
+  {{ stat_band(waiting, "Waiting for you") }}
   {% include "usage_totals.html" %}
   <h2 class="ui-heading">Your clients</h2>
+  {% if left_out %}<p class="ui-note">{{ left_out }} analyzed {{ "email has" if left_out == 1 else "emails have" }} no entry in your client history, usually because the sender is at your own company's domain, a mailing list or a no-reply address, or tracking started later. The client and open loop figures leave such mail out; the analysis figures include it.</p>{% endif %}
   {% call page_pair() %}{% include "client_tables.html" %}{% endcall %}
-  {% call page_trio() %}{% for data in clients.charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}{{ panel(clients.ring) }}{% endcall %}
+  {% call page_pair() %}{% for data in clients.charts %}{% call card(data.title, subtitle=ABOUT.get(data.title, "")) %}{{ column_chart(data) }}{% endcall %}{% endfor %}{% endcall %}
+  {% call page_pair() %}{{ panel(clients.ring) }}{{ panel(sentiment_ring) }}{% endcall %}
   <h2 class="ui-heading">Your email analysis and usage</h2>
   {% include "usage_charts.html" %}
   {% call page_pair() %}
-  {{ panel(sentiment_ring) }}
-  {% call card("Categories of processed emails") %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
+  {% call card("Categories of processed emails", subtitle=ABOUT["Categories of processed emails"]) %}{{ bar_list(category_bars, "No finished results in this period.") }}{% endcall %}
+  {% call card("Tokens by task", subtitle=ABOUT["Tokens by task"]) %}{{ bar_list(task_bars, "No tokens recorded in this period.") }}{% endcall %}
   {% endcall %}
   {% call page_pair() %}
-  {% call card("By mailbox") %}{{ table(mailbox_table) }}{% endcall %}
-  {% call card("By model") %}{{ table(model_table) }}{% endcall %}
+  {% call card("By mailbox", subtitle=ABOUT["By mailbox"]) %}{{ table(mailbox_table) }}{% endcall %}
+  {% call card("By model", subtitle=ABOUT["By model"]) %}{{ table(model_table) }}{% endcall %}
   {% endcall %}
-  {% call card("Tokens by task") %}{{ bar_list(task_bars, "No tokens recorded in this period.") }}{% endcall %}
   {% else %}
-  {% if clients.tiles %}{{ tile_grid(clients.tiles) }}{% endif %}
+  {% if clients.tiles %}{{ stat_band(clients.tiles) }}{% endif %}
   {% call page_pair() %}{% for data in clients.panels %}{{ panel(data) }}{% endfor %}{% endcall %}
   {% include "client_tables.html" %}
   <p class="ui-note">{{ clients.note }}</p>

@@ -8,5 +8,10 @@
   </svg>
   <ul class="ui-donut__key">{% for slice in data.slices %}<li><span class="ui-donut__swatch ui-tone-{{ slice.tone }}"></span>{{ slice.label }}<strong>{{ slice.value }}</strong></li>{% endfor %}</ul>
 </div>
-{% else %}<p class="ui-panel-empty">{{ data.empty }}</p>{% endif %}
+{% else %}
+<div class="ui-donut">
+  <svg class="ui-donut__ring" viewBox="0 0 160 160" aria-hidden="true"><circle class="ui-donut__track" cx="80" cy="80" r="{{ data.radius }}"/></svg>
+  <p class="ui-donut__none">{{ data.empty }}</p>
+</div>
+{% endif %}
 {% endmacro %}

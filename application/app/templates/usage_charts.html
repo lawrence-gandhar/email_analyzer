@@ -1,4 +1,5 @@
 {% from "card/card.html" import card %}
 {% from "page_grid/page_grid.html" import page_pair %}
 {% from "column_chart/column_chart.html" import column_chart %}
-{% call page_pair() %}{% for data in charts %}{% call card(data.title) %}{{ column_chart(data) }}{% endcall %}{% endfor %}{% endcall %}
+{% from "panels.html" import ABOUT %}
+{% call page_pair() %}{% for data in charts %}{% call card(data.title, subtitle=ABOUT.get(data.title, "")) %}{{ column_chart(data) }}{% endcall %}{% endfor %}{% endcall %}

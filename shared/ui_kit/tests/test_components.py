@@ -15,7 +15,7 @@ NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout"
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
          "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress", "pipeline_graph", "email_highlight", "column_chart",
-         "theme_switch", "donut_chart", "flow_chart", "health_map", "momentum_chart", "delivery_runway", "figures"]
+         "theme_switch", "donut_chart", "flow_chart", "health_map", "momentum_chart", "delivery_runway", "figures", "stat_band", "view_tabs"]
 
 
 def render(source: str, **data) -> str:
@@ -178,7 +178,7 @@ def _sidebar(items):
 def test_sidebar_dropdown_wraps_its_items_in_one_details():
     html = _sidebar(_menu())
     assert html.count("<details") == 1 and html.count("<summary") == 1
-    assert html.count("Academy") == 1 and "ui-sidebar__group" not in html
+    assert html.count(">Academy<") == 1 and "ui-sidebar__group" not in html
     inside = html.split("<details", 1)[1].split("</details>", 1)[0]
     assert all(f'href="{h}"' in inside for h in ("/a", "/b", "/c"))
     assert 'href="/"' not in inside and 'href="/z"' not in inside

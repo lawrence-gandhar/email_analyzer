@@ -123,7 +123,7 @@ def check_offboarding(admin: httpx.Client, staff: httpx.Client, name: str) -> No
     assert "Your email analysis and usage" in page and "Client feeling by month" in page, "FAIL: staff dashboard"
 
     def total_spend() -> str:
-        return re.search(r'Total spend</div><div class="ui-tile__value">([^<]+)', admin.get("/?days=all").text).group(1)
+        return re.search(r'Total spend</div><div class="ui-band__value">([^<]+)', admin.get("/?days=all").text).group(1)
 
     before = total_spend()
     reply = post(admin, "/staff/delete-all", {"confirm": "DELETE"})

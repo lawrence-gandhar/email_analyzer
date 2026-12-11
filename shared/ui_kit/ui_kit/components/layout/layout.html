@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/static/{{ sheet }}">
   {% endfor %}
 </head>
-<body class="ui-layout{% if request and request.cookies.get('rail') == '1' %} ui-layout--rail{% endif %}" hx-headers='{"x-csrftoken": {{ (csrf_token or "") | tojson }}}'>
+<body class="ui-layout{% if not request or request.cookies.get('rail') != '0' %} ui-layout--rail{% endif %}" hx-headers='{"x-csrftoken": {{ (csrf_token or "") | tojson }}}'>
   {% block shell %}
   {{ sidebar(nav or [], brand) }}
   <div class="ui-layout__body">

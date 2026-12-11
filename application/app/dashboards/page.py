@@ -4,11 +4,24 @@ from datetime import date, datetime, timedelta
 
 from service_kit.web import when
 from ui_kit import (Action, Actions, Bubble, ChartPoint, Column, ColumnChart, DonutChart, Dot, Flow, FlowChart, HealthMap,
-                    Mark, MomentumChart, Runway, Slice, Stacked, Table, Tile)
+                    Mark, MomentumChart, Runway, Slice, Stacked, Table, Tile, ViewTab)
 
 from app.dashboards.facts import ESCALATION, GAP, LATE, REPEATED, UNANSWERED, UNOWNED, Item, Overview
 
 VIEWS = (("leadership", "Overview"), ("business", "Pipeline"), ("delivery", "Delivery"))
+VIEW_TABS = {"leadership": ("What is waiting", "la-th-large"), "business": ("Opportunities", "la-chart-line"),
+             "delivery": ("Promises and clients", "la-truck")}
+# The figures the line under a headline names, when they are not zero.
+SUMMED = {"Open loops": ("open loop", "open loops"), "Escalations": ("escalation", "escalations"),
+          "Open escalations": ("open escalation", "open escalations"),
+          "Clients gone quiet": ("client gone quiet", "clients gone quiet"),
+          "Pending replies": ("pending reply", "pending replies"), "Late promises": ("late promise", "late promises"),
+          "Actions due": ("action due", "actions due"), "At risk": ("client at risk", "clients at risk"),
+          "Need attention": ("client needing attention", "clients needing attention"),
+          "Open opportunities": ("open opportunity", "open opportunities"),
+          "New opportunities, 30 days": ("new opportunity", "new opportunities"),
+          "Left without follow-up": ("opportunity left without follow-up",
+                                     "opportunities left without follow-up")}
 SHOWN = 10
 NEW = timedelta(days=30)
 SALES = {"upsell": "Upsell", "cross_sell": "Cross-sell", "renewal": "Renewal"}
@@ -34,6 +47,22 @@ def staff_tiles(overview: Overview, now: datetime) -> list[Tile]:
         _count("Appreciation, last 30 days", sum(p.at > now - NEW for p in overview.praise), "la-thumbs-up", "success")]
 
 
+def view_tabs(chosen: str, path: str) -> list[ViewTab]:
+    """The first view is the page itself, without a query."""
+    return [ViewTab(name, *VIEW_TABS[key], path if key == VIEWS[0][0] else f"{path}?view={key}", key == chosen)
+            for key, name in VIEWS]
+
+
+def summed_up(lead: str, tiles: list[Tile]) -> str:
+    """One line naming the figures that are not zero, after a few words saying what they are."""
+    parts = [f"{tile.value} {SUMMED[tile.label][tile.value != '1']}" for tile in tiles
+             if tile.label in SUMMED and tile.value != "0"]
+    if not parts:
+        return "Nothing is waiting for you."
+    named = " and ".join(([", ".join(parts[:-1])] if len(parts) > 1 else []) + parts[-1:])
+    return f"{lead}: {named}."
+
+
 def _open(base: str, result_id: str) -> Actions:
     return Actions([Action("Open the email", "la-envelope-open", href=f"{base}/{result_id}")] if result_id else [])
 
@@ -53,7 +82,7 @@ def _items(ident: str, items: list[Item], empty: str, base: str) -> dict:
 def _chart(title: str, points: list[tuple[str, float | None]], top: float, written, empty: str) -> ColumnChart:
     named = [ChartPoint(f"{date.fromisoformat(month + '-01'):%b %Y}", float(value), written(value))
              for month, value in points if value is not None]
-    return ColumnChart(title, named, top, written(top), written(top / 2), written(0), empty)
+    return ColumnChart(title, named, top, written(top), written(top / 2), written(0), empty, height=300)
 
 
 def _clients(overview: Overview) -> dict:
@@ -64,7 +93,7 @@ def _clients(overview: Overview) -> dict:
                                                           "gone quiet" if c.quiet else "") if part)),
              "since": "—" if c.score is None else str(c.score)}
             for c in sorted(risky, key=lambda c: (c.score is None, c.score or 0, c.name))]
-    return {"title": "Clients to watch", "more": "",
+    return {"title": "Clients to watch", "about": "At risk, feeling less happy or gone quiet", "more": "",
             "table": _table("watch", ("Client", "How they stand", "Health"), rows, "No client needs watching.")}
 
 
@@ -153,7 +182,7 @@ def _leadership(overview: Overview, now: datetime, base: str) -> dict:
                            "No client has a health score yet."),
         "panels": [],
         "tables": [_clients(overview),
-                   {"title": "Open escalations",
+                   {"title": "Open escalations", "about": "The oldest first",
                     **_items("escalations", overview.of(ESCALATION), "No escalation is open.", base)}],
         "links": [("/insights/clients", "Client insights"), ("/insights/opportunities", "Opportunity insights")]}
 

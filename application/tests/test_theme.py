@@ -22,3 +22,10 @@ def test_no_template_relies_on_inline_styles_or_scripts():
     templates = [path for root in roots for path in root.rglob("*.html")]
     assert templates
     assert [str(path) for path in templates if ' style="' in path.read_text() or "<script>" in path.read_text()] == []
+
+
+def test_the_menu_starts_as_icons_and_stays_as_left(web):
+    sign_in(web, ADMIN_USERNAME, ADMIN_PASSWORD)
+    assert "ui-layout ui-layout--rail" in get(web, "/").text
+    web.cookies.set("rail", "0")
+    assert "ui-layout--rail" not in get(web, "/").text
